@@ -9,6 +9,112 @@
   </div>
 </div>
 
+<!-- Reconciliation Variance & Controls (DEF-001 / Requirement D-03) -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card card-metric p-3">
+      <div class="text-muted small">Statement Balance</div>
+      <div class="h4 mb-0 fw-bold">{{ account.symbol }}{{ "{:,.2f}".format(statement_balance) }}</div>
+      <div class="small text-muted">Per bank statement / feeds</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-metric p-3">
+      <div class="text-muted small">General Ledger Balance</div>
+      <div class="h4 mb-0 fw-bold">{{ account.symbol }}{{ "{:,.2f}".format(ledger_balance) }}</div>
+      <div class="small text-muted">Per posted journal lines</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-metric p-3 border-{{ 'danger' if reconciliation_difference != 0 else 'success' }}">
+      <div class="text-muted small">Reconciliation Difference</div>
+      <div class="h4 mb-0 fw-bold {{ 'text-danger' if reconciliation_difference != 0 else 'text-success' }}">
+        {{ account.symbol }}{{ "{:,.2f}".format(reconciliation_difference) }}
+      </div>
+      <div class="small text-muted">
+        {% if reconciliation_difference == 0 %}
+          <i class="bi bi-check-circle-fill text-success"></i> Fully reconciled
+        {% else %}
+          <i class="bi bi-exclamation-triangle-fill text-danger"></i> Variance detected
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if reconciliation_difference != 0 %}
+<div class="card p-3 mb-4 border-warning bg-light">
+  <h5 class="card-title text-warning-emphasis mb-2"><i class="bi bi-shield-lock-fill"></i> Post Difference to Suspense (SUS-118)</h5>
+  <p class="small text-muted mb-3">
+    <strong>Requirement D-03 Control:</strong> The system requires a documented explanation and dual-control approval before a reconciliation difference is posted to suspense. Direct posting without independent review is blocked.
+  </p>
+  <form method="post" action="{{ url_for('banking.post_difference_suspense', account_id=account.id) }}">
+    <input type="hidden" name="statement_balance" value="{{ statement_balance }}">
+    <input type="hidden" name="ledger_balance" value="{{ ledger_balance }}">
+    <div class="mb-3">
+      <label class="form-label small fw-bold">Documented Explanation &amp; Variance Justification <span class="text-danger">*</span></label>
+      <textarea name="explanation" class="form-control form-control-sm" rows="2" placeholder="Document the operational or timing reason for this reconciliation difference..." required></textarea>
+      <div class="form-text small">An explanation must be documented before this variance can be submitted for review.</div>
+    </div>
+    <div class="d-flex justify-content-between align-items-center">
+      <div class="small text-muted">Target suspense account: <strong>{{ suspense_account.code }} — {{ suspense_account.name }}</strong></div>
+      <button type="submit" class="btn btn-warning btn-sm fw-bold">
+        <i class="bi bi-send-check"></i> Post difference to suspense
+      </button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+{% if pending_differences %}
+<div class="card p-3 mb-4 border-info">
+  <h6 class="card-title text-info-emphasis mb-3"><i class="bi bi-hourglass-split"></i> Pending Dual-Control Reviews (Reconciliation Differences)</h6>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Submitted</th>
+          <th>Preparer</th>
+          <th>Variance</th>
+          <th>Documented Explanation</th>
+          <th>Dual-Control Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for diff in pending_differences %}
+        <tr>
+          <td>{{ diff.created_at.strftime('%Y-%m-%d %H:%M') if diff.created_at else '' }}</td>
+          <td>{{ diff.preparer.full_name or diff.preparer.username }}</td>
+          <td class="fw-bold text-danger">{{ account.symbol }}{{ "{:,.2f}".format(diff.difference_amount) }}</td>
+          <td class="small">{{ diff.explanation }}</td>
+          <td>
+            {% if current_user.id == diff.preparer_id %}
+              <span class="badge bg-secondary" title="Maker cannot approve own variance">
+                <i class="bi bi-lock"></i> Pending Independent Review (Preparer cannot self-approve)
+              </span>
+            {% elif current_user.is_finance_manager or current_user.is_director or current_user.is_admin %}
+              <form method="post" action="{{ url_for('banking.approve_suspense_difference', diff_id=diff.id) }}" class="d-inline">
+                <button type="submit" class="btn btn-sm btn-success py-0 px-2">
+                  <i class="bi bi-check2"></i> Approve &amp; Post to SUS-118
+                </button>
+              </form>
+              <form method="post" action="{{ url_for('banking.reject_suspense_difference', diff_id=diff.id) }}" class="d-inline ms-1">
+                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2">
+                  <i class="bi bi-x"></i> Reject
+                </button>
+              </form>
+            {% else %}
+              <span class="badge bg-light text-muted">Awaiting Manager/Director Review</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
 <h6 class="mt-2">Unmatched ({{ unmatched|length }})</h6>
 {% if not unmatched %}
 <div class="card card-metric p-3 text-muted small">Nothing unmatched — every imported transaction has been matched or ignored.</div>

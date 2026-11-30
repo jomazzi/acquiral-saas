@@ -4,6 +4,53 @@ from app.extensions import db
 from app.models.tenant import TenantScopedMixin
 
 BANK_TXN_STATUSES = ["unmatched", "matched", "ignored"]
+DIFF_STATUSES = ["pending_approval", "approved_posted", "rejected"]
+
+
+def get_or_create_suspense_account(organization_id):
+    """Retrieves or creates the default suspense account SUS-118 for variance bookings."""
+    from app.models.accounting import Account
+    acc = Account.query.filter_by(organization_id=organization_id, code="SUS-118").first()
+    if not acc:
+        acc = Account.query.filter(Account.organization_id == organization_id, Account.name.ilike("%suspense%")).first()
+    if not acc:
+        acc = Account(
+            organization_id=organization_id,
+            code="SUS-118",
+            name="Suspense Account",
+            type="Liability",
+            active=True,
+        )
+        db.session.add(acc)
+        db.session.flush()
+    return acc
+
+
+class ReconciliationDifference(TenantScopedMixin, db.Model):
+    """Tracks bank reconciliation variances between the statement balance
+    and general ledger, enforcing strict segregation of duties (SoD) and
+    mandatory documented explanation before posting to suspense (SUS-118)."""
+    __tablename__ = "reconciliation_differences"
+    id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    bank_account_id = db.Column(UUID(as_uuid=True), db.ForeignKey("accounts.id"), nullable=False)
+    statement_balance = db.Column(db.Float, nullable=False)
+    ledger_balance = db.Column(db.Float, nullable=False)
+    difference_amount = db.Column(db.Float, nullable=False)
+    suspense_account_id = db.Column(UUID(as_uuid=True), db.ForeignKey("accounts.id"), nullable=False)
+    explanation = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(30), default="pending_approval", nullable=False)
+
+    preparer_id = db.Column(UUID(as_uuid=True), db.ForeignKey("users.id"), nullable=False)
+    approver_id = db.Column(UUID(as_uuid=True), db.ForeignKey("users.id"), nullable=True)
+    created_at = db.Column(db.DateTime, server_default=db.func.now())
+    approved_at = db.Column(db.DateTime, nullable=True)
+    journal_entry_id = db.Column(UUID(as_uuid=True), db.ForeignKey("journal_entries.id"), nullable=True)
+
+    bank_account = db.relationship("Account", foreign_keys=[bank_account_id])
+    suspense_account = db.relationship("Account", foreign_keys=[suspense_account_id])
+    preparer = db.relationship("User", foreign_keys=[preparer_id])
+    approver = db.relationship("User", foreign_keys=[approver_id])
+    journal_entry = db.relationship("JournalEntry", foreign_keys=[journal_entry_id])
 
 
 class BankStatementImport(TenantScopedMixin, db.Model):

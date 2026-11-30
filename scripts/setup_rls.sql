@@ -54,7 +54,8 @@ BEGIN
         'po_audit_trails',
         'subscription_payments',
         'payment_settings',
-        'invoice_payments'
+        'invoice_payments',
+        'reconciliation_differences'
     ]
     LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', tbl);

@@ -1,0 +1,254 @@
+{
+  "version": "1.0.0",
+  "name": "Acquiral Master Functional Requirements and UAT Matrix",
+  "modules": [
+    {
+      "id": "MOD-A",
+      "name": "Accounting Integrity",
+      "description": "Double-entry rules, journal balancing, ledger postings, and period integrity.",
+      "tests": [
+        {
+          "id": "UAT-ACC-01",
+          "name": "Verify Double-Entry Bookkeeping Balance",
+          "requirement": "Every posted transaction must enforce total Debits equal total Credits. Unbalanced entries must be strictly rejected at database and application level.",
+          "acceptance_criteria": "Sum(Debits) - Sum(Credits) == 0.00. Unbalanced entry raises validation error.",
+          "severity": "Critical",
+          "implementation_status": "Operational and available"
+        },
+        {
+          "id": "UAT-ACC-02",
+          "name": "General Ledger Posting & Account Balances",
+          "requirement": "Posting a journal line must update the normal-side balance of the corresponding Asset, Liability, Equity, Income, or Expense account accurately.",
+          "acceptance_criteria": "Debit normal accounts increase with debits and decrease with credits; Credit normal accounts behave symmetrically.",
+          "severity": "Critical",
+          "implementation_status": "Operational and available"
+        },
+        {
+          "id": "UAT-ACC-03",
+          "name": "Trial Balance Calculation Integrity",
+          "requirement": "The trial balance must aggregate all active accounts and balance out to zero difference.",
+          "acceptance_criteria": "Total Debits == Total Credits across the entire Chart of Accounts.",
+          "severity": "Critical",
+          "implementation_status": "Operational and available"
+        },
+        {
+          "id": "UAT-ACC-04",
+          "name": "Journal Reversal and Audit Immutability",
+          "requirement": "Posted journals cannot be silently deleted or edited; corrections must be executed via deliberate reversing entries.",
+          "acceptance_criteria": "Original journal retains its created_at, created_by, and lines; reversing journal creates opposite balancing entries.",
+          "severity": "High",
+          "implementation_status": "Operational and available"
+        }
+      ]
+    },
+    {
+      "id": "MOD-B",
+      "name": "Fund and Donor Accounting",
+      "description": "Restricted and unrestricted donor funds, receipts, allocations, and grant boundary enforcement.",
+      "tests": [
+        {
+          "id": "UAT-FND-01",
+          "name": "Creation of Funders and Grant Allocation",
+          "requirement": "System must support distinct Funder entities and multi-grant project allocation.",
+          "acceptance_criteria": "Funder entity created with isolated project assignments.",
+          "severity": "High",
+          "implementation_status": "Operational and available"
+        },
+        {
+          "id": "UAT-FND-02",
+          "name": "Donor Receipt Recognition & Ledger Postings",
+          "requirement": "Grant receipts from donors must credit designated Grant Income accounts and debit bank accounts.",
+          "acceptance_criteria": "Journal entry correctly credits Funder project income.",
+          "severity": "High",
+          "implementation_status": "Operational and available"
+        },
+        {
+          "id": "UAT-FND-03",
+          "name": "Restricted Fund Boundary Reporting",
+          "requirement": "Expenses and revenues must be reported strictly by funder and project in compliance with donor accountability.",
+          "acceptance_criteria": "Report by project shows income, expense, and net surplus/deficit strictly segregated by grant.",
+          "severity": "High",
+          "implementation_status": "Operational and available"
+        }
+      ]
+    },
+    {
+      "id": "MOD-C",
+      "name": "Project and Budget Management",
+      "description": "Project budgets, expenditure tracking, commitment reservations, and overrun blocking.",
+      "tests": [
+        {
+          "id": "UAT-PRJ-01",
+          "name": "Project Budget Assignment",
+          "requirement": "Every project must allow approved grant budget allocation.",
+          "acceptance_criteria": "project.budget is recorded accurately.",
+          "severity": "High",
+          "implementation_status": "Operational and available"
+        },
+        {
+          "id": "UAT-PRJ-02",
+          "name": "Pre-Spend Budget Encumbrance Reservation",
+          "requirement": "Approved Purchase Orders must immediately reserve funds (encumbrances) against the project budget before spending.",
+          "acceptance_criteria": "project.reserved_funds reflects active approved POs; available_budget = budget - spent - reserved.",
+          "severity": "Critical",
+          "implementation_status": "Operational and available"
+        },
+        {
+          "id": "UAT-PRJ-03",
+          "name": "Overspending Prevention & Deficit Alerting",
+          "requirement": "Attempting to commit funds exceeding the available grant budget must be blocked with an explicit deficit warning.",
+          "acceptance_criteria": "Commitment exceeding available budget is blocked.",
+          "severity": "Critical",
+          "implementation_status": "Operational and available"
+        }
+      ]
+    },
+    {
+      "id": "MOD-D",
+      "name": "Banking & Reconciliation",
+      "description": "Bank statement ingestion, duplicate detection, transaction matching, and reconciliation difference.",
+      "tests": [
+        {
+          "id": "UAT-BNK-01",
+          "name": "Bank Statement Ingestion and Parsing",
+          "requirement": "System must parse synthetic CSV/OFX statement feeds and record bank transactions.",
+          "acceptance_criteria": "Statement items created with correct date, reference, debit, and credit.",
+          "severity": "Medium",
+          "implementation_status": "Operational and available"
+        },
+        {
+          "id": "UAT-BNK-02",
+          "name": "Reconciliation Differences Calculation",
+          "requirement": "Independent reconciliation engine must detect cleared vs un-cleared items and quantify difference.",
+          "acceptance_criteria": "Statement balance minus ledger balance equals un-cleared transaction variance.",
+          "severity": "High",
+          "implementation_status": "Operational and available"
+        },
+        {
+          "id": "TC-D-03",
+          "name": "Reconciliation Differences Explanation & Dual Approval",
+          "requirement": "Reconciliation differences must be explained and approved before posting to suspense.",
+          "acceptance_criteria": "The system requires a documented explanation and approval before a difference is posted. Finding closes only on a pass recorded by the independent reviewer.",
+          "severity": "Critical",
+          "implementation_status": "Operational and available"
+        }
+      ]
+    },
+    {
+      "id": "MOD-E",
+      "name": "Payroll & Statutory Deductions",
+      "description": "Nigerian payroll under Nigeria Tax Act 2025: PAYE progressive bands, Pension 8%, NHF 2.5%, Rent Relief.",
+      "tests": [
+        {
+          "id": "UAT-PAY-01",
+          "name": "Pension Contribution Statutory Calculation (8% Employee / 10% Employer)",
+          "requirement": "Pension must be computed at 8% employee and 10% employer on pensionable emoluments (Basic + Housing + Transport).",
+          "acceptance_criteria": "Calculated value matches exact Decimal formula.",
+          "severity": "Critical",
+          "implementation_status": "Operational and available"
+        },
+        {
+          "id": "UAT-PAY-02",
+          "name": "National Housing Fund (NHF) Deduction (2.5%)",
+          "requirement": "NHF must be calculated at exactly 2.5% of basic salary for opted-in employees.",
+          "acceptance_criteria": "nhf_m == basic * 0.025.",
+          "severity": "High",
+          "implementation_status": "Operational and available"
+        },
+        {
+          "id": "UAT-PAY-03",
+          "name": "Nigeria Tax Act 2025 Progressive PAYE Tax Bands",
+          "requirement": "Annual chargeable income must be taxed at: 0% on first ₦800k, 15% next ₦2.2M, 18% next ₦9M, 21% next ₦13M, 23% next ₦25M, and 25% above ₦50M.",
+          "acceptance_criteria": "Independent Decimal calculation matches payslip monthly_paye to 2 decimal places.",
+          "severity": "Critical",
+          "implementation_status": "Operational and available"
+        },
+        {
+          "id": "UAT-PAY-04",
+          "name": "Net Pay Recomputation & Journal Posting",
+          "requirement": "Net pay must strictly equal Gross minus all statutory deductions. Payroll journal must balance Dr Salaries/Expense, Cr Bank/Payable.",
+          "acceptance_criteria": "Net Pay + Deductions == Gross Pay; Payroll journal Debits == Credits.",
+          "severity": "Critical",
+          "implementation_status": "Operational and available"
+        }
+      ]
+    },
+    {
+      "id": "MOD-F",
+      "name": "Fixed Assets & Depreciation",
+      "description": "Asset registration, serial tracking, grant tagging, straight-line depreciation, and disposal.",
+      "tests": [
+        {
+          "id": "UAT-AST-01",
+          "name": "Fixed Asset Registration & Grant Tagging",
+          "requirement": "Equipment and vehicles must be recorded with acquisition date, cost, salvage value, and project allocation.",
+          "acceptance_criteria": "FixedAsset record saved with valid cost and useful life.",
+          "severity": "High",
+          "implementation_status": "Operational and available"
+        },
+        {
+          "id": "UAT-AST-02",
+          "name": "Straight-Line Depreciation & Net Book Value Verification",
+          "requirement": "Depreciation must post: (Cost - Salvage) / Useful_Life_Years elapsed. Net book value = Cost - Accumulated Depreciation.",
+          "acceptance_criteria": "Independent Decimal calculation matches asset.accumulated_depreciation() and net_book_value().",
+          "severity": "High",
+          "implementation_status": "Operational and available"
+        }
+      ]
+    },
+    {
+      "id": "MOD-G",
+      "name": "Procurement & Approval Workflows",
+      "description": "Requisitions, purchase orders, financial approval thresholds, encumbrance lifecycle, and liquidation.",
+      "tests": [
+        {
+          "id": "UAT-PRC-01",
+          "name": "Multi-Tier Approval Hierarchy & Delegated Limits",
+          "requirement": "Finance Managers can approve within their assigned financial threshold (e.g. ₦1,000,000.00). Requisitions exceeding threshold must escalate to Director.",
+          "acceptance_criteria": "PO <= limit moves to approved_committed; PO > limit moves to pending_director_approval.",
+          "severity": "Critical",
+          "implementation_status": "Operational and available"
+        },
+        {
+          "id": "UAT-PRC-02",
+          "name": "Strict Maker-Checker Segregation of Duties",
+          "requirement": "The officer who prepares a requisition is strictly prohibited from approving it.",
+          "acceptance_criteria": "System blocks approval when preparer_id == approver_id.",
+          "severity": "Critical",
+          "implementation_status": "Operational and available"
+        },
+        {
+          "id": "UAT-PRC-03",
+          "name": "Encumbrance Liquidation to Vendor Bill",
+          "requirement": "Converting an approved PO into a Vendor Bill must liquidate the PO reservation into Accounts Payable without double-counting.",
+          "acceptance_criteria": "PO moves to fulfilled, PO.bill_id is set, and project reserved funds decrease accordingly.",
+          "severity": "High",
+          "implementation_status": "Operational and available"
+        }
+      ]
+    },
+    {
+      "id": "MOD-H",
+      "name": "Security, Access Control & Audit Trails",
+      "description": "Role-based permissions, isolation, unauthorized access blocking, and cryptographic audit integrity.",
+      "tests": [
+        {
+          "id": "UAT-SEC-01",
+          "name": "Role-Based Access Enforcement",
+          "requirement": "Non-admin users cannot access administrative user management or tenant controls.",
+          "acceptance_criteria": "Non-admin request to admin routes returns HTTP 403 Forbidden.",
+          "severity": "High",
+          "implementation_status": "Operational and available"
+        },
+        {
+          "id": "UAT-SEC-02",
+          "name": "Tamper-Proof Chained Audit Trail (SHA-256)",
+          "requirement": "All procurement and approval events must be cryptographically chained via SHA-256. Any retroactively modified entry must break hash verification.",
+          "acceptance_criteria": "po.verify_audit_trail() validates authentic chains and flags tampered database rows.",
+          "severity": "Critical",
+          "implementation_status": "Operational and available"
+        }
+      ]
+    }
+  ]
+}

@@ -43,9 +43,11 @@ def run_migration():
 
             # 2. Create tables using SQLAlchemy metadata
             from app.models.purchasing import PurchaseOrder, POLine, POAuditTrail
+            from app.models.banking import ReconciliationDifference
             PurchaseOrder.__table__.create(bind=engine, checkfirst=True)
             POLine.__table__.create(bind=engine, checkfirst=True)
             POAuditTrail.__table__.create(bind=engine, checkfirst=True)
+            ReconciliationDifference.__table__.create(bind=engine, checkfirst=True)
 
             conn.commit()
 
