@@ -1,4 +1,5 @@
 import os
+import uuid
 from collections import defaultdict
 from datetime import date, datetime
 from app.billing.access import org_has_feature
@@ -9,7 +10,9 @@ from flask_login import login_required, current_user
 from app.extensions import db
 from app.decorators import admin_required
 from app.models.accounting import (
-    Account, Funder, Project, JournalEntry, JournalLine, JournalAttachment, ACCOUNT_TYPES, CURRENCIES,
+    Account, Funder, Project, JournalEntry, JournalLine, JournalAttachment,
+    ProjectExpense, validate_fund_restriction,
+    ACCOUNT_TYPES, CURRENCIES,
 )
 from app.models.assets import FixedAsset
 from app.models.payroll import Employee, PayrollRun
@@ -18,6 +21,17 @@ from app.reports.excel_export import generate_report_excel
 from app.attachments import save_attachment, delete_attachment_file, attachment_path, AttachmentError
 
 accounting_bp = Blueprint("accounting", __name__)
+
+
+def _parse_uuid(val):
+    if not val:
+        return None
+    if isinstance(val, uuid.UUID):
+        return val
+    try:
+        return uuid.UUID(str(val))
+    except (ValueError, AttributeError):
+        return None
 
 # ---------------------------------------------------------------------------
 # Balance helpers
@@ -279,9 +293,21 @@ def account_edit(account_id):
 def funders():
     if request.method == "POST":
         name = request.form["name"].strip()
+        code = request.form.get("code", "").strip() or None
         notes = request.form.get("notes", "").strip()
+        is_restricted = bool(request.form.get("is_restricted"))
+        restricted_purpose = request.form.get("restricted_purpose", "").strip() or None
+        grant_amount = float(request.form.get("grant_amount") or 0)
         if name and not Funder.query.filter_by(name=name).first():
-            db.session.add(Funder(organization_id=current_user.organization_id, name=name, notes=notes))
+            db.session.add(Funder(
+                organization_id=current_user.organization_id,
+                code=code,
+                name=name,
+                notes=notes,
+                is_restricted=is_restricted,
+                restricted_purpose=restricted_purpose,
+                grant_amount=grant_amount,
+            ))
             db.session.commit()
             flash("Funder added.", "success")
         return redirect(url_for("accounting.funders"))
@@ -295,8 +321,12 @@ def funders():
 def funder_edit(funder_id):
     funder = Funder.query.filter_by(id=funder_id).first_or_404()
     if request.method == "POST":
+        funder.code = request.form.get("code", "").strip() or None
         funder.name = request.form["name"].strip()
         funder.notes = request.form.get("notes", "").strip()
+        funder.is_restricted = bool(request.form.get("is_restricted"))
+        funder.restricted_purpose = request.form.get("restricted_purpose", "").strip() or None
+        funder.grant_amount = float(request.form.get("grant_amount") or 0)
         db.session.commit()
         flash("Funder updated.", "success")
         return redirect(url_for("accounting.funders"))
@@ -308,13 +338,16 @@ def funder_edit(funder_id):
 def projects():
     if request.method == "POST":
         name = request.form["name"].strip()
-        funder_id = request.form.get("funder_id") or None
+        funder_id = _parse_uuid(request.form.get("funder_id"))
+        purpose = request.form.get("purpose", "").strip() or None
+        is_restricted = bool(request.form.get("is_restricted")) or bool(funder_id and Funder.query.filter_by(id=funder_id, is_restricted=True).first())
         budget = float(request.form.get("budget") or 0)
         start_date = request.form.get("start_date") or None
         end_date = request.form.get("end_date") or None
         p = Project(
             organization_id=current_user.organization_id,
-            name=name, funder_id=funder_id, budget=budget,
+            name=name, funder_id=funder_id, purpose=purpose, is_restricted=is_restricted,
+            budget=budget,
             start_date=datetime.strptime(start_date, "%Y-%m-%d").date() if start_date else None,
             end_date=datetime.strptime(end_date, "%Y-%m-%d").date() if end_date else None,
         )
@@ -335,7 +368,9 @@ def project_edit(project_id):
     all_funders = Funder.query.order_by(Funder.name).all()
     if request.method == "POST":
         project.name = request.form["name"].strip()
-        project.funder_id = request.form.get("funder_id") or None
+        project.funder_id = _parse_uuid(request.form.get("funder_id"))
+        project.purpose = request.form.get("purpose", "").strip() or None
+        project.is_restricted = bool(request.form.get("is_restricted"))
         project.budget = float(request.form.get("budget") or 0)
         start_date = request.form.get("start_date") or None
         end_date = request.form.get("end_date") or None
@@ -346,6 +381,239 @@ def project_edit(project_id):
         flash("Project updated.", "success")
         return redirect(url_for("accounting.projects"))
     return render_template("accounting/project_edit.html", project=project, funders=all_funders)
+
+
+# ---------------------------------------------------------------------------
+# Project Expenses & Restricted Fund Controls (DEF-002 / Requirement B-01)
+# ---------------------------------------------------------------------------
+
+def _post_project_expense_journal(expense):
+    """Creates and persists the balanced JournalEntry for a validated or
+    override-approved ProjectExpense, linking funder_id and project_id."""
+    org_id = expense.organization_id
+    memo = expense.description
+    if expense.is_restriction_override:
+        memo = f"[OVERRIDE APPROVED] {memo}"
+
+    exp_line = JournalLine(
+        organization_id=org_id,
+        account_id=expense.expense_account_id,
+        project_id=expense.project_id,
+        funder_id=expense.funder_id,
+        debit=expense.amount,
+        credit=0.0,
+        description=memo,
+    )
+    pay_line = JournalLine(
+        organization_id=org_id,
+        account_id=expense.payment_account_id,
+        project_id=expense.project_id,
+        funder_id=expense.funder_id,
+        debit=0.0,
+        credit=expense.amount,
+        description=memo,
+    )
+    entry = JournalEntry(
+        organization_id=org_id,
+        entry_date=expense.expense_date,
+        memo=memo,
+        reference=expense.reference or "PRJ-EXP",
+        source="project_expense",
+        created_by=expense.preparer_id,
+        lines=[exp_line, pay_line],
+    )
+    db.session.add(entry)
+    db.session.flush()
+    expense.journal_entry_id = entry.id
+    return entry
+
+
+@accounting_bp.route("/projects/expenses")
+@login_required
+def project_expenses_list():
+    pending_overrides = (
+        ProjectExpense.query.filter_by(status="pending_override_approval")
+        .order_by(ProjectExpense.created_at.desc())
+        .all()
+    )
+    expenses = (
+        ProjectExpense.query.filter(ProjectExpense.status != "pending_override_approval")
+        .order_by(ProjectExpense.expense_date.desc(), ProjectExpense.created_at.desc())
+        .limit(50)
+        .all()
+    )
+    all_funders = Funder.query.order_by(Funder.name).all()
+    return render_template(
+        "accounting/project_expenses.html",
+        pending_overrides=pending_overrides,
+        expenses=expenses,
+        funders=all_funders,
+    )
+
+
+@accounting_bp.route("/projects/expenses/new", methods=["GET", "POST"])
+@login_required
+def project_expense_new():
+    all_projects = Project.query.filter_by(active=True).order_by(Project.name).all()
+    all_funders = Funder.query.order_by(Funder.name).all()
+    expense_accounts = Account.query.filter_by(type="Expense", active=True).order_by(Account.code).all()
+    payment_accounts = Account.query.filter_by(is_cash_or_bank=True, active=True).order_by(Account.code).all()
+
+    if request.method == "POST":
+        project_id = _parse_uuid(request.form.get("project_id"))
+        funder_id = _parse_uuid(request.form.get("funder_id"))
+        expense_account_id = _parse_uuid(request.form.get("expense_account_id"))
+        payment_account_id = _parse_uuid(request.form.get("payment_account_id"))
+        expense_date_raw = request.form.get("expense_date") or date.today().isoformat()
+        expense_date = datetime.strptime(expense_date_raw, "%Y-%m-%d").date()
+        amount = round(float(request.form.get("amount") or 0), 2)
+        description = request.form.get("description", "").strip()
+        reference = request.form.get("reference", "").strip() or None
+        request_override = bool(request.form.get("request_override"))
+        override_reason = request.form.get("override_reason", "").strip() or None
+
+        project = Project.query.filter_by(id=project_id).first() if project_id else None
+        funder = Funder.query.filter_by(id=funder_id).first() if funder_id else None
+
+        if not project or not expense_account_id or not payment_account_id or amount <= 0 or not description:
+            flash("Enter project, expense account, payment account, positive amount, and description.", "error")
+            return render_template(
+                "accounting/project_expense_form.html",
+                projects=all_projects, funders=all_funders,
+                expense_accounts=expense_accounts, payment_accounts=payment_accounts,
+                today=date.today().isoformat(),
+            )
+
+        effective_funder_id = funder.id if funder else project.funder_id
+        is_valid, violation_msg = validate_fund_restriction(funder, project)
+
+        if not is_valid:
+            # Requirement B-01 / DEF-002: Charge is blocked or escalated before posting;
+            # restricted fund balance remains completely unchanged.
+            if not request_override or not override_reason:
+                flash(
+                    f"Blocked (Requirement B-01): {violation_msg} "
+                    "To escalate for an exception, check 'Request Restriction Override' and provide a documented justification for independent approval.",
+                    "error",
+                )
+                return render_template(
+                    "accounting/project_expense_form.html",
+                    projects=all_projects, funders=all_funders,
+                    expense_accounts=expense_accounts, payment_accounts=payment_accounts,
+                    today=date.today().isoformat(),
+                    selected_project_id=str(project.id),
+                    selected_funder_id=str(funder.id) if funder else "",
+                    violation_warning=violation_msg,
+                )
+
+            # Escalate for independent approver sign-off; DO NOT post to JournalEntry yet!
+            expense = ProjectExpense(
+                organization_id=current_user.organization_id,
+                project_id=project.id,
+                funder_id=effective_funder_id,
+                expense_account_id=expense_account_id,
+                payment_account_id=payment_account_id,
+                expense_date=expense_date,
+                amount=amount,
+                description=description,
+                reference=reference,
+                status="pending_override_approval",
+                is_restriction_override=True,
+                violation_reason=violation_msg,
+                override_reason=override_reason,
+                preparer_id=current_user.id,
+            )
+            db.session.add(expense)
+            db.session.commit()
+            flash(
+                f"Expense escalated for independent override approval (Requirement B-01): {violation_msg} "
+                "The restricted fund balance remains unchanged until an authorized reviewer approves.",
+                "warning",
+            )
+            return redirect(url_for("accounting.project_expenses_list"))
+
+        # Valid charge — post immediately to General Ledger
+        expense = ProjectExpense(
+            organization_id=current_user.organization_id,
+            project_id=project.id,
+            funder_id=effective_funder_id,
+            expense_account_id=expense_account_id,
+            payment_account_id=payment_account_id,
+            expense_date=expense_date,
+            amount=amount,
+            description=description,
+            reference=reference,
+            status="posted",
+            is_restriction_override=False,
+            preparer_id=current_user.id,
+        )
+        db.session.add(expense)
+        db.session.flush()
+        _post_project_expense_journal(expense)
+        db.session.commit()
+        flash("Project expense posted to the journal.", "success")
+        return redirect(url_for("accounting.project_expenses_list"))
+
+    return render_template(
+        "accounting/project_expense_form.html",
+        projects=all_projects, funders=all_funders,
+        expense_accounts=expense_accounts, payment_accounts=payment_accounts,
+        today=date.today().isoformat(),
+    )
+
+
+@accounting_bp.route("/projects/expenses/<uuid:expense_id>/approve-override", methods=["POST"])
+@login_required
+def approve_expense_override(expense_id):
+    """Dual-control override sign-off for a restricted-fund exception."""
+    expense = ProjectExpense.query.filter_by(id=expense_id).first_or_404()
+    if expense.status != "pending_override_approval":
+        flash("This expense is not pending override approval.", "error")
+        return redirect(url_for("accounting.project_expenses_list"))
+
+    if expense.preparer_id == current_user.id:
+        flash("Dual control violation: Preparer cannot approve their own restricted fund override.", "error")
+        return redirect(url_for("accounting.project_expenses_list"))
+
+    if not (current_user.is_finance_manager or current_user.is_director or current_user.is_admin):
+        flash("Unauthorized: Only a Finance Manager, Director, or Admin can approve a restricted fund override.", "error")
+        return redirect(url_for("accounting.project_expenses_list"))
+
+    expense.status = "approved_override"
+    expense.approver_id = current_user.id
+    expense.approved_at = datetime.utcnow()
+    _post_project_expense_journal(expense)
+    db.session.commit()
+    flash(
+        f"Restriction override approved by {current_user.full_name or current_user.username} and posted to the journal.",
+        "success",
+    )
+    return redirect(url_for("accounting.project_expenses_list"))
+
+
+@accounting_bp.route("/projects/expenses/<uuid:expense_id>/reject-override", methods=["POST"])
+@login_required
+def reject_expense_override(expense_id):
+    """Rejects a restricted-fund override request; fund balance stays unchanged."""
+    expense = ProjectExpense.query.filter_by(id=expense_id).first_or_404()
+    if expense.status != "pending_override_approval":
+        flash("This expense is not pending override approval.", "error")
+        return redirect(url_for("accounting.project_expenses_list"))
+
+    if expense.preparer_id == current_user.id:
+        flash("Dual control violation: Preparer cannot reject their own override submission.", "error")
+        return redirect(url_for("accounting.project_expenses_list"))
+
+    if not (current_user.is_finance_manager or current_user.is_director or current_user.is_admin):
+        flash("Unauthorized: Only an independent reviewer can reject a restricted fund override.", "error")
+        return redirect(url_for("accounting.project_expenses_list"))
+
+    expense.status = "rejected"
+    expense.approver_id = current_user.id
+    expense.approved_at = datetime.utcnow()
+    db.session.commit()
+    flash("Restricted fund override rejected. Fund balance remains unchanged.", "info")
+    return redirect(url_for("accounting.project_expenses_list"))
 
 
 # ---------------------------------------------------------------------------
@@ -392,7 +660,10 @@ def journal_list():
 def journal_new():
     accounts = Account.query.filter_by(active=True).order_by(Account.code).all()
     all_projects = Project.query.filter_by(active=True).order_by(Project.name).all()
+    all_funders = Funder.query.order_by(Funder.name).all()
     accounts_by_id = {str(a.id): a for a in accounts}
+    projects_by_id = {str(p.id): p for p in all_projects}
+    funders_by_id = {str(f.id): f for f in all_funders}
 
     if request.method == "POST":
         entry_date = datetime.strptime(request.form["entry_date"], "%Y-%m-%d").date()
@@ -401,6 +672,7 @@ def journal_new():
 
         account_ids = request.form.getlist("account_id[]")
         project_ids = request.form.getlist("project_id[]")
+        funder_ids = request.form.getlist("funder_id[]") or ([""] * len(account_ids))
         debits = request.form.getlist("debit[]")
         credits = request.form.getlist("credit[]")
         rates = request.form.getlist("exchange_rate[]")
@@ -410,7 +682,7 @@ def journal_new():
         total_debit_base = 0.0
         total_credit_base = 0.0
         error = None
-        for acc_id, proj_id, deb, cred, rate, desc in zip(account_ids, project_ids, debits, credits, rates, descriptions):
+        for acc_id, proj_id, fnd_id, deb, cred, rate, desc in zip(account_ids, project_ids, funder_ids, debits, credits, rates, descriptions):
             if not acc_id:
                 continue
             deb_val = float(deb or 0)
@@ -418,6 +690,16 @@ def journal_new():
             if deb_val == 0 and cred_val == 0:
                 continue
             account = accounts_by_id.get(acc_id)
+            project = projects_by_id.get(proj_id) if proj_id else None
+            funder = funders_by_id.get(fnd_id) if fnd_id else None
+
+            # Requirement B-01 / DEF-002: Validate fund restriction on Expense postings
+            if account and account.type == "Expense" and deb_val > 0 and (funder or project):
+                is_valid, violation_msg = validate_fund_restriction(funder, project)
+                if not is_valid:
+                    error = f"Blocked (Requirement B-01): {violation_msg} Use Projects → Expenses to request an approved override."
+                    break
+
             # NGN accounts always convert at 1:1 regardless of what was
             # submitted; only a genuinely foreign-currency account's rate
             # is ever used. Full precision kept here (no intermediate
@@ -433,8 +715,9 @@ def journal_new():
             total_credit_base += round(cred_val * rate_val, 2)
             lines.append(JournalLine(
                 organization_id=current_user.organization_id,
-                account_id=acc_id,
-                project_id=proj_id if proj_id else None,
+                account_id=_parse_uuid(acc_id),
+                project_id=_parse_uuid(proj_id),
+                funder_id=_parse_uuid(fnd_id) or (project.funder_id if project else None),
                 debit=deb_val, credit=cred_val, exchange_rate=rate_val, description=desc,
             ))
 
@@ -457,7 +740,7 @@ def journal_new():
             return redirect(url_for("accounting.journal_list"))
 
     return render_template("accounting/journal_form.html", accounts=accounts, projects=all_projects,
-                            today=date.today().isoformat())
+                            funders=all_funders, today=date.today().isoformat())
 
 
 @accounting_bp.route("/journal/<uuid:entry_id>/delete", methods=["POST"])

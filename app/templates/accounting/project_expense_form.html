@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}New Project Expense{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="mb-0">New Project Expense</h3>
+  <a href="{{ url_for('accounting.project_expenses_list') }}" class="btn btn-outline-secondary btn-sm">Back to Expenses</a>
+</div>
+
+<div class="card card-metric p-4" style="max-width: 680px;">
+  <p class="small text-muted mb-3">
+    <strong>Requirement B-01 Control:</strong> Restricted funds are validated against the project's approved purpose at the point of coding. Any charge outside the approved purpose is blocked or escalated for independent override approval before posting.
+  </p>
+
+  {% if violation_warning %}
+  <div class="alert alert-danger small">
+    <strong>Fund Restriction Violation:</strong> {{ violation_warning }}
+  </div>
+  {% endif %}
+
+  <form method="post">
+    <div class="row g-3 mb-3">
+      <div class="col-md-6">
+        <label class="form-label small fw-bold">Fund / Grant <span class="text-muted">(source of funds)</span></label>
+        <select name="funder_id" class="form-select" id="funderSelect">
+          <option value="">— Use Project's Default Funder / Unrestricted —</option>
+          {% for f in funders %}
+          <option value="{{ f.id }}"
+                  data-restricted="{{ '1' if f.is_restricted else '0' }}"
+                  data-purpose="{{ f.restricted_purpose or '' }}"
+                  {% if selected_funder_id == (f.id|string) %}selected{% endif %}>
+            {{ f.display_label }}{% if f.is_restricted %} [Restricted: {{ f.restricted_purpose or 'Purpose' }}]{% endif %} (Bal: ₦{{ "{:,.2f}".format(f.fund_balance) }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-bold">Project <span class="text-danger">*</span></label>
+        <select name="project_id" class="form-select" id="projectSelect" required>
+          <option value="">Choose project…</option>
+          {% for p in projects %}
+          <option value="{{ p.id }}"
+                  data-funder-id="{{ p.funder_id or '' }}"
+                  data-restricted="{{ '1' if p.is_restricted else '0' }}"
+                  data-purpose="{{ p.purpose or '' }}"
+                  {% if selected_project_id == (p.id|string) %}selected{% endif %}>
+            {{ p.name }}{% if p.purpose %} ({{ p.purpose }}){% endif %}{% if not p.is_restricted %} [Unrestricted]{% endif %}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+      <div class="col-md-6">
+        <label class="form-label small fw-bold">Expense Account <span class="text-danger">*</span></label>
+        <select name="expense_account_id" class="form-select" required>
+          {% for a in expense_accounts %}
+          <option value="{{ a.id }}">{{ a.code }} {{ a.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-bold">Paid From (Bank / Cash) <span class="text-danger">*</span></label>
+        <select name="payment_account_id" class="form-select" required>
+          {% for a in payment_accounts %}
+          <option value="{{ a.id }}">{{ a.code }} {{ a.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+      <div class="col-md-4">
+        <label class="form-label small fw-bold">Date</label>
+        <input type="date" name="expense_date" class="form-control" value="{{ today }}" required>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-bold">Amount (₦) <span class="text-danger">*</span></label>
+        <input type="number" step="0.01" min="0.01" name="amount" class="form-control" required>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-bold">Reference</label>
+        <input type="text" name="reference" class="form-control" placeholder="Voucher / Ref no.">
+      </div>
+    </div>
+
+    <div class="mb-3">
+      <label class="form-label small fw-bold">Description <span class="text-danger">*</span></label>
+      <input type="text" name="description" class="form-control" placeholder="What is this expense for?" required>
+    </div>
+
+    <div class="card p-3 mb-3 bg-light border-warning">
+      <div class="form-check mb-2">
+        <input type="checkbox" name="request_override" class="form-check-input" id="requestOverride">
+        <label class="form-check-label small fw-bold" for="requestOverride">
+          Request Restriction Override (Escalate for Independent Approval)
+        </label>
+      </div>
+      <textarea name="override_reason" class="form-control form-control-sm" rows="2" placeholder="If this charge differs from the fund's approved purpose, document donor authorization or exception justification before escalating..."></textarea>
+    </div>
+
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-primary">Post / Submit Expense</button>
+      <a href="{{ url_for('accounting.project_expenses_list') }}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

@@ -13,9 +13,17 @@
       <select name="funder_id" class="form-select">
         <option value="">— No funder / unrestricted —</option>
         {% for f in funders %}
-        <option value="{{ f.id }}" {% if project.funder_id == f.id %}selected{% endif %}>{{ f.name }}</option>
+        <option value="{{ f.id }}" {% if project.funder_id == f.id %}selected{% endif %}>{{ f.display_label }}{% if f.is_restricted %} [Restricted]{% endif %}</option>
         {% endfor %}
       </select>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Program Purpose / Sector</label>
+      <input type="text" name="purpose" class="form-control" value="{{ project.purpose or '' }}" placeholder="e.g. Education, Water &amp; Sanitation">
+    </div>
+    <div class="mb-3 form-check">
+      <input type="checkbox" name="is_restricted" class="form-check-input" id="projRestricted" {% if project.is_restricted %}checked{% endif %}>
+      <label class="form-check-label" for="projRestricted">Restricted to Funder's Approved Purpose</label>
     </div>
     <div class="mb-3">
       <label class="form-label small">Budget (₦)</label>

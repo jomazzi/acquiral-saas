@@ -22,13 +22,14 @@
   <table class="table table-sm" id="lines-table">
     <thead>
       <tr>
-        <th style="width:22%">Account</th>
-        <th style="width:14%">Project / Fund</th>
-        <th style="width:18%">Description</th>
-        <th style="width:12%">Debit</th>
-        <th style="width:12%">Credit</th>
-        <th style="width:12%">Rate (→₦)</th>
-        <th style="width:10%">₦ Equivalent</th>
+        <th style="width:20%">Account</th>
+        <th style="width:13%">Project</th>
+        <th style="width:13%">Fund</th>
+        <th style="width:16%">Description</th>
+        <th style="width:10%">Debit</th>
+        <th style="width:10%">Credit</th>
+        <th style="width:9%">Rate (→₦)</th>
+        <th style="width:9%">₦ Equivalent</th>
       </tr>
     </thead>
     <tbody id="lines-body">
@@ -44,6 +45,12 @@
           <select name="project_id[]" class="form-select form-select-sm">
             <option value=""></option>
             {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+          </select>
+        </td>
+        <td>
+          <select name="funder_id[]" class="form-select form-select-sm">
+            <option value=""></option>
+            {% for f in funders %}<option value="{{ f.id }}">{{ f.display_label }}{% if f.is_restricted %} [Restricted]{% endif %}</option>{% endfor %}
           </select>
         </td>
         <td><input type="text" name="description[]" class="form-control form-control-sm"></td>

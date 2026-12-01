@@ -1,4 +1,6 @@
 import uuid
+from datetime import date
+from sqlalchemy import or_
 from sqlalchemy.dialects.postgresql import UUID
 from app.extensions import db
 from app.models.tenant import TenantScopedMixin
@@ -23,11 +25,35 @@ def currency_symbol(code):
 class Funder(TenantScopedMixin, db.Model):
     __tablename__ = "funders"
     id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    code = db.Column(db.String(30), nullable=True)
     name = db.Column(db.String(150), nullable=False)
     notes = db.Column(db.Text)
+    is_restricted = db.Column(db.Boolean, default=False, nullable=False, server_default=db.text("false"))
+    restricted_purpose = db.Column(db.String(150), nullable=True)
+    grant_amount = db.Column(db.Float, default=0.0, nullable=False, server_default=db.text("0.0"))
     projects = db.relationship("Project", backref="funder", lazy=True)
 
     __table_args__ = (db.UniqueConstraint("organization_id", "name", name="uq_funder_org_name"),)
+
+    @property
+    def display_label(self):
+        return f"{self.code} — {self.name}" if self.code else self.name
+
+    @property
+    def fund_balance(self):
+        """Current available balance for this fund: initial grant allocation
+        plus posted grant income minus posted expenses tagged to this fund
+        or its assigned projects."""
+        project_ids = [p.id for p in self.projects]
+        if project_ids:
+            lines = JournalLine.query.filter(
+                or_(JournalLine.funder_id == self.id, JournalLine.project_id.in_(project_ids))
+            ).all()
+        else:
+            lines = JournalLine.query.filter_by(funder_id=self.id).all()
+        income = sum(l.credit_base - l.debit_base for l in lines if l.account and l.account.type == "Income")
+        expense = sum(l.debit_base - l.credit_base for l in lines if l.account and l.account.type == "Expense")
+        return round((self.grant_amount or 0.0) + income - expense, 2)
 
 
 class Project(TenantScopedMixin, db.Model):
@@ -35,6 +61,8 @@ class Project(TenantScopedMixin, db.Model):
     id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name = db.Column(db.String(150), nullable=False)
     funder_id = db.Column(UUID(as_uuid=True), db.ForeignKey("funders.id"), nullable=True)
+    purpose = db.Column(db.String(150), nullable=True)
+    is_restricted = db.Column(db.Boolean, default=False, nullable=False, server_default=db.text("false"))
     budget = db.Column(db.Float, default=0.0)
     start_date = db.Column(db.Date)
     end_date = db.Column(db.Date)
@@ -148,6 +176,7 @@ class JournalLine(TenantScopedMixin, db.Model):
     entry_id = db.Column(UUID(as_uuid=True), db.ForeignKey("journal_entries.id"), nullable=False)
     account_id = db.Column(UUID(as_uuid=True), db.ForeignKey("accounts.id"), nullable=False)
     project_id = db.Column(UUID(as_uuid=True), db.ForeignKey("projects.id"), nullable=True)
+    funder_id = db.Column(UUID(as_uuid=True), db.ForeignKey("funders.id"), nullable=True)
     debit = db.Column(db.Float, default=0.0)
     credit = db.Column(db.Float, default=0.0)
     exchange_rate = db.Column(db.Float, default=1.0)
@@ -155,6 +184,7 @@ class JournalLine(TenantScopedMixin, db.Model):
 
     account = db.relationship("Account")
     project = db.relationship("Project")
+    funder = db.relationship("Funder")
 
     @property
     def debit_base(self):
@@ -187,6 +217,99 @@ class JournalAttachment(TenantScopedMixin, db.Model):
     file_size = db.Column(db.Integer)
     uploaded_by = db.Column(UUID(as_uuid=True), db.ForeignKey("users.id"), nullable=True)
     uploaded_at = db.Column(db.DateTime, server_default=db.func.now())
+
+
+PROJECT_EXPENSE_STATUSES = [
+    "posted",
+    "pending_override_approval",
+    "approved_override",
+    "rejected",
+]
+
+
+def _normalize_purpose(text):
+    if not text:
+        return ""
+    return " ".join(text.strip().lower().replace("&", " and ").split())
+
+
+def validate_fund_restriction(funder, project):
+    """Validates Requirement B-01 / DEF-002:
+    Restricted funds cannot be spent outside their approved purpose or on
+    unrestricted/mismatched projects without an explicit approved override.
+
+    Returns (is_valid: bool, violation_message: str | None).
+    """
+    effective_funder = funder or (project.funder if project else None)
+    if not effective_funder or not effective_funder.is_restricted:
+        return True, None
+
+    fund_label = effective_funder.display_label
+    approved_purpose = effective_funder.restricted_purpose or "Restricted Purpose"
+
+    if not project:
+        return (
+            False,
+            f"Restricted fund '{fund_label}' (restricted to '{approved_purpose}') cannot be charged without an assigned restricted project.",
+        )
+
+    if project.funder_id is None or not project.is_restricted:
+        return (
+            False,
+            f"Restricted fund '{fund_label}' (restricted to '{approved_purpose}') cannot be charged to unrestricted project '{project.name}'.",
+        )
+
+    if project.funder_id != effective_funder.id:
+        return (
+            False,
+            f"Restricted fund '{fund_label}' (restricted to '{approved_purpose}') cannot be charged to project '{project.name}' (funded by another donor).",
+        )
+
+    fund_purpose_norm = _normalize_purpose(effective_funder.restricted_purpose)
+    proj_purpose_norm = _normalize_purpose(project.purpose)
+    if fund_purpose_norm and (not proj_purpose_norm or fund_purpose_norm != proj_purpose_norm):
+        return (
+            False,
+            f"Restricted fund '{fund_label}' is restricted to '{approved_purpose}' and cannot be spent on project '{project.name}' (approved purpose: '{project.purpose or 'Unspecified'}').",
+        )
+
+    return True, None
+
+
+class ProjectExpense(TenantScopedMixin, db.Model):
+    """Tracks direct project expenses and enforces Requirement B-01 / DEF-002
+    fund-restriction controls before posting to the General Ledger. Charges
+    that violate a restricted fund's approved purpose are blocked or staged
+    as pending_override_approval until an independent reviewer approves."""
+    __tablename__ = "project_expenses"
+    id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    project_id = db.Column(UUID(as_uuid=True), db.ForeignKey("projects.id"), nullable=False)
+    funder_id = db.Column(UUID(as_uuid=True), db.ForeignKey("funders.id"), nullable=True)
+    expense_account_id = db.Column(UUID(as_uuid=True), db.ForeignKey("accounts.id"), nullable=False)
+    payment_account_id = db.Column(UUID(as_uuid=True), db.ForeignKey("accounts.id"), nullable=False)
+    expense_date = db.Column(db.Date, nullable=False, default=date.today)
+    amount = db.Column(db.Float, nullable=False)
+    description = db.Column(db.String(300), nullable=False)
+    reference = db.Column(db.String(80), nullable=True)
+    status = db.Column(db.String(30), default="posted", nullable=False)
+
+    is_restriction_override = db.Column(db.Boolean, default=False, nullable=False, server_default=db.text("false"))
+    violation_reason = db.Column(db.Text, nullable=True)
+    override_reason = db.Column(db.Text, nullable=True)
+
+    preparer_id = db.Column(UUID(as_uuid=True), db.ForeignKey("users.id"), nullable=False)
+    approver_id = db.Column(UUID(as_uuid=True), db.ForeignKey("users.id"), nullable=True)
+    created_at = db.Column(db.DateTime, server_default=db.func.now())
+    approved_at = db.Column(db.DateTime, nullable=True)
+    journal_entry_id = db.Column(UUID(as_uuid=True), db.ForeignKey("journal_entries.id"), nullable=True)
+
+    project = db.relationship("Project", foreign_keys=[project_id])
+    funder = db.relationship("Funder", foreign_keys=[funder_id])
+    expense_account = db.relationship("Account", foreign_keys=[expense_account_id])
+    payment_account = db.relationship("Account", foreign_keys=[payment_account_id])
+    preparer = db.relationship("User", foreign_keys=[preparer_id])
+    approver = db.relationship("User", foreign_keys=[approver_id])
+    journal_entry = db.relationship("JournalEntry", foreign_keys=[journal_entry_id])
 
 
 def seed_default_accounts(organization_id):

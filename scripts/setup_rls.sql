@@ -55,7 +55,8 @@ BEGIN
         'subscription_payments',
         'payment_settings',
         'invoice_payments',
-        'reconciliation_differences'
+        'reconciliation_differences',
+        'project_expenses'
     ]
     LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', tbl);

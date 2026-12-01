@@ -1,7 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Projects{% endblock %}
 {% block content %}
-<h3 class="mb-3">Projects</h3>
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3 class="mb-0">Projects</h3>
+  <div>
+    <a href="{{ url_for('accounting.project_expenses_list') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-receipt"></i> Expenses</a>
+    <a href="{{ url_for('accounting.project_expense_new') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> New Expense</a>
+  </div>
+</div>
 
 <div class="row g-3">
   <div class="col-md-5">
@@ -14,8 +20,15 @@
         <div class="mb-2">
           <select name="funder_id" class="form-select">
             <option value="">— No funder / unrestricted —</option>
-            {% for f in funders %}<option value="{{ f.id }}">{{ f.name }}</option>{% endfor %}
+            {% for f in funders %}<option value="{{ f.id }}">{{ f.display_label }}{% if f.is_restricted %} [Restricted: {{ f.restricted_purpose or 'Purpose' }}]{% endif %}</option>{% endfor %}
           </select>
+        </div>
+        <div class="mb-2">
+          <input type="text" name="purpose" class="form-control" placeholder="Program purpose / sector (e.g. Education, Water &amp; Sanitation)">
+        </div>
+        <div class="mb-2 form-check">
+          <input type="checkbox" name="is_restricted" class="form-check-input" id="projRestricted">
+          <label class="form-check-label small" for="projRestricted">Restricted to funder's approved purpose</label>
         </div>
         <div class="mb-2">
           <label class="form-label small">Budget (₦)</label>
@@ -37,18 +50,23 @@
   </div>
   <div class="col-md-7">
     <div class="card card-metric p-3">
-      <table class="table table-sm mb-0">
-        <thead><tr><th>Project</th><th>Funder</th><th class="text-right">Budget</th><th></th></tr></thead>
+      <table class="table table-sm mb-0 align-middle">
+        <thead><tr><th>Project</th><th>Purpose</th><th>Funder</th><th class="text-right">Budget</th><th></th></tr></thead>
         <tbody>
           {% for p in projects %}
           <tr>
-            <td>{{ p.name }}{% if not p.funder %}<span class="badge bg-warning text-dark ms-1">no funder</span>{% endif %}</td>
-            <td>{{ p.funder.name if p.funder else '—' }}</td>
+            <td>
+              {{ p.name }}
+              {% if p.is_restricted %}<span class="badge bg-info text-dark ms-1">Restricted</span>
+              {% elif not p.funder %}<span class="badge bg-warning text-dark ms-1">unrestricted</span>{% endif %}
+            </td>
+            <td class="small text-muted">{{ p.purpose or '—' }}</td>
+            <td>{{ p.funder.display_label if p.funder else '—' }}</td>
             <td class="text-right">{{ "₦{:,.0f}".format(p.budget) if p.budget else '—' }}</td>
             <td class="text-end">{% if current_user.is_admin %}<a href="{{ url_for('accounting.project_edit', project_id=p.id) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>{% endif %}</td>
           </tr>
           {% else %}
-          <tr><td colspan="4" class="text-muted">No projects yet.</td></tr>
+          <tr><td colspan="5" class="text-muted">No projects yet.</td></tr>
           {% endfor %}
         </tbody>
       </table>

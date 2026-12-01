@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Project Expenses{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h3 class="mb-0">Project Expenses &amp; Fund Restrictions</h3>
+    <div class="small text-muted">Requirement B-01: Restricted funds cannot be spent outside their approved purpose without independent override approval.</div>
+  </div>
+  <div>
+    <a href="{{ url_for('accounting.projects') }}" class="btn btn-outline-secondary btn-sm">Back to Projects</a>
+    <a href="{{ url_for('accounting.project_expense_new') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> New expense</a>
+  </div>
+</div>
+
+{% if funders %}
+<div class="row g-2 mb-4">
+  {% for f in funders %}
+  <div class="col-md-4">
+    <div class="card card-metric p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="fw-bold">{{ f.display_label }}</div>
+          <div class="small text-muted">
+            {% if f.is_restricted %}
+              <span class="badge bg-warning text-dark">Restricted</span> {{ f.restricted_purpose or 'Specific Purpose' }}
+            {% else %}
+              <span class="badge bg-light text-muted">Unrestricted</span>
+            {% endif %}
+          </div>
+        </div>
+        <div class="text-end">
+          <div class="small text-muted">Fund Balance</div>
+          <div class="fw-bold">₦{{ "{:,.2f}".format(f.fund_balance) }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if pending_overrides %}
+<div class="card p-3 mb-4 border-warning">
+  <h6 class="card-title text-warning-emphasis mb-3"><i class="bi bi-shield-exclamation"></i> Pending Restricted-Fund Override Approvals ({{ pending_overrides|length }})</h6>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Preparer</th>
+          <th>Fund</th>
+          <th>Project</th>
+          <th class="text-end">Amount</th>
+          <th>Restriction Violation &amp; Justification</th>
+          <th>Dual-Control Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in pending_overrides %}
+        <tr>
+          <td>{{ e.expense_date }}</td>
+          <td>{{ e.preparer.full_name or e.preparer.username }}</td>
+          <td>{{ e.funder.display_label if e.funder else '—' }}</td>
+          <td>{{ e.project.name }}</td>
+          <td class="text-end fw-bold text-danger">₦{{ "{:,.2f}".format(e.amount) }}</td>
+          <td class="small">
+            <div class="text-danger">{{ e.violation_reason }}</div>
+            <div class="text-muted mt-1"><strong>Override Justification:</strong> {{ e.override_reason }}</div>
+          </td>
+          <td>
+            {% if current_user.id == e.preparer_id %}
+              <span class="badge bg-secondary"><i class="bi bi-lock"></i> Pending Independent Review</span>
+            {% elif current_user.is_finance_manager or current_user.is_director or current_user.is_admin %}
+              <form method="post" action="{{ url_for('accounting.approve_expense_override', expense_id=e.id) }}" class="d-inline">
+                <button type="submit" class="btn btn-sm btn-success py-0 px-2">Approve Override</button>
+              </form>
+              <form method="post" action="{{ url_for('accounting.reject_expense_override', expense_id=e.id) }}" class="d-inline ms-1">
+                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2">Reject</button>
+              </form>
+            {% else %}
+              <span class="badge bg-light text-muted">Awaiting Manager/Director Review</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="card card-metric p-3">
+  <h6 class="mb-3">Expense History</h6>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Description</th>
+          <th>Project</th>
+          <th>Fund</th>
+          <th>Expense Account</th>
+          <th class="text-end">Amount</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in expenses %}
+        <tr>
+          <td>{{ e.expense_date }}</td>
+          <td>{{ e.description }}</td>
+          <td>{{ e.project.name }}</td>
+          <td>{{ e.funder.display_label if e.funder else 'Unrestricted' }}</td>
+          <td class="small">{{ e.expense_account.code }} {{ e.expense_account.name }}</td>
+          <td class="text-end fw-semibold">₦{{ "{:,.2f}".format(e.amount) }}</td>
+          <td>
+            {% if e.status == 'posted' %}
+              <span class="badge bg-success">Posted</span>
+            {% elif e.status == 'approved_override' %}
+              <span class="badge bg-info text-dark">Override Approved &amp; Posted</span>
+            {% elif e.status == 'rejected' %}
+              <span class="badge bg-danger">Rejected (Unposted)</span>
+            {% else %}
+              <span class="badge bg-secondary">{{ e.status }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-muted">No project expenses recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

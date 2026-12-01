@@ -60,6 +60,7 @@
         {{ navlink('accounting.journal_list', 'bi-journal-text', 'Journal') }}
         {{ navlink('accounting.accounts_list', 'bi-diagram-3', 'Accounts') }}
         {{ navlink('accounting.projects', 'bi-kanban', 'Projects') }}
+        {{ navlink('accounting.project_expenses_list', 'bi-cash-coin', 'Project Expenses') }}
         {{ navlink('accounting.funders', 'bi-building', 'Funders') }}
         {{ navlink('assets.assets_list', 'bi-box-seam', 'Assets') }}
         {{ navlink('payroll.employees_list', 'bi-people', 'Employees') }}
@@ -148,7 +149,7 @@
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
           {% for category, msg in messages %}
-            <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }} alert-dismissible fade show" role="alert">
+            <div class="alert alert-{{ 'danger' if category == 'error' else ('warning' if category == 'warning' else ('info' if category == 'info' else 'success')) }} alert-dismissible fade show" role="alert">
               {{ msg }}
               <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>

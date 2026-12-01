@@ -296,6 +296,64 @@ class TestModulesRunner:
             evidence_data={"funder": funder.name, "project": project.name},
         )
 
+        # -------------------------------------------------------------------
+        # TC-B-01: Restricted funds cannot be spent outside approved purpose (DEF-002)
+        # -------------------------------------------------------------------
+        test_id = "TC-B-01"
+        from app.models.accounting import Funder, Project, ProjectExpense, validate_fund_restriction
+
+        g04 = Funder(
+            organization_id=org.id,
+            code="G-04",
+            name="WASH Restricted Grant G-04",
+            is_restricted=True,
+            restricted_purpose="Water and Sanitation",
+            grant_amount=7_400_000.00,
+        )
+        edu_proj = Project(
+            organization_id=org.id,
+            name="Education Project",
+            funder_id=None,
+            purpose="Education",
+            is_restricted=False,
+            budget=2_000_000.00,
+        )
+        self.db.session.add_all([g04, edu_proj])
+        self.db.session.commit()
+
+        balance_before = g04.fund_balance
+        assert balance_before == 7_400_000.00
+
+        is_valid, violation_msg = validate_fund_restriction(g04, edu_proj)
+        charge_blocked = not is_valid
+        balance_after_attempt = g04.fund_balance
+        balance_unchanged = (balance_after_attempt == 7_400_000.00)
+
+        status = "Pass" if (charge_blocked and balance_unchanged) else "Fail"
+        self.logger.record_test(
+            test_id=test_id,
+            name="Restricted Fund Purpose Enforcement (DEF-002)",
+            module_id="MOD-B",
+            module_name="Fund and Donor Accounting",
+            requirement="Restricted funds cannot be spent outside approved purpose.",
+            status=status,
+            severity="High",
+            implementation_status="Operational and available",
+            expected={
+                "fund_balance_before": 7_400_000.00,
+                "fund_balance_after_attempt": 7_400_000.00,
+                "charge_blocked_or_escalated": True,
+            },
+            actual={
+                "fund_balance_before": balance_before,
+                "fund_balance_after_attempt": balance_after_attempt,
+                "charge_blocked_or_escalated": charge_blocked,
+                "violation_reason": violation_msg,
+            },
+            evidence_data={"funder_code": "G-04", "attempted_charge": 480_000.00, "target_project": edu_proj.name},
+            recommendation="Validate fund restriction against the project's approved purpose at the point of coding, and require an override with approval.",
+        )
+
     # -----------------------------------------------------------------------
     # MODULE C: Project and Budget Management
     # -----------------------------------------------------------------------

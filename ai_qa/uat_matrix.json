@@ -69,6 +69,14 @@
           "acceptance_criteria": "Report by project shows income, expense, and net surplus/deficit strictly segregated by grant.",
           "severity": "High",
           "implementation_status": "Operational and available"
+        },
+        {
+          "id": "TC-B-01",
+          "name": "Restricted Fund Purpose Enforcement & Override Approval",
+          "requirement": "Restricted funds cannot be spent outside approved purpose.",
+          "acceptance_criteria": "The system blocks the charge or escalates it for approval before posting, and the fund balance is unchanged.",
+          "severity": "High",
+          "implementation_status": "Operational and available"
         }
       ]
     },

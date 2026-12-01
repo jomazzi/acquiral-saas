@@ -56,7 +56,7 @@ def run_migration():
         print(f"Applying Purchase Order schema updates to {dialect_name} database...")
 
         with engine.connect() as conn:
-            # 1. Add approval_limit column to users if not present
+            # 1. Add approval_limit column to users and fund-restriction columns to funders/projects/journal_lines
             if dialect_name == "postgresql":
                 conn.execute(db.text("""
                     DO $$ 
@@ -74,22 +74,59 @@ def run_migration():
                         ) THEN
                             ALTER TABLE users ALTER COLUMN role TYPE VARCHAR(30);
                         END IF;
+
+                        -- Fund & donor restriction columns (DEF-002 / Requirement B-01)
+                        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='funders' AND column_name='code') THEN
+                            ALTER TABLE funders ADD COLUMN code VARCHAR(30);
+                        END IF;
+                        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='funders' AND column_name='is_restricted') THEN
+                            ALTER TABLE funders ADD COLUMN is_restricted BOOLEAN DEFAULT FALSE NOT NULL;
+                        END IF;
+                        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='funders' AND column_name='restricted_purpose') THEN
+                            ALTER TABLE funders ADD COLUMN restricted_purpose VARCHAR(150);
+                        END IF;
+                        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='funders' AND column_name='grant_amount') THEN
+                            ALTER TABLE funders ADD COLUMN grant_amount DOUBLE PRECISION DEFAULT 0.0 NOT NULL;
+                        END IF;
+
+                        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='projects' AND column_name='purpose') THEN
+                            ALTER TABLE projects ADD COLUMN purpose VARCHAR(150);
+                        END IF;
+                        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='projects' AND column_name='is_restricted') THEN
+                            ALTER TABLE projects ADD COLUMN is_restricted BOOLEAN DEFAULT FALSE NOT NULL;
+                        END IF;
+
+                        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='journal_lines' AND column_name='funder_id') THEN
+                            ALTER TABLE journal_lines ADD COLUMN funder_id UUID REFERENCES funders(id);
+                        END IF;
                     END $$;
                 """))
             else:
                 # SQLite
-                try:
-                    conn.execute(db.text("ALTER TABLE users ADD COLUMN approval_limit FLOAT DEFAULT 0.0 NOT NULL;"))
-                except Exception:
-                    pass
+                for stmt in [
+                    "ALTER TABLE users ADD COLUMN approval_limit FLOAT DEFAULT 0.0 NOT NULL;",
+                    "ALTER TABLE funders ADD COLUMN code VARCHAR(30);",
+                    "ALTER TABLE funders ADD COLUMN is_restricted BOOLEAN DEFAULT 0 NOT NULL;",
+                    "ALTER TABLE funders ADD COLUMN restricted_purpose VARCHAR(150);",
+                    "ALTER TABLE funders ADD COLUMN grant_amount FLOAT DEFAULT 0.0 NOT NULL;",
+                    "ALTER TABLE projects ADD COLUMN purpose VARCHAR(150);",
+                    "ALTER TABLE projects ADD COLUMN is_restricted BOOLEAN DEFAULT 0 NOT NULL;",
+                    "ALTER TABLE journal_lines ADD COLUMN funder_id CHAR(32);",
+                ]:
+                    try:
+                        conn.execute(db.text(stmt))
+                    except Exception:
+                        pass
 
             # 2. Create tables on the same connection to avoid lock contention on referenced tables (e.g. users)
+            from app.models.accounting import ProjectExpense
             from app.models.purchasing import PurchaseOrder, POLine, POAuditTrail
             from app.models.banking import ReconciliationDifference
             PurchaseOrder.__table__.create(bind=conn, checkfirst=True)
             POLine.__table__.create(bind=conn, checkfirst=True)
             POAuditTrail.__table__.create(bind=conn, checkfirst=True)
             ReconciliationDifference.__table__.create(bind=conn, checkfirst=True)
+            ProjectExpense.__table__.create(bind=conn, checkfirst=True)
 
             conn.commit()
 
