@@ -67,7 +67,13 @@ def run_migration():
                         ) THEN 
                             ALTER TABLE users ADD COLUMN approval_limit DOUBLE PRECISION DEFAULT 0.0 NOT NULL;
                         END IF;
-                        ALTER TABLE users ALTER COLUMN role TYPE VARCHAR(30);
+                        IF EXISTS (
+                            SELECT 1 FROM information_schema.columns
+                            WHERE table_name='users' AND column_name='role'
+                              AND (character_maximum_length IS NULL OR character_maximum_length < 30)
+                        ) THEN
+                            ALTER TABLE users ALTER COLUMN role TYPE VARCHAR(30);
+                        END IF;
                     END $$;
                 """))
             else:
@@ -77,13 +83,13 @@ def run_migration():
                 except Exception:
                     pass
 
-            # 2. Create tables using SQLAlchemy metadata
+            # 2. Create tables on the same connection to avoid lock contention on referenced tables (e.g. users)
             from app.models.purchasing import PurchaseOrder, POLine, POAuditTrail
             from app.models.banking import ReconciliationDifference
-            PurchaseOrder.__table__.create(bind=engine, checkfirst=True)
-            POLine.__table__.create(bind=engine, checkfirst=True)
-            POAuditTrail.__table__.create(bind=engine, checkfirst=True)
-            ReconciliationDifference.__table__.create(bind=engine, checkfirst=True)
+            PurchaseOrder.__table__.create(bind=conn, checkfirst=True)
+            POLine.__table__.create(bind=conn, checkfirst=True)
+            POAuditTrail.__table__.create(bind=conn, checkfirst=True)
+            ReconciliationDifference.__table__.create(bind=conn, checkfirst=True)
 
             conn.commit()
 
