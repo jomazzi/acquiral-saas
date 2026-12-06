@@ -28,8 +28,8 @@
         <th style="width:16%">Description</th>
         <th style="width:10%">Debit</th>
         <th style="width:10%">Credit</th>
-        <th style="width:9%">Rate (→₦)</th>
-        <th style="width:9%">₦ Equivalent</th>
+        <th style="width:9%">Rate (→{{ currency_sym }})</th>
+        <th style="width:9%">{{ currency_sym }} Equivalent</th>
       </tr>
     </thead>
     <tbody id="lines-body">
@@ -38,7 +38,7 @@
         <td>
           <select name="account_id[]" class="form-select form-select-sm account-select">
             <option value=""></option>
-            {% for a in accounts %}<option value="{{ a.id }}" data-currency="{{ a.currency }}">{{ a.code }} {{ a.name }} {% if a.currency != 'NGN' %}({{ a.currency }}){% endif %}</option>{% endfor %}
+            {% for a in accounts %}<option value="{{ a.id }}" data-currency="{{ a.currency }}">{{ a.code }} {{ a.name }} {% if a.currency != base_currency %}({{ a.currency }}){% endif %}</option>{% endfor %}
           </select>
         </td>
         <td>
@@ -66,13 +66,13 @@
   <div class="d-flex justify-content-between align-items-center mb-3">
     <button type="button" class="btn btn-sm btn-outline-secondary" id="add-line">+ Add line</button>
     <div class="text-end">
-      <div class="small text-muted">Total Debit (₦ equiv): <span id="total-debit">0.00</span> &nbsp; Total Credit (₦ equiv): <span id="total-credit">0.00</span></div>
+      <div class="small text-muted">Total Debit ({{ currency_sym }} equiv): <span id="total-debit">0.00</span> &nbsp; Total Credit ({{ currency_sym }} equiv): <span id="total-credit">0.00</span></div>
       <div id="balance-msg" class="fw-bold"></div>
     </div>
   </div>
 
   <div class="small text-muted mb-3">
-    Lines against a foreign-currency account (marked with its currency code above) need a Naira exchange rate — enter the actual rate your bank applied. NGN lines don't need one; it's fixed at 1.
+    Lines against a foreign-currency account (marked with its currency code above) need a {{ currency_name }} exchange rate — enter the actual rate your bank applied. {{ base_currency }} lines don't need one; it's fixed at 1.
     If a currency-conversion entry doesn't balance exactly because the buy/sell rate differed from the booked rate, add a line to <em>Realized Exchange Gain</em> or <em>Realized Exchange Loss</em> for the difference.
   </div>
 
@@ -80,16 +80,20 @@
 </form>
 
 <script>
+const BASE_CUR = {{ base_currency | tojson }};
+const CUR_SYM = {{ currency_sym | tojson }};
+const CUR_NAME = {{ currency_name | tojson }};
+
 function currencyOf(select) {
   const opt = select.options[select.selectedIndex];
-  return opt ? (opt.getAttribute('data-currency') || 'NGN') : 'NGN';
+  return opt ? (opt.getAttribute('data-currency') || BASE_CUR) : BASE_CUR;
 }
 
 function updateRow(row) {
   const select = row.querySelector('.account-select');
   const rateInput = row.querySelector('.rate-input');
   const cur = currencyOf(select);
-  if (cur === 'NGN' || !select.value) {
+  if (cur === BASE_CUR || !select.value) {
     rateInput.readOnly = true;
     rateInput.classList.add('bg-light');
     rateInput.value = 1;
@@ -100,10 +104,10 @@ function updateRow(row) {
   }
   const deb = parseFloat(row.querySelector('.debit-input').value || 0);
   const cred = parseFloat(row.querySelector('.credit-input').value || 0);
-  const rate = parseFloat(rateInput.value || (cur === 'NGN' ? 1 : 0));
+  const rate = parseFloat(rateInput.value || (cur === BASE_CUR ? 1 : 0));
   const equivCell = row.querySelector('.ngn-equiv');
   const amt = deb || cred;
-  equivCell.textContent = amt ? ('₦' + (amt * rate).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})) : '—';
+  equivCell.textContent = amt ? (CUR_SYM + (amt * rate).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})) : '—';
 }
 
 function recalc() {
@@ -112,7 +116,7 @@ function recalc() {
     updateRow(row);
     const select = row.querySelector('.account-select');
     const cur = currencyOf(select);
-    const rate = cur === 'NGN' ? 1 : parseFloat(row.querySelector('.rate-input').value || 0);
+    const rate = cur === BASE_CUR ? 1 : parseFloat(row.querySelector('.rate-input').value || 0);
     const deb = parseFloat(row.querySelector('.debit-input').value || 0);
     const cred = parseFloat(row.querySelector('.credit-input').value || 0);
     td += deb * rate;
@@ -125,7 +129,7 @@ function recalc() {
     msg.textContent = 'Balanced ✓';
     msg.className = 'fw-bold text-success';
   } else {
-    msg.textContent = 'Not balanced — debits must equal credits, in Naira terms';
+    msg.textContent = 'Not balanced — debits must equal credits, in ' + CUR_NAME + ' terms';
     msg.className = 'fw-bold text-danger';
   }
 }

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}UK HMRC Employer Settings{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h3 class="mb-0">UK HMRC Employer Settings</h3>
+    <div class="small text-muted">Used on UK payslips, HMRC P32 payment records, and RTI FPS summary exports.</div>
+  </div>
+  <a href="{{ url_for('payroll.payroll_runs') }}" class="btn btn-outline-secondary btn-sm">Back to Payroll</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card card-metric p-4">
+      <form method="post">
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Employer PAYE Reference</label>
+          <input type="text" name="paye_reference" class="form-control" value="{{ org.paye_reference or '' }}" placeholder="e.g. 123/AB45678">
+          <div class="form-text">3-digit HMRC office number followed by a slash and your employer reference (issued when you register as an employer on GOV.UK).</div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Accounts Office Reference</label>
+          <input type="text" name="accounts_office_reference" class="form-control" value="{{ org.accounts_office_reference or '' }}" placeholder="e.g. 123PA00012345">
+          <div class="form-text">13-character reference used when paying monthly PAYE &amp; National Insurance to HMRC.</div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Charity Registration Number <span class="text-muted fw-normal">(optional)</span></label>
+          <input type="text" name="charity_number" class="form-control" value="{{ org.charity_number or '' }}" placeholder="e.g. 1234567 (England & Wales) or SC012345 (Scotland)">
+        </div>
+        <div class="mb-3 form-check">
+          <input type="checkbox" name="employment_allowance_claimed" class="form-check-input" id="eaCheck" {% if org.employment_allowance_claimed %}checked{% endif %}>
+          <label class="form-check-label fw-semibold" for="eaCheck">
+            Claim HMRC Employment Allowance (up to £{{ "{:,.0f}".format(ea_cap) }}/year Employer NI offset)
+          </label>
+          <div class="form-text">Eligible UK charities and NGOs can reduce their annual Class 1 Employer National Insurance bill by up to £{{ "{:,.0f}".format(ea_cap) }} (2026/27).</div>
+        </div>
+        <button class="btn btn-primary">Save HMRC Settings</button>
+      </form>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card card-metric p-4 bg-light">
+      <h6 class="fw-bold mb-2"><i class="bi bi-check2-square me-1"></i> UK Employer PAYE Checklist</h6>
+      <ul class="small text-muted mb-0 ps-3">
+        <li class="mb-2"><strong>HMRC PAYE Scheme:</strong> Register as an employer via GOV.UK up to 2 months before your first payday to obtain your PAYE &amp; Accounts Office references.</li>
+        <li class="mb-2"><strong>RTI Filing:</strong> Submit a Full Payment Submission (FPS) on or before each payday. Use Acquiral's <em>RTI FPS Summary CSV</em> with HMRC Basic PAYE Tools or an RTI gateway.</li>
+        <li class="mb-2"><strong>Workplace Pension:</strong> Auto-enrol eligible staff (aged 22–State Pension age earning &gt;£10,000/yr) and file your Declaration of Compliance with The Pensions Regulator within 5 months.</li>
+        <li class="mb-2"><strong>HMRC Payment Deadline:</strong> Pay your monthly P32 total to HMRC by the 22nd of the following tax month (electronic payment).</li>
+        <li><strong>Insurance &amp; ICO:</strong> Maintain Employers' Liability Insurance (min. £5m) and UK GDPR / ICO registration where required.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

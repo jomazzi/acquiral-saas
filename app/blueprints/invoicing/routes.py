@@ -1,3 +1,4 @@
+import uuid
 from datetime import date, datetime
 
 from flask import Blueprint, render_template, request, redirect, url_for, flash, send_file
@@ -10,6 +11,17 @@ from app.models.invoicing import Customer, Invoice, InvoiceLine, next_invoice_nu
 from app.pdf.invoice_pdf import generate_invoice_pdf
 
 invoicing_bp = Blueprint("invoicing", __name__)
+
+
+def _parse_uuid(val):
+    if not val:
+        return None
+    if isinstance(val, uuid.UUID):
+        return val
+    try:
+        return uuid.UUID(str(val))
+    except (ValueError, AttributeError, TypeError):
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -76,7 +88,7 @@ def invoice_new():
         return redirect(url_for("invoicing.customers_list"))
 
     if request.method == "POST":
-        customer_id = request.form.get("customer_id")
+        customer_id = _parse_uuid(request.form.get("customer_id"))
         issue_date = datetime.strptime(request.form["issue_date"], "%Y-%m-%d").date()
         due_date_raw = request.form.get("due_date") or None
         due_date = datetime.strptime(due_date_raw, "%Y-%m-%d").date() if due_date_raw else None
@@ -110,6 +122,7 @@ def invoice_new():
                 organization_id=current_user.organization_id,
                 invoice_number=next_invoice_number(current_user.organization_id),
                 customer_id=customer_id, issue_date=issue_date, due_date=due_date,
+                currency=current_user.organization.currency_code,
                 vat_rate=vat_rate, notes=notes, status="draft",
                 created_by=current_user.id, lines=lines,
             )
@@ -119,7 +132,8 @@ def invoice_new():
             return redirect(url_for("invoicing.invoice_detail", invoice_id=invoice.id))
 
     return render_template("invoicing/invoice_form.html", customers=customers,
-                            today=date.today().isoformat(), default_vat_rate=DEFAULT_VAT_RATE)
+                            today=date.today().isoformat(),
+                            default_vat_rate=current_user.organization.default_vat_rate)
 
 
 @invoicing_bp.route("/invoices/<uuid:invoice_id>")
@@ -145,7 +159,7 @@ def invoice_pdf(invoice_id):
     pay_url = None
     if invoice.status == "sent":
         pay_url = url_for("pay.public_invoice", token=pay_service.ensure_share_link(invoice).token, _external=True)
-    pdf_buf = generate_invoice_pdf(invoice, pay_url=pay_url)
+    pdf_buf = generate_invoice_pdf(invoice, pay_url=pay_url, org_name=current_user.organization.name)
     return send_file(pdf_buf, mimetype="application/pdf", as_attachment=True,
                       download_name=f"{invoice.invoice_number}.pdf")
 
@@ -205,16 +219,18 @@ def invoice_record_payment(invoice_id):
         flash("Only a sent (unpaid) invoice can be marked paid.", "error")
         return redirect(url_for("invoicing.invoice_detail", invoice_id=invoice_id))
 
-    bank_acc = Account.query.filter_by(id=request.form.get("bank_account_id")).first()
+    bank_acc_id = _parse_uuid(request.form.get("bank_account_id"))
+    bank_acc = Account.query.filter_by(id=bank_acc_id).first() if bank_acc_id else None
     if not bank_acc or not bank_acc.is_cash_or_bank:
         flash("Choose which account received the payment.", "error")
         return redirect(url_for("invoicing.invoice_detail", invoice_id=invoice_id))
 
+    org = current_user.organization
     rate = 1.0
-    if bank_acc.currency != "NGN":
+    if bank_acc.currency != org.currency_code:
         rate = request.form.get("exchange_rate", type=float) or 0
         if rate <= 0:
-            flash(f"Enter the Naira exchange rate for {bank_acc.name} ({bank_acc.currency}).", "error")
+            flash(f"Enter the {org.currency_name} exchange rate for {bank_acc.name} ({bank_acc.currency}).", "error")
             return redirect(url_for("invoicing.invoice_detail", invoice_id=invoice_id))
 
     ar_account = Account.query.filter_by(code="2300").first()

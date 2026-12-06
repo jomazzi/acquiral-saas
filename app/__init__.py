@@ -3,12 +3,48 @@ import subprocess
 import sys
 import uuid
 
-from flask import Flask, g, render_template, redirect, url_for, request, flash
+from flask import Flask, g, has_request_context, render_template, redirect, url_for, request, flash
 from flask_login import current_user, login_user
+from sqlalchemy import event
+from sqlalchemy.orm import Session, with_loader_criteria
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import get_config
 from app.extensions import db, login_manager, migrate
+
+
+def _coerce_uuid(val):
+    if not val:
+        return None
+    if isinstance(val, uuid.UUID):
+        return val
+    try:
+        return uuid.UUID(str(val))
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+def _apply_sqlite_tenant_isolation(execute_state):
+    """Mirror PostgreSQL RLS on SQLite (used in local dev/preview/tests) so
+    queries on TenantScopedMixin models never leak rows across organisations."""
+    if not execute_state.is_select or not has_request_context():
+        return
+    tenant_id = getattr(g, "current_tenant_id", None)
+    if not tenant_id:
+        return
+    try:
+        if db.engine.dialect.name == "postgresql":
+            return
+    except Exception:
+        return
+    from app.models.tenant import TenantScopedMixin
+    execute_state.statement = execute_state.statement.options(
+        with_loader_criteria(
+            TenantScopedMixin,
+            lambda cls: cls.organization_id == tenant_id,
+            include_aliases=True,
+        )
+    )
 
 
 def set_tenant(organization_id):
@@ -28,6 +64,8 @@ def set_tenant(organization_id):
     (RLS denies everything if you forget to call this) over one that
     could silently apply the wrong tenant.
     """
+    if has_request_context():
+        g.current_tenant_id = _coerce_uuid(organization_id)
     if db.engine.dialect.name == "postgresql":
         db.session.execute(
             db.text("SET LOCAL app.current_tenant = :tenant"),
@@ -50,6 +88,8 @@ def create_app():
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     db.init_app(app)
+    if not event.contains(Session, "do_orm_execute", _apply_sqlite_tenant_isolation):
+        event.listen(Session, "do_orm_execute", _apply_sqlite_tenant_isolation)
     login_manager.init_app(app)
     login_manager.login_view = "auth.login"
     migrate.init_app(app, db)
@@ -96,7 +136,7 @@ def create_app():
     app.cli.add_command(ops_admin_reset)
         
     APP_NAME = "Acquiral"
-    APP_TAGLINE = "Fund accounting, fixed assets and Nigerian payroll — in one place."
+    APP_TAGLINE = "Fund accounting, fixed assets and NGO payroll (Nigeria & UK) — in one place."
     COMPANY_NAME = "Admiral Sentinel"
     COMPANY_URL = "https://www.admiralsentinel.com"
 
@@ -104,6 +144,29 @@ def create_app():
     def inject_branding():
         return dict(app_name=APP_NAME, app_tagline=APP_TAGLINE,
                     company_name=COMPANY_NAME, company_url=COMPANY_URL)
+
+    @app.context_processor
+    def inject_jurisdiction():
+        if current_user.is_authenticated and current_user.organization:
+            org = current_user.organization
+            return dict(
+                org_name=org.name,
+                org_country=org.country or "NG",
+                is_uk_org=org.is_uk,
+                is_ng_org=org.is_nigeria,
+                base_currency=org.currency_code,
+                currency_sym=org.currency_symbol,
+                currency_name=org.currency_name,
+            )
+        return dict(
+            org_name=APP_NAME,
+            org_country="NG",
+            is_uk_org=False,
+            is_ng_org=True,
+            base_currency="NGN",
+            currency_sym="₦",
+            currency_name="Nigerian Naira",
+        )
 
     @app.context_processor
     def inject_demo_flag():

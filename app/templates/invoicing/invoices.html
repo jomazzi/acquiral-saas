@@ -21,7 +21,7 @@
         <td>{{ inv.customer.name }}</td>
         <td>{{ inv.issue_date }}</td>
         <td>{{ inv.due_date or '—' }}</td>
-        <td class="text-end">₦{{ "{:,.2f}".format(inv.total) }}</td>
+        <td class="text-end">{{ currency_sym }}{{ "{:,.2f}".format(inv.total) }}</td>
         <td>
           {% if inv.status == 'paid' %}<span class="badge bg-success">Paid</span>
           {% elif inv.status == 'void' %}<span class="badge bg-secondary">Void</span>

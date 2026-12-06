@@ -6,7 +6,7 @@ from flask_login import login_required, current_user
 
 from app.extensions import db
 from app.decorators import admin_required
-from app.models.accounting import Account, JournalEntry, JournalLine, Project
+from app.models.accounting import Account, JournalEntry, JournalLine, Project, validate_project_budget, bank_overdraft_warning
 from app.models.purchasing import (
     Vendor, Bill, BillLine, next_bill_number,
     PurchaseOrder, POLine, POAuditTrail, next_po_number,
@@ -14,6 +14,17 @@ from app.models.purchasing import (
 )
 
 purchasing_bp = Blueprint("purchasing", __name__)
+
+
+def _parse_uuid(val):
+    if not val:
+        return None
+    if isinstance(val, uuid.UUID):
+        return val
+    try:
+        return uuid.UUID(str(val))
+    except (ValueError, AttributeError, TypeError):
+        return None
 
 
 def _expense_accounts():
@@ -93,7 +104,7 @@ def bill_new():
         return redirect(url_for("purchasing.vendors_list"))
 
     if request.method == "POST":
-        vendor_id = request.form.get("vendor_id")
+        vendor_id = _parse_uuid(request.form.get("vendor_id"))
         bill_date = datetime.strptime(request.form["bill_date"], "%Y-%m-%d").date()
         due_date_raw = request.form.get("due_date") or None
         due_date = datetime.strptime(due_date_raw, "%Y-%m-%d").date() if due_date_raw else None
@@ -106,14 +117,15 @@ def bill_new():
 
         lines = []
         for desc, acct_id, amt in zip(descriptions, account_ids, amounts):
-            if not acct_id:
+            acct_uuid = _parse_uuid(acct_id)
+            if not acct_uuid:
                 continue
             amt_val = float(amt or 0)
             if amt_val <= 0:
                 continue
             lines.append(BillLine(
                 organization_id=current_user.organization_id,
-                account_id=acct_id, description=desc.strip(), amount=amt_val,
+                account_id=acct_uuid, description=desc.strip(), amount=amt_val,
             ))
 
         if not vendor_id:
@@ -196,16 +208,18 @@ def bill_pay(bill_id):
         flash("Only an approved (open) bill can be paid.", "error")
         return redirect(url_for("purchasing.bill_detail", bill_id=bill_id))
 
-    bank_acc = Account.query.filter_by(id=request.form.get("bank_account_id")).first()
+    bank_acc_id = _parse_uuid(request.form.get("bank_account_id"))
+    bank_acc = Account.query.filter_by(id=bank_acc_id).first() if bank_acc_id else None
     if not bank_acc or not bank_acc.is_cash_or_bank:
         flash("Choose which account to pay from.", "error")
         return redirect(url_for("purchasing.bill_detail", bill_id=bill_id))
 
+    org = current_user.organization
     rate = 1.0
-    if bank_acc.currency != "NGN":
+    if bank_acc.currency != org.currency_code:
         rate = request.form.get("exchange_rate", type=float) or 0
         if rate <= 0:
-            flash(f"Enter the Naira exchange rate for {bank_acc.name} ({bank_acc.currency}).", "error")
+            flash(f"Enter the {org.currency_name} exchange rate for {bank_acc.name} ({bank_acc.currency}).", "error")
             return redirect(url_for("purchasing.bill_detail", bill_id=bill_id))
 
     ap_account = Account.query.filter_by(code="2000").first()
@@ -230,6 +244,9 @@ def bill_pay(bill_id):
     bill.paid_date = date.today()
     db.session.commit()
     flash(f"Bill {bill.bill_number} marked as paid.", "success")
+    od_warn = bank_overdraft_warning(bank_acc)
+    if od_warn:
+        flash(od_warn, "warning")
     return redirect(url_for("purchasing.bill_detail", bill_id=bill_id))
 
 
@@ -349,11 +366,22 @@ def po_new():
 
         descriptions = request.form.getlist("description[]")
         account_ids = request.form.getlist("account_id[]")
+        quantities = request.form.getlist("quantity[]")
+        units = request.form.getlist("unit[]")
+        unit_prices = request.form.getlist("unit_price[]")
         amounts = request.form.getlist("amount[]")
 
         lines = []
         total_amount = 0.0
-        for desc, acct_id, amt in zip(descriptions, account_ids, amounts):
+        n_rows = max(len(descriptions), len(account_ids), len(amounts))
+        for idx in range(n_rows):
+            desc = descriptions[idx] if idx < len(descriptions) else ""
+            acct_id = account_ids[idx] if idx < len(account_ids) else ""
+            qty_raw = quantities[idx] if idx < len(quantities) else "1"
+            unit_raw = units[idx] if idx < len(units) else ""
+            up_raw = unit_prices[idx] if idx < len(unit_prices) else ""
+            amt = amounts[idx] if idx < len(amounts) else ""
+
             if not acct_id:
                 continue
             try:
@@ -361,9 +389,21 @@ def po_new():
             except (ValueError, AttributeError):
                 continue
             try:
+                qty_val = float(qty_raw) if qty_raw not in (None, "") else 1.0
+                if qty_val <= 0:
+                    qty_val = 1.0
+            except ValueError:
+                qty_val = 1.0
+            try:
+                up_val = float(up_raw) if up_raw not in (None, "") else None
+            except ValueError:
+                up_val = None
+            try:
                 amt_val = float(amt or 0)
             except ValueError:
                 amt_val = 0.0
+            if amt_val <= 0 and up_val and up_val > 0:
+                amt_val = round(qty_val * up_val, 2)
             if amt_val <= 0:
                 continue
             total_amount += amt_val
@@ -371,6 +411,9 @@ def po_new():
                 organization_id=current_user.organization_id,
                 account_id=acct_uuid,
                 description=desc.strip(),
+                quantity=qty_val,
+                unit=unit_raw.strip()[:40] or None,
+                unit_price=up_val,
                 amount=amt_val,
             ))
 
@@ -382,46 +425,63 @@ def po_new():
         elif not lines:
             flash("Add at least one item line with category and amount.", "error")
         elif submit_action == "submit" and total_amount > project.available_budget:
+            sym = current_user.organization.currency_symbol
             flash(
-                f"Budget check failed! Project '{project.name}' has available budget of ₦{project.available_budget:,.2f}. "
-                f"Requested PO amount is ₦{total_amount:,.2f} (Deficit: ₦{total_amount - project.available_budget:,.2f}).",
+                f"Budget check failed! Project '{project.name}' has available budget of {sym}{project.available_budget:,.2f}. "
+                f"Requested PO amount is {sym}{total_amount:,.2f} (Deficit: {sym}{total_amount - project.available_budget:,.2f}).",
                 "error",
             )
         else:
-            status = "pending_finance_review" if submit_action == "submit" else "draft"
-            po = PurchaseOrder(
-                organization_id=current_user.organization_id,
-                po_number=next_po_number(current_user.organization_id),
-                vendor_id=vendor_id,
-                project_id=project_id,
-                po_date=po_date,
-                delivery_date=delivery_date,
-                reference=reference,
-                notes=notes,
-                amount=round(total_amount, 2),
-                status=status,
-                preparer_id=current_user.id,
-                submitted_at=datetime.utcnow() if submit_action == "submit" else None,
-                lines=lines,
-            )
-            db.session.add(po)
-            db.session.flush()
-
-            # Record cryptographic audit entry
-            action_name = "SUBMITTED_FOR_REVIEW" if submit_action == "submit" else "PREPARED_DRAFT"
-            action_desc = (
-                f"Created and submitted PO for ₦{total_amount:,.2f} against project {project.name}"
-                if submit_action == "submit"
-                else f"Saved draft PO for ₦{total_amount:,.2f}"
-            )
-            _log_po_audit(po, action=action_name, actor_id=current_user.id, details=action_desc)
-
-            db.session.commit()
+            # Also verify per-account budget lines when submitting
+            line_budget_error = None
             if submit_action == "submit":
-                flash(f"Purchase Order {po.po_number} submitted for Finance Review.", "success")
+                from collections import defaultdict
+                acct_totals = defaultdict(float)
+                for l in lines:
+                    acct_totals[l.account_id] += l.amount
+                for acct_id, amt in acct_totals.items():
+                    b_ok, _, _, b_msg = validate_project_budget(project, acct_id, round(amt, 2))
+                    if not b_ok:
+                        line_budget_error = b_msg
+                        break
+            if line_budget_error:
+                flash(f"Blocked (Requirement C-02): {line_budget_error}", "error")
             else:
-                flash(f"Draft Purchase Order {po.po_number} created.", "success")
-            return redirect(url_for("purchasing.po_detail", po_id=po.id))
+                status = "pending_finance_review" if submit_action == "submit" else "draft"
+                po = PurchaseOrder(
+                    organization_id=current_user.organization_id,
+                    po_number=next_po_number(current_user.organization_id),
+                    vendor_id=vendor_id,
+                    project_id=project_id,
+                    po_date=po_date,
+                    delivery_date=delivery_date,
+                    reference=reference,
+                    notes=notes,
+                    amount=round(total_amount, 2),
+                    status=status,
+                    preparer_id=current_user.id,
+                    submitted_at=datetime.utcnow() if submit_action == "submit" else None,
+                    lines=lines,
+                )
+                db.session.add(po)
+                db.session.flush()
+
+                # Record cryptographic audit entry
+                sym = current_user.organization.currency_symbol
+                action_name = "SUBMITTED_FOR_REVIEW" if submit_action == "submit" else "PREPARED_DRAFT"
+                action_desc = (
+                    f"Created and submitted PO for {sym}{total_amount:,.2f} against project {project.name}"
+                    if submit_action == "submit"
+                    else f"Saved draft PO for {sym}{total_amount:,.2f}"
+                )
+                _log_po_audit(po, action=action_name, actor_id=current_user.id, details=action_desc)
+
+                db.session.commit()
+                if submit_action == "submit":
+                    flash(f"Purchase Order {po.po_number} submitted for Finance Review.", "success")
+                else:
+                    flash(f"Draft Purchase Order {po.po_number} created.", "success")
+                return redirect(url_for("purchasing.po_detail", po_id=po.id))
 
     return render_template(
         "purchasing/po_form.html",
@@ -481,10 +541,11 @@ def po_submit(po_id):
         flash("Only draft purchase orders can be submitted.", "error")
         return redirect(url_for("purchasing.po_detail", po_id=po.id))
 
+    sym = current_user.organization.currency_symbol
     if po.total > po.project.available_budget:
         flash(
-            f"Budget Check Failed: Project '{po.project.name}' available budget is ₦{po.project.available_budget:,.2f}. "
-            f"This PO requires ₦{po.total:,.2f}.",
+            f"Budget Check Failed: Project '{po.project.name}' available budget is {sym}{po.project.available_budget:,.2f}. "
+            f"This PO requires {sym}{po.total:,.2f}.",
             "error",
         )
         return redirect(url_for("purchasing.po_detail", po_id=po.id))
@@ -496,7 +557,7 @@ def po_submit(po_id):
         po,
         action="SUBMITTED_FOR_REVIEW",
         actor_id=current_user.id,
-        details=f"Submitted PO for ₦{po.total:,.2f} for Finance Review.",
+        details=f"Submitted PO for {sym}{po.total:,.2f} for Finance Review.",
     )
     db.session.commit()
     flash(f"Purchase Order {po.po_number} submitted for Finance Review.", "success")
@@ -520,9 +581,10 @@ def po_finance_review(po_id):
         flash("Segregation of Duties Violation: You prepared this purchase order. A different Finance Manager or Director must review it.", "error")
         return redirect(url_for("purchasing.po_detail", po_id=po.id))
 
+    sym = current_user.organization.currency_symbol
     # Pre-spend budget verification
     if po.total > po.project.available_budget:
-        flash(f"Budget Exceeded! Project '{po.project.name}' has available budget of ₦{po.project.available_budget:,.2f}.", "error")
+        flash(f"Budget Exceeded! Project '{po.project.name}' has available budget of {sym}{po.project.available_budget:,.2f}.", "error")
         return redirect(url_for("purchasing.po_detail", po_id=po.id))
 
     user_limit = current_user.approval_limit or 0.0
@@ -538,9 +600,9 @@ def po_finance_review(po_id):
             po,
             action="FINANCE_APPROVED_COMMITTED",
             actor_id=current_user.id,
-            details=f"Approved under delegated financial authority (Limit: ₦{user_limit:,.2f}). Funds reserved.",
+            details=f"Approved under delegated financial authority (Limit: {sym}{user_limit:,.2f}). Funds reserved.",
         )
-        flash(f"Purchase Order {po.po_number} approved! ₦{po.total:,.2f} encumbered against {po.project.name}.", "success")
+        flash(f"Purchase Order {po.po_number} approved! {sym}{po.total:,.2f} encumbered against {po.project.name}.", "success")
     else:
         # Exceeds limit: escalate to Director
         po.status = "pending_director_approval"
@@ -548,10 +610,10 @@ def po_finance_review(po_id):
             po,
             action="ESCALATED_TO_DIRECTOR",
             actor_id=current_user.id,
-            details=f"PO amount ₦{po.total:,.2f} exceeds Finance Manager limit ₦{user_limit:,.2f}. Escalated to Director.",
+            details=f"PO amount {sym}{po.total:,.2f} exceeds Finance Manager limit {sym}{user_limit:,.2f}. Escalated to Director.",
         )
         flash(
-            f"Reviewed. PO {po.po_number} amount (₦{po.total:,.2f}) exceeds your delegated limit (₦{user_limit:,.2f}). "
+            f"Reviewed. PO {po.po_number} amount ({sym}{po.total:,.2f}) exceeds your delegated limit ({sym}{user_limit:,.2f}). "
             "Escalated to Director for Executive Approval.",
             "info",
         )
@@ -577,8 +639,9 @@ def po_director_approve(po_id):
         flash("Segregation of Duties Violation: You prepared this purchase order and cannot approve it.", "error")
         return redirect(url_for("purchasing.po_detail", po_id=po.id))
 
+    sym = current_user.organization.currency_symbol
     if po.total > po.project.available_budget:
-        flash(f"Budget Exceeded! Project '{po.project.name}' has available budget of ₦{po.project.available_budget:,.2f}.", "error")
+        flash(f"Budget Exceeded! Project '{po.project.name}' has available budget of {sym}{po.project.available_budget:,.2f}.", "error")
         return redirect(url_for("purchasing.po_detail", po_id=po.id))
 
     po.status = "approved_committed"
@@ -588,7 +651,7 @@ def po_director_approve(po_id):
         po,
         action="DIRECTOR_EXECUTIVE_APPROVED",
         actor_id=current_user.id,
-        details=f"Executive approval granted. ₦{po.total:,.2f} committed to project {po.project.name}.",
+        details=f"Executive approval granted. {sym}{po.total:,.2f} committed to project {po.project.name}.",
     )
     db.session.commit()
     flash(f"Purchase Order {po.po_number} granted Executive Approval! Funds reserved.", "success")
@@ -634,15 +697,19 @@ def po_convert_to_bill(po_id):
         flash("Only approved & committed purchase orders can be converted to bills.", "error")
         return redirect(url_for("purchasing.po_detail", po_id=po.id))
 
-    bill_lines = [
-        BillLine(
+    bill_lines = []
+    for line in po.lines:
+        unit_suffix = ""
+        if line.unit:
+            unit_suffix = f" ({line.qty_display} {line.unit})"
+        elif line.quantity and line.quantity != 1.0:
+            unit_suffix = f" (Qty: {line.qty_display})"
+        bill_lines.append(BillLine(
             organization_id=po.organization_id,
             account_id=line.account_id,
-            description=f"PO {po.po_number}: {line.description or ''}".strip(),
+            description=f"PO {po.po_number}: {line.description or ''}{unit_suffix}".strip(),
             amount=line.amount,
-        )
-        for line in po.lines
-    ]
+        ))
 
     bill = Bill(
         organization_id=po.organization_id,

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pricing — {{ app_name }}</title>
-  <meta name="description" content="Simple pricing for {{ app_name }}: fund accounting, fixed assets and Nigerian payroll. Start with a {{ trial_days }}-day free trial.">
+  <meta name="description" content="Simple pricing for {{ app_name }}: fund accounting, fixed assets and NGO payroll (Nigeria &amp; UK). Start with a {{ trial_days }}-day free trial.">
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -61,7 +61,7 @@
                 {% if campaign %}        {% if bonus %}<div class="alert alert-success d-inline-block mb-4 ms-2"><strong>{{ bonus.name }}:</strong> {{ bonus.headline }} — new subscribers, until {{ bonus.ends }}</div>{% endif %}<div class="alert alert-warning d-inline-block mb-4"><strong>{{ campaign.name }}:</strong> {{ campaign.percent }}% off{% if campaign.ends %} until {{ campaign.ends }}{% endif %}</div>{% endif %}
         <div class="d-flex flex-wrap justify-content-center gap-3">
           <div class="interval-toggle" role="group" aria-label="Currency" id="currency-toggle">
-            {% for cur in currencies %}<button type="button" data-currency="{{ cur }}" class="{{ 'active' if loop.first else '' }}">{{ cur }}</button>{% endfor %}
+            {% for cur in currencies %}<button type="button" data-currency="{{ cur }}" class="{{ 'active' if loop.first else '' }}">{{ cur }} ({{ '₦' if cur == 'NGN' else ('$' if cur == 'USD' else ('£' if cur == 'GBP' else cur)) }})</button>{% endfor %}
           </div>
           <div class="interval-toggle" role="group" aria-label="Billing period" id="interval-toggle">
             <button type="button" data-interval="monthly" class="active">Monthly</button>
@@ -105,7 +105,8 @@
       {% endfor %}
     </div>
     <p class="text-center text-muted mt-4 mb-0" style="font-size:.9rem;">
-      Pay in naira or US dollars, securely by card through Paystack, with recurring billing. Cancel any time — you keep access until the end of the period you've paid for. Prices exclude VAT; any VAT is calculated and shown on the billing page before you pay
+      <strong>Nigeria:</strong> Pay in Naira (NGN) or US Dollars (USD) via Paystack (card, bank transfer, or USSD).<br>
+      <strong>United Kingdom:</strong> Pay in British Pounds (GBP) or US Dollars (USD) via Paddle (card / Direct Debit, Merchant of Record handling UK VAT) or direct UK bank transfer (Faster Payments / BACS). Cancel any time.
     </p>
   </div>
 

@@ -11,19 +11,21 @@ from app.pdf.common import (
 )
 
 
-def generate_invoice_pdf(invoice, app_name="Acquiral", company_name="Admiral Sentinel", pay_url=None):
+def generate_invoice_pdf(invoice, app_name="Acquiral", company_name="Admiral Sentinel", pay_url=None, org_name=None):
     """Returns a BytesIO of a single-page invoice PDF for the given
     Invoice ORM object (with its Customer and InvoiceLine relationships
     already loaded/loadable)."""
+    from app.models.accounting import currency_symbol
     buf = io.BytesIO()
-    doc = new_document(buf, title=f"{invoice.invoice_number} — {app_name}")
-    symbol = "₦" if invoice.currency == "NGN" else invoice.currency + " "
+    heading_brand = org_name or app_name
+    doc = new_document(buf, title=f"{invoice.invoice_number} — {heading_brand}")
+    symbol = currency_symbol(invoice.currency or "NGN")
 
     story = []
 
-    # Header: brand mark + name on the left, "INVOICE" + number on the right.
+    # Header: organisation name on the left, "INVOICE" on the right.
     header_table = Table(
-        [[Paragraph(f'<font color="#D4A017">●</font> {app_name}', STYLE_BRAND),
+        [[Paragraph(f'<font color="#D4A017">●</font> {heading_brand}', STYLE_BRAND),
           Paragraph("INVOICE", STYLE_TITLE)]],
         colWidths=[None, None],
     )

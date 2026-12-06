@@ -10,9 +10,9 @@ from flask_login import login_required, current_user
 from app.extensions import db
 from app.decorators import admin_required
 from app.models.accounting import (
-    Account, Funder, Project, JournalEntry, JournalLine, JournalAttachment,
-    ProjectExpense, validate_fund_restriction,
-    ACCOUNT_TYPES, CURRENCIES,
+    Account, Funder, Project, ProjectBudgetLine, JournalEntry, JournalLine, JournalAttachment,
+    ProjectExpense, validate_fund_restriction, validate_project_budget, bank_overdraft_warning,
+    ACCOUNT_TYPES, CURRENCIES, org_currencies,
 )
 from app.models.assets import FixedAsset
 from app.models.payroll import Employee, PayrollRun
@@ -213,39 +213,90 @@ def dashboard():
 # Chart of Accounts
 # ---------------------------------------------------------------------------
 
+def _suggest_next_account_code(org_id, code):
+    """Given an already-used numeric account code (e.g. '1510'), return the
+    next unused sequential code within the organisation (e.g. '1511')."""
+    existing_codes = {
+        a.code for a in Account.query.filter_by(organization_id=org_id).all()
+    }
+    if code.isdigit():
+        num = int(code)
+        width = len(code)
+        for step in range(1, 500):
+            cand = str(num + step).zfill(width)
+            if cand not in existing_codes:
+                return cand
+    return f"{code}-2"
+
+
 @accounting_bp.route("/accounts")
 @login_required
 def accounts_list():
-    accounts = Account.query.order_by(Account.code).all()
+    org_id = current_user.organization_id
+    accounts = Account.query.filter_by(organization_id=org_id).order_by(Account.code).all()
     grouped = defaultdict(list)
     balances = {}
+    code_counts = defaultdict(int)
     for a in accounts:
+        code_counts[a.code] += 1
         grouped[a.type].append(a)
         balances[a.id] = account_balance(a)
-    return render_template("accounting/accounts.html", grouped=grouped, types=ACCOUNT_TYPES, balances=balances)
+    duplicate_codes = {c for c, cnt in code_counts.items() if cnt > 1}
+    return render_template(
+        "accounting/accounts.html",
+        grouped=grouped,
+        types=ACCOUNT_TYPES,
+        balances=balances,
+        duplicate_codes=duplicate_codes,
+    )
 
 
 @accounting_bp.route("/accounts/new", methods=["GET", "POST"])
 @login_required
 @admin_required
 def account_new():
+    org = current_user.organization
+    org_id = org.id
+    base_cur = org.currency_code
+    allowed_cur = org_currencies(org)
     if request.method == "POST":
         code = request.form["code"].strip()
         name = request.form["name"].strip()
         type_ = request.form["type"]
         contra = bool(request.form.get("contra"))
-        currency = request.form.get("currency") or "NGN"
-        if currency != "NGN" and not org_has_feature(current_user.organization_id, "multi_currency"):
+        currency = (request.form.get("currency") or base_cur).strip().upper()
+        if currency not in allowed_cur:
+            flash(f"Currency '{currency}' is not available for this organisation. Choose from {', '.join(allowed_cur.keys())}.", "error")
+            return render_template("accounting/account_form.html", types=ACCOUNT_TYPES, currencies=allowed_cur)
+        if currency != base_cur and not org_has_feature(org_id, "multi_currency"):
             flash("Foreign-currency accounts are included in the Organisation plan.", "error")
-            return render_template("accounting/account_form.html", types=ACCOUNT_TYPES, currencies=CURRENCIES) 
+            return render_template("accounting/account_form.html", types=ACCOUNT_TYPES, currencies=allowed_cur)
         is_cash_or_bank = bool(request.form.get("is_cash_or_bank"))
         account_number = request.form.get("account_number", "").strip() or None
         bank_branch = request.form.get("bank_branch", "").strip() or None
-        if Account.query.filter_by(code=code).first():
-            flash(f"Account code {code} already exists.", "error")
+
+        existing_code = Account.query.filter_by(organization_id=org_id, code=code).first()
+        same_name_same_cur = Account.query.filter(
+            Account.organization_id == org_id,
+            db.func.lower(Account.name) == name.lower(),
+            Account.currency == currency,
+        ).first()
+
+        if existing_code:
+            suggested = _suggest_next_account_code(org_id, code)
+            flash(
+                f"Duplicate account code '{code}': already assigned to '{existing_code.name}' ({existing_code.currency}). "
+                f"Each account — including separate currency accounts — must have a unique code (for example, {suggested}).",
+                "error",
+            )
+        elif same_name_same_cur:
+            flash(
+                f"An account named '{same_name_same_cur.name}' in {currency} already exists (code {same_name_same_cur.code}).",
+                "error",
+            )
         else:
             db.session.add(Account(
-                organization_id=current_user.organization_id,
+                organization_id=org_id,
                 code=code, name=name, type=type_, contra=contra,
                 currency=currency, is_cash_or_bank=is_cash_or_bank,
                 account_number=account_number, bank_branch=bank_branch,
@@ -253,27 +304,60 @@ def account_new():
             db.session.commit()
             flash("Account created.", "success")
             return redirect(url_for("accounting.accounts_list"))
-    return render_template("accounting/account_form.html", types=ACCOUNT_TYPES, currencies=CURRENCIES)
+    return render_template("accounting/account_form.html", types=ACCOUNT_TYPES, currencies=allowed_cur)
 
 
 @accounting_bp.route("/accounts/<uuid:account_id>/edit", methods=["GET", "POST"])
 @login_required
 @admin_required
 def account_edit(account_id):
-    account = Account.query.filter_by(id=account_id).first_or_404()
+    org = current_user.organization
+    org_id = org.id
+    allowed_cur = org_currencies(org)
+    account = Account.query.filter_by(id=account_id, organization_id=org_id).first_or_404()
     if request.method == "POST":
         new_code = request.form["code"].strip()
-        if new_code != account.code and Account.query.filter_by(code=new_code).first():
-            flash(f"Account code {new_code} already exists.", "error")
-            return render_template("accounting/account_form.html", types=ACCOUNT_TYPES, currencies=CURRENCIES, account=account)
+        new_name = request.form["name"].strip()
+        base_cur = org.currency_code
+        new_currency = (request.form.get("currency") or base_cur).strip().upper()
+        if new_currency not in allowed_cur:
+            flash(f"Currency '{new_currency}' is not available for this organisation. Choose from {', '.join(allowed_cur.keys())}.", "error")
+            return render_template("accounting/account_form.html", types=ACCOUNT_TYPES, currencies=allowed_cur, account=account)
+
+        existing_code = (
+            Account.query.filter_by(organization_id=org_id, code=new_code).first()
+            if new_code != account.code else None
+        )
+        if existing_code and existing_code.id != account.id:
+            suggested = _suggest_next_account_code(org_id, new_code)
+            flash(
+                f"Duplicate account code '{new_code}': already assigned to '{existing_code.name}' ({existing_code.currency}). "
+                f"Choose a distinct code such as {suggested}.",
+                "error",
+            )
+            return render_template("accounting/account_form.html", types=ACCOUNT_TYPES, currencies=allowed_cur, account=account)
+
+        same_name_same_cur = Account.query.filter(
+            Account.organization_id == org_id,
+            Account.id != account.id,
+            db.func.lower(Account.name) == new_name.lower(),
+            Account.currency == new_currency,
+        ).first()
+        if same_name_same_cur:
+            flash(
+                f"Another account named '{same_name_same_cur.name}' in {new_currency} already exists (code {same_name_same_cur.code}).",
+                "error",
+            )
+            return render_template("accounting/account_form.html", types=ACCOUNT_TYPES, currencies=allowed_cur, account=account)
+
+        if new_currency not in (base_cur, account.currency) and not org_has_feature(org_id, "multi_currency"):
+            flash("Foreign-currency accounts are included in the Organisation plan.", "error")
+            return render_template("accounting/account_form.html", types=ACCOUNT_TYPES, currencies=allowed_cur, account=account)
+
         account.code = new_code
-        account.name = request.form["name"].strip()
+        account.name = new_name
         account.type = request.form["type"]
         account.contra = bool(request.form.get("contra"))
-        new_currency = request.form.get("currency") or "NGN"
-        if new_currency not in ("NGN", account.currency) and not org_has_feature(current_user.organization_id, "multi_currency"):
-            flash("Foreign-currency accounts are included in the Organisation plan.", "error")
-            return render_template("accounting/account_form.html", types=ACCOUNT_TYPES, currencies=CURRENCIES, account=account)
         account.currency = new_currency
         account.is_cash_or_bank = bool(request.form.get("is_cash_or_bank"))
         account.account_number = request.form.get("account_number", "").strip() or None
@@ -281,7 +365,7 @@ def account_edit(account_id):
         db.session.commit()
         flash("Account updated.", "success")
         return redirect(url_for("accounting.accounts_list"))
-    return render_template("accounting/account_form.html", types=ACCOUNT_TYPES, currencies=CURRENCIES, account=account)
+    return render_template("accounting/account_form.html", types=ACCOUNT_TYPES, currencies=allowed_cur, account=account)
 
 
 # ---------------------------------------------------------------------------
@@ -291,6 +375,9 @@ def account_edit(account_id):
 @accounting_bp.route("/funders", methods=["GET", "POST"])
 @login_required
 def funders():
+    org = current_user.organization
+    base_cur = org.currency_code
+    allowed_cur = org_currencies(org)
     if request.method == "POST":
         name = request.form["name"].strip()
         code = request.form.get("code", "").strip() or None
@@ -298,6 +385,19 @@ def funders():
         is_restricted = bool(request.form.get("is_restricted"))
         restricted_purpose = request.form.get("restricted_purpose", "").strip() or None
         grant_amount = float(request.form.get("grant_amount") or 0)
+        currency = (request.form.get("currency") or base_cur).strip().upper()
+        if currency not in allowed_cur:
+            flash(f"Currency '{currency}' is not available for this organisation. Choose from {', '.join(allowed_cur.keys())}.", "error")
+            all_funders = Funder.query.order_by(Funder.name).all()
+            return render_template("accounting/funders.html", funders=all_funders, currencies=allowed_cur)
+        if currency == base_cur:
+            exchange_rate = 1.0
+        else:
+            exchange_rate = float(request.form.get("exchange_rate") or 0)
+            if exchange_rate <= 0:
+                flash(f"Enter the exchange rate from {currency} to {base_cur} (e.g. 1 {currency} = ? {base_cur}).", "error")
+                all_funders = Funder.query.order_by(Funder.name).all()
+                return render_template("accounting/funders.html", funders=all_funders, currencies=allowed_cur)
         if name and not Funder.query.filter_by(name=name).first():
             db.session.add(Funder(
                 organization_id=current_user.organization_id,
@@ -307,12 +407,14 @@ def funders():
                 is_restricted=is_restricted,
                 restricted_purpose=restricted_purpose,
                 grant_amount=grant_amount,
+                currency=currency,
+                exchange_rate=exchange_rate,
             ))
             db.session.commit()
             flash("Funder added.", "success")
         return redirect(url_for("accounting.funders"))
     all_funders = Funder.query.order_by(Funder.name).all()
-    return render_template("accounting/funders.html", funders=all_funders)
+    return render_template("accounting/funders.html", funders=all_funders, currencies=allowed_cur)
 
 
 @accounting_bp.route("/funders/<uuid:funder_id>/edit", methods=["GET", "POST"])
@@ -320,17 +422,33 @@ def funders():
 @admin_required
 def funder_edit(funder_id):
     funder = Funder.query.filter_by(id=funder_id).first_or_404()
+    org = current_user.organization
+    base_cur = org.currency_code
+    allowed_cur = org_currencies(org)
     if request.method == "POST":
+        currency = (request.form.get("currency") or base_cur).strip().upper()
+        if currency not in allowed_cur:
+            flash(f"Currency '{currency}' is not available for this organisation. Choose from {', '.join(allowed_cur.keys())}.", "error")
+            return render_template("accounting/funder_edit.html", funder=funder, currencies=allowed_cur)
+        if currency == base_cur:
+            exchange_rate = 1.0
+        else:
+            exchange_rate = float(request.form.get("exchange_rate") or 0)
+            if exchange_rate <= 0:
+                flash(f"Enter the exchange rate from {currency} to {base_cur}.", "error")
+                return render_template("accounting/funder_edit.html", funder=funder, currencies=allowed_cur)
         funder.code = request.form.get("code", "").strip() or None
         funder.name = request.form["name"].strip()
         funder.notes = request.form.get("notes", "").strip()
         funder.is_restricted = bool(request.form.get("is_restricted"))
         funder.restricted_purpose = request.form.get("restricted_purpose", "").strip() or None
         funder.grant_amount = float(request.form.get("grant_amount") or 0)
+        funder.currency = currency
+        funder.exchange_rate = exchange_rate
         db.session.commit()
         flash("Funder updated.", "success")
         return redirect(url_for("accounting.funders"))
-    return render_template("accounting/funder_edit.html", funder=funder)
+    return render_template("accounting/funder_edit.html", funder=funder, currencies=allowed_cur)
 
 
 @accounting_bp.route("/projects", methods=["GET", "POST"])
@@ -366,6 +484,7 @@ def projects():
 def project_edit(project_id):
     project = Project.query.filter_by(id=project_id).first_or_404()
     all_funders = Funder.query.order_by(Funder.name).all()
+    expense_accounts = Account.query.filter_by(type="Expense", active=True).order_by(Account.code).all()
     if request.method == "POST":
         project.name = request.form["name"].strip()
         project.funder_id = _parse_uuid(request.form.get("funder_id"))
@@ -377,10 +496,34 @@ def project_edit(project_id):
         project.start_date = datetime.strptime(start_date, "%Y-%m-%d").date() if start_date else None
         project.end_date = datetime.strptime(end_date, "%Y-%m-%d").date() if end_date else None
         project.active = bool(request.form.get("active"))
+
+        # Optional per-account budget lines
+        budget_account_ids = request.form.getlist("budget_account_id[]")
+        budget_amounts = request.form.getlist("budget_amount[]")
+        if budget_account_ids:
+            ProjectBudgetLine.query.filter_by(project_id=project.id).delete()
+            seen_accts = set()
+            for acct_raw, amt_raw in zip(budget_account_ids, budget_amounts):
+                acct_uuid = _parse_uuid(acct_raw)
+                amt_val = round(float(amt_raw or 0), 2)
+                if acct_uuid and amt_val > 0 and acct_uuid not in seen_accts:
+                    seen_accts.add(acct_uuid)
+                    db.session.add(ProjectBudgetLine(
+                        organization_id=current_user.organization_id,
+                        project_id=project.id,
+                        account_id=acct_uuid,
+                        allocated_amount=amt_val,
+                    ))
+
         db.session.commit()
         flash("Project updated.", "success")
         return redirect(url_for("accounting.projects"))
-    return render_template("accounting/project_edit.html", project=project, funders=all_funders)
+    return render_template(
+        "accounting/project_edit.html",
+        project=project,
+        funders=all_funders,
+        expense_accounts=expense_accounts,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -392,7 +535,7 @@ def _post_project_expense_journal(expense):
     override-approved ProjectExpense, linking funder_id and project_id."""
     org_id = expense.organization_id
     memo = expense.description
-    if expense.is_restriction_override:
+    if expense.is_restriction_override or expense.is_budget_override:
         memo = f"[OVERRIDE APPROVED] {memo}"
 
     exp_line = JournalLine(
@@ -485,15 +628,28 @@ def project_expense_new():
             )
 
         effective_funder_id = funder.id if funder else project.funder_id
-        is_valid, violation_msg = validate_fund_restriction(funder, project)
+        fund_ok, fund_violation_msg = validate_fund_restriction(funder, project)
+        budget_ok, deficit, remaining, budget_violation_msg = validate_project_budget(project, expense_account_id, amount)
 
-        if not is_valid:
-            # Requirement B-01 / DEF-002: Charge is blocked or escalated before posting;
-            # restricted fund balance remains completely unchanged.
+        if not fund_ok or not budget_ok:
+            # Pre-posting controls (DEF-002 / B-01 and DEF-003 / C-02):
+            # Block or escalate BEFORE creating any JournalEntry so neither restricted
+            # fund balance nor project/line remaining budget is silently exceeded.
+            violations = []
+            req_tags = []
+            if not fund_ok:
+                req_tags.append("Requirement B-01")
+                violations.append(fund_violation_msg)
+            if not budget_ok:
+                req_tags.append("Requirement C-02")
+                violations.append(budget_violation_msg)
+            combined_msg = " ".join(violations)
+            tag_label = " & ".join(req_tags)
+
             if not request_override or not override_reason:
                 flash(
-                    f"Blocked (Requirement B-01): {violation_msg} "
-                    "To escalate for an exception, check 'Request Restriction Override' and provide a documented justification for independent approval.",
+                    f"Blocked ({tag_label}): {combined_msg} "
+                    "To escalate for an exception, check 'Request Override' and provide a documented justification for independent approval.",
                     "error",
                 )
                 return render_template(
@@ -503,7 +659,7 @@ def project_expense_new():
                     today=date.today().isoformat(),
                     selected_project_id=str(project.id),
                     selected_funder_id=str(funder.id) if funder else "",
-                    violation_warning=violation_msg,
+                    violation_warning=combined_msg,
                 )
 
             # Escalate for independent approver sign-off; DO NOT post to JournalEntry yet!
@@ -518,16 +674,17 @@ def project_expense_new():
                 description=description,
                 reference=reference,
                 status="pending_override_approval",
-                is_restriction_override=True,
-                violation_reason=violation_msg,
+                is_restriction_override=(not fund_ok),
+                is_budget_override=(not budget_ok),
+                violation_reason=combined_msg,
                 override_reason=override_reason,
                 preparer_id=current_user.id,
             )
             db.session.add(expense)
             db.session.commit()
             flash(
-                f"Expense escalated for independent override approval (Requirement B-01): {violation_msg} "
-                "The restricted fund balance remains unchanged until an authorized reviewer approves.",
+                f"Expense escalated for independent override approval ({tag_label}): {combined_msg} "
+                "The expense has not posted and the budget/fund balance remains unchanged until approved.",
                 "warning",
             )
             return redirect(url_for("accounting.project_expenses_list"))
@@ -545,6 +702,7 @@ def project_expense_new():
             reference=reference,
             status="posted",
             is_restriction_override=False,
+            is_budget_override=False,
             preparer_id=current_user.id,
         )
         db.session.add(expense)
@@ -552,6 +710,10 @@ def project_expense_new():
         _post_project_expense_journal(expense)
         db.session.commit()
         flash("Project expense posted to the journal.", "success")
+        pay_acct = Account.query.filter_by(id=payment_account_id).first()
+        od_warn = bank_overdraft_warning(pay_acct)
+        if od_warn:
+            flash(od_warn, "warning")
         return redirect(url_for("accounting.project_expenses_list"))
 
     return render_template(
@@ -681,6 +843,8 @@ def journal_new():
         lines = []
         total_debit_base = 0.0
         total_credit_base = 0.0
+        project_expense_totals = defaultdict(float)
+        line_expense_totals = defaultdict(float)
         error = None
         for acc_id, proj_id, fnd_id, deb, cred, rate, desc in zip(account_ids, project_ids, funder_ids, debits, credits, rates, descriptions):
             if not acc_id:
@@ -700,19 +864,26 @@ def journal_new():
                     error = f"Blocked (Requirement B-01): {violation_msg} Use Projects → Expenses to request an approved override."
                     break
 
-            # NGN accounts always convert at 1:1 regardless of what was
+            # Base-currency accounts always convert at 1:1 regardless of what was
             # submitted; only a genuinely foreign-currency account's rate
             # is ever used. Full precision kept here (no intermediate
-            # rounding of native_amount) — rounding a native amount before
-            # converting back to base introduced up to ~N1.20 mismatches
-            # on odd exchange rates in the single-tenant app; only the
-            # final displayed/summed totals are rounded.
-            rate_val = 1.0 if (not account or account.currency == "NGN") else float(rate or 0)
-            if account and account.currency != "NGN" and rate_val <= 0:
+            # rounding of native_amount).
+            org = current_user.organization
+            base_cur = org.currency_code
+            rate_val = 1.0 if (not account or account.currency == base_cur) else float(rate or 0)
+            if account and account.currency != base_cur and rate_val <= 0:
                 error = f"Enter an exchange rate for {account.name} ({account.currency})."
                 break
-            total_debit_base += round(deb_val * rate_val, 2)
-            total_credit_base += round(cred_val * rate_val, 2)
+            deb_base = round(deb_val * rate_val, 2)
+            cred_base = round(cred_val * rate_val, 2)
+            total_debit_base += deb_base
+            total_credit_base += cred_base
+
+            if account and account.type == "Expense" and project and (deb_base - cred_base) > 0:
+                net_exp = deb_base - cred_base
+                project_expense_totals[project] += net_exp
+                line_expense_totals[(project, account.id)] += net_exp
+
             lines.append(JournalLine(
                 organization_id=current_user.organization_id,
                 account_id=_parse_uuid(acc_id),
@@ -721,12 +892,27 @@ def journal_new():
                 debit=deb_val, credit=cred_val, exchange_rate=rate_val, description=desc,
             ))
 
+        # Requirement C-02 / DEF-003: Pre-posting project & budget-line overspend check
+        if not error:
+            for (proj, acct_uuid), req_amt in line_expense_totals.items():
+                b_ok, _, _, b_msg = validate_project_budget(proj, acct_uuid, round(req_amt, 2))
+                if not b_ok:
+                    error = f"Blocked (Requirement C-02): {b_msg} Use Projects → Expenses to request a documented override."
+                    break
+        if not error:
+            for proj, req_amt in project_expense_totals.items():
+                b_ok, _, _, b_msg = validate_project_budget(proj, None, round(req_amt, 2))
+                if not b_ok:
+                    error = f"Blocked (Requirement C-02): {b_msg} Use Projects → Expenses to request a documented override."
+                    break
+
         if error:
             flash(error, "error")
         elif len(lines) < 2:
             flash("A journal entry needs at least two lines.", "error")
         elif round(total_debit_base - total_credit_base, 2) != 0:
-            flash(f"Entry is not balanced in Naira terms: total debit N{total_debit_base:,.2f} vs total credit N{total_credit_base:,.2f}. "
+            org = current_user.organization
+            flash(f"Entry is not balanced in {org.currency_name} terms: total debit {org.currency_symbol}{total_debit_base:,.2f} vs total credit {org.currency_symbol}{total_credit_base:,.2f}. "
                   f"If this involves a currency conversion, add a line to Realized Exchange Gain/Loss for the difference.", "error")
         else:
             entry = JournalEntry(
@@ -737,6 +923,14 @@ def journal_new():
             db.session.add(entry)
             db.session.commit()
             flash("Journal entry posted.", "success")
+            checked_banks = set()
+            for l in entry.lines:
+                if (l.credit or 0) > 0 and l.account_id not in checked_banks:
+                    checked_banks.add(l.account_id)
+                    acct = Account.query.filter_by(id=l.account_id).first()
+                    od_warn = bank_overdraft_warning(acct)
+                    if od_warn:
+                        flash(od_warn, "warning")
             return redirect(url_for("accounting.journal_list"))
 
     return render_template("accounting/journal_form.html", accounts=accounts, projects=all_projects,
@@ -914,7 +1108,7 @@ def _income_statement_totals(start, end, project_id=None):
 @accounting_bp.route("/reports/income-statement")
 @login_required
 def report_income_statement():
-    project_id = request.args.get("project_id")
+    project_id = _parse_uuid(request.args.get("project_id"))
     all_projects = Project.query.order_by(Project.name).all()
     start, end = _parse_range()
     prior_start, prior_end = _prior_year_date(start), _prior_year_date(end)
@@ -1030,12 +1224,15 @@ def report_balance_sheet():
 # ---------------------------------------------------------------------------
 
 def _export_response(fmt, filename_base, title, subtitle, headers, rows, totals_row=None, numeric_columns=None):
+    org_name = current_user.organization.name if current_user.is_authenticated and current_user.organization else None
     if fmt == "pdf":
-        buf = generate_report_pdf(title, subtitle, headers, rows, totals_row)
+        orientation = request.args.get("orientation", "").strip().lower() or None
+        buf = generate_report_pdf(title, subtitle, headers, rows, totals_row,
+                                  org_name=org_name, orientation=orientation)
         return send_file(buf, mimetype="application/pdf", as_attachment=True,
                           download_name=f"{filename_base}.pdf")
     if fmt == "xlsx":
-        buf = generate_report_excel(title, subtitle, headers, rows, totals_row, numeric_columns)
+        buf = generate_report_excel(title, subtitle, headers, rows, totals_row, numeric_columns, org_name=org_name)
         return send_file(buf, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                           as_attachment=True, download_name=f"{filename_base}.xlsx")
     flash("Unknown export format.", "error")
@@ -1051,7 +1248,8 @@ def report_trial_balance_export(fmt):
     prior_rows, prior_total_debit, prior_total_credit = _trial_balance_rows(prior_as_of)
     prior_by_account = {a.id: (pbd, pbc) for a, _, _, pbd, pbc in prior_rows}
 
-    headers = ["Code", "Account", "Debit (NGN)", "Credit (NGN)",
+    cur = current_user.organization.currency_code
+    headers = ["Code", "Account", f"Debit ({cur})", f"Credit ({cur})",
                f"Prior Yr Debit ({prior_as_of.isoformat()})", f"Prior Yr Credit ({prior_as_of.isoformat()})"]
     out_rows = []
     for a, d, c, d_base, c_base in rows:
@@ -1070,7 +1268,7 @@ def report_trial_balance_export(fmt):
 @accounting_bp.route("/reports/income-statement/export/<fmt>")
 @login_required
 def report_income_statement_export(fmt):
-    project_id = request.args.get("project_id")
+    project_id = _parse_uuid(request.args.get("project_id"))
     start, end = _parse_range()
     prior_start, prior_end = _prior_year_date(start), _prior_year_date(end)
     income_rows, expense_rows = _income_statement_totals(start, end, project_id)
@@ -1079,7 +1277,8 @@ def report_income_statement_export(fmt):
     prior_expense_by_account = {a.id: v for a, v in prior_expense_rows.items()}
     selected_project = Project.query.filter_by(id=project_id).first() if project_id else None
 
-    headers = ["Code", "Account", "Amount (NGN)", "Prior Yr (NGN)"]
+    cur = current_user.organization.currency_code
+    headers = ["Code", "Account", f"Amount ({cur})", f"Prior Yr ({cur})"]
     out_rows = [["", "INCOME", "", ""]]
     for a, amt in sorted(income_rows.items(), key=lambda x: x[0].code):
         out_rows.append([a.code, a.name, round(amt, 2), round(prior_income_by_account.get(a.id, 0), 2)])
@@ -1112,8 +1311,9 @@ def report_by_project_export(fmt):
     prior_start, prior_end = _prior_year_date(start), _prior_year_date(end)
     summaries = _by_project_summaries(start, end, prior_start, prior_end)
 
-    headers = ["Project", "Funder", "Income (NGN)", "Expense (NGN)", "Net (NGN)",
-               "Budget (NGN)", "Remaining (NGN)", "Prior Yr Income", "Prior Yr Expense", "Prior Yr Net"]
+    cur = current_user.organization.currency_code
+    headers = ["Project", "Funder", f"Income ({cur})", f"Expense ({cur})", f"Net ({cur})",
+               f"Budget ({cur})", f"Remaining ({cur})", "Prior Yr Income", "Prior Yr Expense", "Prior Yr Net"]
     out_rows = []
     for s in summaries:
         out_rows.append([
@@ -1139,7 +1339,8 @@ def report_balance_sheet_export(fmt):
     prior_data = _balance_sheet_data(prior_as_of)
     prior_balances = prior_data["balances_base_by_account"]
 
-    headers = ["Code", "Account", "Amount (NGN)", f"Prior Yr ({prior_as_of.isoformat()})"]
+    cur = current_user.organization.currency_code
+    headers = ["Code", "Account", f"Amount ({cur})", f"Prior Yr ({prior_as_of.isoformat()})"]
     out_rows = [["", "ASSETS", "", ""]]
     for a, native, base in data["assets"]:
         val = -base if a.contra else base

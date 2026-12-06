@@ -41,7 +41,7 @@
     </form>
   </div>
   <table class="table table-sm mt-2 mb-0">
-    <thead><tr><th>Account</th><th>Project</th><th>Description</th><th class="text-right">Debit</th><th class="text-right">Credit</th><th class="text-right">₦ Equiv. (Dr/Cr)</th></tr></thead>
+    <thead><tr><th>Account</th><th>Project</th><th>Description</th><th class="text-right">Debit</th><th class="text-right">Credit</th><th class="text-right">{{ currency_sym }} Equiv. (Dr/Cr)</th></tr></thead>
     <tbody>
       {% for l in e.lines %}
       <tr>
@@ -51,9 +51,9 @@
         <td class="text-right">{{ l.account.symbol }}{{ "{:,.2f}".format(l.debit) if l.debit else '' }}</td>
         <td class="text-right">{{ l.account.symbol }}{{ "{:,.2f}".format(l.credit) if l.credit else '' }}</td>
         <td class="text-right small text-muted">
-          {% if l.account.currency != 'NGN' %}
-            {% if l.debit %}₦{{ "{:,.2f}".format(l.debit_base) }} @{{ l.exchange_rate }}{% endif %}
-            {% if l.credit %}₦{{ "{:,.2f}".format(l.credit_base) }} @{{ l.exchange_rate }}{% endif %}
+          {% if l.account.currency != base_currency %}
+            {% if l.debit %}{{ currency_sym }}{{ "{:,.2f}".format(l.debit_base) }} @{{ l.exchange_rate }}{% endif %}
+            {% if l.credit %}{{ currency_sym }}{{ "{:,.2f}".format(l.credit_base) }} @{{ l.exchange_rate }}{% endif %}
           {% else %}—{% endif %}
         </td>
       </tr>

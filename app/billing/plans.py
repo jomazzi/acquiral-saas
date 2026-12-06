@@ -11,7 +11,7 @@ There is one Paystack plan per plan x interval x currency (8 in all).
 """
 import os
 import calendar
-TRIAL_DAYS = 7
+TRIAL_DAYS = 14
 
 INTERVALS = ("monthly", "annual")
 
@@ -23,9 +23,11 @@ PAYSTACK_INTERVAL = {"monthly": "monthly", "annual": "annually"}
 # later overwrites it with Paystack's exact next_payment_date).
 PERIOD_DAYS = {"monthly": 31, "annual": 366}
 
-CURRENCIES = ("NGN", "USD")
+CURRENCIES = ("NGN", "USD", "GBP")
+PAYSTACK_CURRENCIES = ("NGN", "USD")
+UK_CURRENCIES = ("GBP", "USD")
 DEFAULT_CURRENCY = "NGN"
-CURRENCY_SYMBOL = {"NGN": "\u20a6", "USD": "$"}
+CURRENCY_SYMBOL = {"NGN": "\u20a6", "USD": "$", "GBP": "\u00a3"}
 
 PLANS = {
     "starter": {
@@ -35,6 +37,7 @@ PLANS = {
         "price": {
             "NGN": {"monthly": 55_000, "annual": 561_000},
             "USD": {"monthly": 46, "annual": 469},
+            "GBP": {"monthly": 35, "annual": 357},
         },
         "features": {"payroll": False, "multi_currency": False},
         "feature_list": [
@@ -43,7 +46,7 @@ PLANS = {
             "Fixed-asset register with automatic depreciation",
             "Invoicing, vendor bills and bank reconciliation",
             "Instant financial statements formatted for funders and boards",
-            "Books in naira (NGN)",
+            "Books in your local currency (NGN or GBP)",
             "Multi-Donor Ledgers",
             "Indirect cost allocation",
             "Sovereign Deployment (Cloud or Local LAN)",
@@ -58,13 +61,14 @@ PLANS = {
         "price": {
             "NGN": {"monthly": 79_000, "annual": 805_800},
             "USD": {"monthly": 57, "annual": 581},
+            "GBP": {"monthly": 45, "annual": 459},
         },
         "features": {"payroll": True, "multi_currency": True},
         "feature_list": [
             "Fund & project accounting with donor reporting",
             "Double-entry journal, trial balance, income statement, balance sheet",
             "Fixed-asset register with automatic depreciation",
-            "Nigerian payroll under the Nigeria Tax Act 2025",
+            "Statutory NGO payroll (Nigeria Tax Act 2025 & UK HMRC PAYE)",
             "Invoicing, vendor bills and bank reconciliation",
             "Multi-currency (NGN, USD, EUR, GBP.)",
             "Instant financial statements formatted for funders and boards",
@@ -82,7 +86,7 @@ FEATURES = [
     "Fund & project accounting with donor reporting",
     "Double-entry journal, trial balance, income statement, balance sheet",
     "Fixed-asset register with automatic depreciation",
-    "Nigerian payroll under the Nigeria Tax Act 2025",
+    "Statutory NGO payroll (Nigeria Tax Act 2025 & UK HMRC PAYE)",
     "Invoicing, vendor bills and bank reconciliation",
     "Multi-currency (NGN, USD, EUR, GBP)",
 ]

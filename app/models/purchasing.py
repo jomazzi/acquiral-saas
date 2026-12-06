@@ -220,9 +220,17 @@ class POLine(TenantScopedMixin, db.Model):
     po_id = db.Column(UUID(as_uuid=True), db.ForeignKey("purchase_orders.id"), nullable=False)
     account_id = db.Column(UUID(as_uuid=True), db.ForeignKey("accounts.id"), nullable=False)
     description = db.Column(db.String(300))
+    quantity = db.Column(db.Float, nullable=False, default=1.0, server_default=db.text("1.0"))
+    unit = db.Column(db.String(40), nullable=True)
+    unit_price = db.Column(db.Float, nullable=True)
     amount = db.Column(db.Float, default=0.0)
 
     account = db.relationship("Account")
+
+    @property
+    def qty_display(self):
+        q = self.quantity if self.quantity is not None else 1.0
+        return f"{int(q)}" if q == int(q) else f"{q:g}"
 
 
 class POAuditTrail(TenantScopedMixin, db.Model):

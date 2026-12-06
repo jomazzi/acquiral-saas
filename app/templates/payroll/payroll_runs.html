@@ -3,23 +3,38 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h3>Payroll Runs</h3>
-  <a href="{{ url_for('payroll.payroll_new') }}" class="btn btn-primary btn-sm">+ New Payroll Run</a>
+  <div class="d-flex gap-2">
+    {% if is_uk_org and current_user.is_admin %}
+    <a href="{{ url_for('payroll.uk_employer_settings') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-gear"></i> HMRC Employer Settings</a>
+    {% endif %}
+    <a href="{{ url_for('payroll.payroll_new') }}" class="btn btn-primary btn-sm">+ New Payroll Run</a>
+  </div>
 </div>
 
 <div class="card card-metric p-3">
   <table class="table table-sm">
-    <thead><tr><th>Period</th><th>Status</th><th class="text-right">Net Pay</th><th class="text-right">PAYE</th><th></th></tr></thead>
+    <thead>
+      <tr>
+        <th>Period</th>
+        {% if is_uk_org %}<th>Tax Month</th>{% endif %}
+        <th>Status</th>
+        <th class="text-right">Net Pay ({{ currency_sym }})</th>
+        <th class="text-right">{{ 'HMRC Total Due' if is_uk_org else 'PAYE' }} ({{ currency_sym }})</th>
+        <th></th>
+      </tr>
+    </thead>
     <tbody>
       {% for r in runs %}
       <tr>
         <td>{{ r.label }}</td>
+        {% if is_uk_org %}<td>{% if r.tax_year %}{{ r.tax_year }} M{{ r.tax_month }}{% else %}—{% endif %}</td>{% endif %}
         <td><span class="badge {{ 'bg-success' if r.status == 'posted' else 'bg-secondary' }}">{{ r.status }}</span></td>
-        <td class="text-right">{{ "{:,.2f}".format(r.totals.net_pay) }}</td>
-        <td class="text-right">{{ "{:,.2f}".format(r.totals.paye) }}</td>
+        <td class="text-right">{{ currency_sym }}{{ "{:,.2f}".format(r.totals.net_pay) }}</td>
+        <td class="text-right">{{ currency_sym }}{{ "{:,.2f}".format(r.totals.hmrc_total_due if is_uk_org else r.totals.paye) }}</td>
         <td><a href="{{ url_for('payroll.payroll_detail', run_id=r.id) }}" class="btn btn-sm btn-outline-primary">View</a></td>
       </tr>
       {% else %}
-      <tr><td colspan="5" class="text-muted">No payroll runs yet.</td></tr>
+      <tr><td colspan="{{ 6 if is_uk_org else 5 }}" class="text-muted">No payroll runs yet.</td></tr>
       {% endfor %}
     </tbody>
   </table>

@@ -7,7 +7,7 @@ delayed, the grace window covers it.
 """
 from datetime import datetime, timedelta, timezone
 
-from app.billing import paystack
+from app.billing import paystack, paddle
 
 # How long past current_period_end an active/past-due subscription keeps
 # full access, to absorb Paystack's retry of a failed renewal card charge
@@ -23,10 +23,10 @@ def utcnow():
 
 
 def billing_enforced():
-    """Enforcement only applies once Paystack is configured. Without
+    """Enforcement only applies once Paystack or Paddle is configured. Without
     that there is no way for a customer to pay, so locking them out would
     be a trap -- a deploy with no keys behaves exactly as before."""
-    return paystack.is_configured()
+    return paystack.is_configured() or paddle.is_configured()
 
 
 def access_state(org, now=None):

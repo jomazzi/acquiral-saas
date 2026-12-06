@@ -99,6 +99,12 @@ def run_migration():
                         IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='journal_lines' AND column_name='funder_id') THEN
                             ALTER TABLE journal_lines ADD COLUMN funder_id UUID REFERENCES funders(id);
                         END IF;
+
+                        -- Project expenses budget override column (DEF-003 / Requirement C-02)
+                        IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name='project_expenses') AND
+                           NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='project_expenses' AND column_name='is_budget_override') THEN
+                            ALTER TABLE project_expenses ADD COLUMN is_budget_override BOOLEAN DEFAULT FALSE NOT NULL;
+                        END IF;
                     END $$;
                 """))
             else:
@@ -112,6 +118,7 @@ def run_migration():
                     "ALTER TABLE projects ADD COLUMN purpose VARCHAR(150);",
                     "ALTER TABLE projects ADD COLUMN is_restricted BOOLEAN DEFAULT 0 NOT NULL;",
                     "ALTER TABLE journal_lines ADD COLUMN funder_id CHAR(32);",
+                    "ALTER TABLE project_expenses ADD COLUMN is_budget_override BOOLEAN DEFAULT 0 NOT NULL;",
                 ]:
                     try:
                         conn.execute(db.text(stmt))
@@ -119,7 +126,7 @@ def run_migration():
                         pass
 
             # 2. Create tables on the same connection to avoid lock contention on referenced tables (e.g. users)
-            from app.models.accounting import ProjectExpense
+            from app.models.accounting import ProjectExpense, ProjectBudgetLine
             from app.models.purchasing import PurchaseOrder, POLine, POAuditTrail
             from app.models.banking import ReconciliationDifference
             PurchaseOrder.__table__.create(bind=conn, checkfirst=True)
@@ -127,6 +134,7 @@ def run_migration():
             POAuditTrail.__table__.create(bind=conn, checkfirst=True)
             ReconciliationDifference.__table__.create(bind=conn, checkfirst=True)
             ProjectExpense.__table__.create(bind=conn, checkfirst=True)
+            ProjectBudgetLine.__table__.create(bind=conn, checkfirst=True)
 
             conn.commit()
 

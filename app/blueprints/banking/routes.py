@@ -1,3 +1,4 @@
+import uuid
 from datetime import date, datetime
 
 from flask import Blueprint, render_template, request, redirect, url_for, flash
@@ -14,6 +15,17 @@ from app.models.banking import (
 from app.banking.statement_parser import parse_statement, StatementParseError
 
 banking_bp = Blueprint("banking", __name__, url_prefix="/banking")
+
+
+def _parse_uuid(val):
+    if not val:
+        return None
+    if isinstance(val, uuid.UUID):
+        return val
+    try:
+        return uuid.UUID(str(val))
+    except (ValueError, AttributeError, TypeError):
+        return None
 
 
 @banking_bp.route("/")
@@ -294,8 +306,8 @@ def match_existing(txn_id):
         flash("This transaction is no longer unmatched.", "error")
         return redirect(url_for("banking.reconcile", account_id=txn.bank_account_id))
 
-    line_id = request.form.get("journal_line_id")
-    line = JournalLine.query.filter_by(id=line_id, account_id=txn.bank_account_id).first()
+    line_id = _parse_uuid(request.form.get("journal_line_id"))
+    line = JournalLine.query.filter_by(id=line_id, account_id=txn.bank_account_id).first() if line_id else None
     if not line:
         flash("Choose a journal line to match against.", "error")
         return redirect(url_for("banking.reconcile", account_id=txn.bank_account_id))
@@ -324,7 +336,8 @@ def match_new(txn_id):
         flash("This transaction is no longer unmatched.", "error")
         return redirect(url_for("banking.reconcile", account_id=txn.bank_account_id))
 
-    contra_account = Account.query.filter_by(id=request.form.get("contra_account_id")).first()
+    contra_id = _parse_uuid(request.form.get("contra_account_id"))
+    contra_account = Account.query.filter_by(id=contra_id).first() if contra_id else None
     if not contra_account:
         flash("Choose which account this transaction affects.", "error")
         return redirect(url_for("banking.reconcile", account_id=txn.bank_account_id))

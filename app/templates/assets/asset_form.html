@@ -25,11 +25,11 @@
     </div>
     <div class="row">
       <div class="col-md-4 mb-3">
-        <label class="form-label">Cost (₦)</label>
+        <label class="form-label">Cost ({{ currency_sym }})</label>
         <input type="number" step="0.01" name="cost" class="form-control" required>
       </div>
       <div class="col-md-4 mb-3">
-        <label class="form-label">Salvage value (₦)</label>
+        <label class="form-label">Salvage value ({{ currency_sym }})</label>
         <input type="number" step="0.01" name="salvage_value" class="form-control" value="0">
       </div>
       <div class="col-md-4 mb-3">
@@ -54,35 +54,36 @@
       </div>
       <div class="col-md-6 mb-3">
         <label class="form-label">Location</label>
-        <input type="text" name="location" class="form-control" placeholder="e.g. Port Harcourt office">
+        <input type="text" name="location" class="form-control" placeholder="{{ 'e.g. London office' if is_uk_org else 'e.g. Port Harcourt office' }}">
       </div>
     </div>
     <div class="mb-3">
-      <label class="form-label">Cost is recorded in ₦ (Naira) regardless of which account pays for it.</label>
+      <label class="form-label">Cost is recorded in {{ currency_sym }} ({{ currency_name }}) regardless of which account pays for it.</label>
     </div>
     <div class="mb-3">
       <label class="form-label">Record purchase in the ledger — paid from</label>
       <select name="paid_from" class="form-select" id="paid-from-select">
         <option value="none">No — just add to the asset register</option>
         {% for a in bank_accounts %}
-        <option value="{{ a.id }}" data-currency="{{ a.currency }}">{{ a.code }} {{ a.name }} {% if a.currency != 'NGN' %}({{ a.currency }}){% endif %}</option>
+        <option value="{{ a.id }}" data-currency="{{ a.currency }}">{{ a.code }} {{ a.name }} {% if a.currency != base_currency %}({{ a.currency }}){% endif %}</option>
         {% endfor %}
         <option value="payable">On credit (Accounts Payable)</option>
       </select>
     </div>
     <div class="mb-3" id="asset-rate-wrap" style="display:none;">
-      <label class="form-label">Exchange rate (→₦)</label>
+      <label class="form-label">Exchange rate (→{{ currency_sym }})</label>
       <input type="number" step="0.0001" name="exchange_rate" class="form-control" id="asset-rate-input">
-      <div class="small text-muted">The Naira cost above will be converted to that account's currency at this rate for the ledger entry.</div>
+      <div class="small text-muted">The {{ currency_name }} cost above will be converted to that account's currency at this rate for the ledger entry.</div>
     </div>
     <button class="btn btn-primary">Save Asset</button>
   </form>
 </div>
 <script>
+const BASE_CUR = {{ base_currency | tojson }};
 document.getElementById('paid-from-select').addEventListener('change', function() {
   const opt = this.options[this.selectedIndex];
   const cur = opt ? opt.getAttribute('data-currency') : null;
-  document.getElementById('asset-rate-wrap').style.display = (cur && cur !== 'NGN') ? '' : 'none';
+  document.getElementById('asset-rate-wrap').style.display = (cur && cur !== BASE_CUR) ? '' : 'none';
 });
 </script>
 {% endblock %}

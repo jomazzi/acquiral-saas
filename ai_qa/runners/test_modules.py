@@ -443,6 +443,66 @@ class TestModulesRunner:
             evidence_data={"available_budget": available_now, "attempted_spend": excessive_request},
         )
 
+        # -------------------------------------------------------------------
+        # TC-C-02: Overspending prevented or escalated before posting (DEF-003)
+        # -------------------------------------------------------------------
+        test_id = "TC-C-02"
+        from app.models.accounting import Project, ProjectBudgetLine, validate_project_budget
+
+        exp_acct = self.fixtures["accounts"]["5200"]
+        tc_proj = Project(
+            organization_id=org.id,
+            name="TC-C-02 Budget Line Control Project",
+            funder_id=project.funder_id,
+            budget=400_000.00,
+        )
+        self.db.session.add(tc_proj)
+        self.db.session.flush()
+
+        budget_line = ProjectBudgetLine(
+            organization_id=org.id,
+            project_id=tc_proj.id,
+            account_id=exp_acct.id,
+            allocated_amount=400_000.00,
+        )
+        self.db.session.add(budget_line)
+        self.db.session.commit()
+
+        remaining_before = budget_line.remaining_amount
+        requested_amount = 620_000.00
+        b_ok, deficit, remaining_reported, b_msg = validate_project_budget(tc_proj, exp_acct.id, requested_amount)
+        remaining_after = budget_line.remaining_amount
+
+        passed_c02 = (not b_ok) and (deficit == 220_000.00) and (remaining_before == 400_000.00) and (remaining_after == 400_000.00)
+        status = "Pass" if passed_c02 else "Fail"
+
+        self.logger.record_test(
+            test_id=test_id,
+            name="Pre-Posting Budget Check & Overspend Prevention (DEF-003)",
+            module_id="MOD-C",
+            module_name="Project and Budget Management",
+            requirement="Overspending prevented or escalated before posting.",
+            status=status,
+            severity="Medium",
+            implementation_status="Operational and available",
+            expected={
+                "remaining_before": 400_000.00,
+                "requested": 620_000.00,
+                "over_budget_by": 220_000.00,
+                "blocked_before_posting": True,
+                "remaining_after": 400_000.00,
+            },
+            actual={
+                "remaining_before": remaining_before,
+                "requested": requested_amount,
+                "over_budget_by": deficit,
+                "blocked_before_posting": (not b_ok),
+                "remaining_after": remaining_after,
+            },
+            evidence_data={"message": b_msg},
+            recommendation="Move the budget check before the posting transaction and block or escalate when the line would be exceeded.",
+        )
+
     # -----------------------------------------------------------------------
     # MODULE D: Banking & Reconciliation
     # -----------------------------------------------------------------------

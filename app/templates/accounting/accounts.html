@@ -6,6 +6,14 @@
   <a href="{{ url_for('accounting.account_new') }}" class="btn btn-primary btn-sm">+ New Account</a>
 </div>
 
+{% if duplicate_codes %}
+<div class="alert alert-warning small">
+  <i class="bi bi-exclamation-triangle-fill me-1"></i>
+  <strong>Duplicate account code(s) detected:</strong> {{ duplicate_codes|sort|join(', ') }}.
+  Each account (including separate currency accounts) should have a distinct sequential code (e.g. 1510 and 1511).
+</div>
+{% endif %}
+
 {% for type in types %}
   {% if grouped.get(type) %}
   <div class="card card-metric p-3 mb-3">
@@ -14,12 +22,21 @@
       <thead><tr><th>Code</th><th>Name</th><th>Currency</th><th class="text-right">Balance</th><th></th></tr></thead>
       <tbody>
         {% for a in grouped[type] %}
+        {% set bal = balances.get(a.id, 0) %}
         <tr>
-          <td>{{ a.code }}</td>
+          <td>
+            {{ a.code }}
+            {% if duplicate_codes and a.code in duplicate_codes %}
+            <span class="badge bg-warning text-dark ms-1">Duplicate</span>
+            {% endif %}
+          </td>
           <td>
             {{ a.name }}
             {% if a.is_cash_or_bank %}
-            <i class="bi bi-bank {{ 'text-fx-account' if a.currency != 'NGN' else 'text-muted' }}" title="{{ 'Cash/bank account (foreign currency)' if a.currency != 'NGN' else 'Cash/bank account' }}"></i>
+            <i class="bi bi-bank {{ 'text-fx-account' if a.currency != base_currency else 'text-muted' }}" title="{{ 'Cash/bank account (foreign currency)' if a.currency != base_currency else 'Cash/bank account' }}"></i>
+            {% endif %}
+            {% if a.is_cash_or_bank and bal < 0 %}
+            <span class="badge bg-danger ms-1" title="This bank/cash account has a negative balance (overdrawn). Post a Grant Deposit or Opening Balance if cash was received.">Overdrawn</span>
             {% endif %}
             {% if a.is_cash_or_bank and (a.account_number or a.bank_branch) %}
             <div class="small text-muted">
@@ -30,7 +47,7 @@
             {% endif %}
           </td>
           <td>{{ a.currency }}</td>
-          <td class="text-right">{{ a.symbol }}{{ "{:,.2f}".format(balances.get(a.id, 0)) }}</td>
+          <td class="text-right {{ 'text-danger fw-semibold' if a.is_cash_or_bank and bal < 0 else '' }}">{{ a.symbol }}{{ "{:,.2f}".format(bal) }}</td>
           <td class="text-right"><a href="{{ url_for('accounting.account_edit', account_id=a.id) }}" class="small">Edit</a></td>
         </tr>
         {% endfor %}

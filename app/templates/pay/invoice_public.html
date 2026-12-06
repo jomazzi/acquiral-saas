@@ -32,17 +32,17 @@
     <table class="table table-sm mb-2">
       <tbody>
         {% for l in invoice.lines %}
-        <tr><td>{{ l.description }}<div class="small text-muted">{{ '{:g}'.format(l.quantity) }} × ₦{{ '{:,.2f}'.format(l.unit_price) }}</div></td>
-            <td class="text-end">₦{{ '{:,.2f}'.format(l.amount) }}</td></tr>
+        <tr><td>{{ l.description }}<div class="small text-muted">{{ '{:g}'.format(l.quantity) }} × {{ org.currency_symbol }}{{ '{:,.2f}'.format(l.unit_price) }}</div></td>
+            <td class="text-end">{{ org.currency_symbol }}{{ '{:,.2f}'.format(l.amount) }}</td></tr>
         {% endfor %}
       </tbody>
       <tfoot class="small">
-        <tr><td class="text-end text-muted">Subtotal</td><td class="text-end">₦{{ '{:,.2f}'.format(invoice.subtotal) }}</td></tr>
-        {% if invoice.vat_rate %}<tr><td class="text-end text-muted">VAT ({{ '{:g}'.format(invoice.vat_rate) }}%)</td><td class="text-end">₦{{ '{:,.2f}'.format(invoice.vat_amount) }}</td></tr>{% endif %}
+        <tr><td class="text-end text-muted">Subtotal</td><td class="text-end">{{ org.currency_symbol }}{{ '{:,.2f}'.format(invoice.subtotal) }}</td></tr>
+        {% if invoice.vat_rate %}<tr><td class="text-end text-muted">VAT ({{ '{:g}'.format(invoice.vat_rate) }}%)</td><td class="text-end">{{ org.currency_symbol }}{{ '{:,.2f}'.format(invoice.vat_amount) }}</td></tr>{% endif %}
       </tfoot>
     </table>
     <div class="d-flex justify-content-between align-items-center">
-      <span class="text-muted">Total</span><span class="total">₦{{ '{:,.2f}'.format(invoice.total) }}</span>
+      <span class="text-muted">Total</span><span class="total">{{ org.currency_symbol }}{{ '{:,.2f}'.format(invoice.total) }}</span>
     </div>
     {% if invoice.notes %}<p class="small text-muted mt-3 mb-0">{{ invoice.notes }}</p>{% endif %}
   </div>
@@ -69,7 +69,7 @@
       <form method="post" action="{{ url_for('pay.public_card', token=token) }}">
         <label class="form-label small" for="em">Email for your receipt</label>
         <input type="email" id="em" name="email" class="form-control mb-2" required>
-        <button class="btn btn-gold w-100">Pay ₦{{ '{:,.2f}'.format(invoice.total) }}</button>
+        <button class="btn btn-gold w-100">Pay {{ org.currency_symbol }}{{ '{:,.2f}'.format(invoice.total) }}</button>
         <div class="small text-muted mt-2">Secure checkout by Paystack. Your payment goes directly to {{ org.name }}.</div>
       </form>
     </div>

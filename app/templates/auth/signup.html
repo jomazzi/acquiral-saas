@@ -32,6 +32,28 @@
           {% endwith %}
           <form method="post">
             <div class="mb-3">
+              <label class="form-label fw-semibold">Country &amp; Tax Jurisdiction</label>
+              <div class="row g-2">
+                <div class="col-6">
+                  <input type="radio" class="btn-check" name="country" id="country-ng" value="NG"
+                         {% if (selected_country or 'NG') == 'NG' %}checked{% endif %} required>
+                  <label class="btn btn-outline-primary w-100 text-start py-2 px-3" for="country-ng">
+                    <div class="fw-bold small">Nigeria (NGN)</div>
+                    <div class="text-muted" style="font-size:0.72rem;">NTA 2025 PAYE, Pension &amp; NHF</div>
+                  </label>
+                </div>
+                <div class="col-6">
+                  <input type="radio" class="btn-check" name="country" id="country-gb" value="GB"
+                         {% if selected_country == 'GB' %}checked{% endif %} required>
+                  <label class="btn btn-outline-primary w-100 text-start py-2 px-3" for="country-gb">
+                    <div class="fw-bold small">United Kingdom (GBP)</div>
+                    <div class="text-muted" style="font-size:0.72rem;">HMRC PAYE, NI &amp; Workplace Pension</div>
+                  </label>
+                </div>
+              </div>
+              <div class="form-text">Sets your default currency, Chart of Accounts, VAT rate, and statutory payroll engine.</div>
+            </div>
+            <div class="mb-3">
               <label class="form-label">Organisation name</label>
               <input type="text" name="org_name" class="form-control" required autofocus placeholder="e.g. Friends Support Action">
             </div>
@@ -61,7 +83,7 @@
                 <a href="{{ url_for('legal.dpa') }}" target="_blank">Data Processing Addendum</a>.
               </label>
             </div>
-            <button class="btn btn-primary w-100">Start 7-day free trial</button>
+            <button class="btn btn-primary w-100">Start 14-day free trial</button>
             <div class="form-text text-center mt-2">No card needed. <a href="{{ url_for('billing.pricing') }}">See pricing</a></div>
           </form>
         </div>

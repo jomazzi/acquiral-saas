@@ -17,9 +17,48 @@ CURRENCIES = {
     "GBP": {"symbol": "£", "name": "British Pound"},
 }
 
+UK_CURRENCIES = {
+    "GBP": CURRENCIES["GBP"],
+    "USD": CURRENCIES["USD"],
+    "EUR": CURRENCIES["EUR"],
+}
+
+
+def org_currencies(org=None):
+    """Allowed accounting & funder currencies for an organisation:
+    UK organisations use GBP, USD, and EUR only (no NGN);
+    Nigerian organisations use NGN, USD, EUR, and GBP."""
+    if org is None:
+        try:
+            from flask_login import current_user
+            if current_user and getattr(current_user, "is_authenticated", False):
+                org = current_user.organization
+        except Exception:
+            org = None
+    if org is not None and org.is_uk:
+        return UK_CURRENCIES
+    return CURRENCIES
+
 
 def currency_symbol(code):
     return CURRENCIES.get(code, {}).get("symbol", code + " ")
+
+
+def current_org_currency(org=None):
+    """Returns (currency_code, symbol, currency_name) for the given Organization
+    (or flask_login.current_user.organization when omitted), defaulting to NGN."""
+    if org is None:
+        try:
+            from flask_login import current_user
+            if current_user and getattr(current_user, "is_authenticated", False):
+                org = current_user.organization
+        except Exception:
+            org = None
+    if org is not None:
+        code = org.currency_code
+        info = CURRENCIES.get(code, {"symbol": code + " ", "name": code})
+        return code, info["symbol"], info["name"]
+    return BASE_CURRENCY, CURRENCIES[BASE_CURRENCY]["symbol"], CURRENCIES[BASE_CURRENCY]["name"]
 
 
 class Funder(TenantScopedMixin, db.Model):
@@ -31,6 +70,8 @@ class Funder(TenantScopedMixin, db.Model):
     is_restricted = db.Column(db.Boolean, default=False, nullable=False, server_default=db.text("false"))
     restricted_purpose = db.Column(db.String(150), nullable=True)
     grant_amount = db.Column(db.Float, default=0.0, nullable=False, server_default=db.text("0.0"))
+    currency = db.Column(db.String(3), nullable=False, default=BASE_CURRENCY, server_default=BASE_CURRENCY)
+    exchange_rate = db.Column(db.Float, nullable=False, default=1.0, server_default=db.text("1.0"))
     projects = db.relationship("Project", backref="funder", lazy=True)
 
     __table_args__ = (db.UniqueConstraint("organization_id", "name", name="uq_funder_org_name"),)
@@ -40,10 +81,20 @@ class Funder(TenantScopedMixin, db.Model):
         return f"{self.code} — {self.name}" if self.code else self.name
 
     @property
+    def symbol(self):
+        return currency_symbol(self.currency or BASE_CURRENCY)
+
+    @property
+    def grant_amount_base(self):
+        """Grant allocation converted into the organisation's base currency."""
+        return round((self.grant_amount or 0.0) * (self.exchange_rate or 1.0), 2)
+
+    @property
     def fund_balance(self):
-        """Current available balance for this fund: initial grant allocation
-        plus posted grant income minus posted expenses tagged to this fund
-        or its assigned projects."""
+        """Current available balance for this fund (in org base currency):
+        initial grant allocation (converted to base currency) plus posted
+        grant income minus posted expenses tagged to this fund or its
+        assigned projects."""
         project_ids = [p.id for p in self.projects]
         if project_ids:
             lines = JournalLine.query.filter(
@@ -53,7 +104,7 @@ class Funder(TenantScopedMixin, db.Model):
             lines = JournalLine.query.filter_by(funder_id=self.id).all()
         income = sum(l.credit_base - l.debit_base for l in lines if l.account and l.account.type == "Income")
         expense = sum(l.debit_base - l.credit_base for l in lines if l.account and l.account.type == "Expense")
-        return round((self.grant_amount or 0.0) + income - expense, 2)
+        return round(self.grant_amount_base + income - expense, 2)
 
 
 class Project(TenantScopedMixin, db.Model):
@@ -140,6 +191,22 @@ class Account(TenantScopedMixin, db.Model):
     @property
     def symbol(self):
         return currency_symbol(self.currency)
+
+
+def bank_overdraft_warning(account):
+    """Returns a user-facing warning if a cash/bank account currently has a
+    negative balance, or None when balance >= 0 (or non-bank account)."""
+    if not account or not account.is_cash_or_bank:
+        return None
+    lines = JournalLine.query.filter_by(account_id=account.id).all()
+    bal = round(sum((l.debit or 0.0) - (l.credit or 0.0) for l in lines), 2)
+    if bal < 0:
+        return (
+            f"Note: {account.code} {account.name} is now overdrawn ({account.symbol}{bal:,.2f}). "
+            f"If funds were received, post a Grant Deposit or Opening Balance journal entry "
+            f"(Dr {account.code} / Cr 4000 Grant Income or 3000 Fund Balance)."
+        )
+    return None
 
 
 class JournalEntry(TenantScopedMixin, db.Model):
@@ -276,11 +343,91 @@ def validate_fund_restriction(funder, project):
     return True, None
 
 
+class ProjectBudgetLine(TenantScopedMixin, db.Model):
+    """Per-account budget line allocation within a Project, enabling
+    pre-posting line-level overspend checks (Requirement C-02 / DEF-003)."""
+    __tablename__ = "project_budget_lines"
+    id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    project_id = db.Column(UUID(as_uuid=True), db.ForeignKey("projects.id"), nullable=False)
+    account_id = db.Column(UUID(as_uuid=True), db.ForeignKey("accounts.id"), nullable=False)
+    allocated_amount = db.Column(db.Float, default=0.0, nullable=False)
+
+    project = db.relationship("Project", backref=db.backref("budget_lines", cascade="all, delete-orphan", lazy=True))
+    account = db.relationship("Account")
+
+    __table_args__ = (db.UniqueConstraint("project_id", "account_id", name="uq_project_budget_line_proj_acct"),)
+
+    @property
+    def spent_amount(self):
+        lines = JournalLine.query.filter_by(project_id=self.project_id, account_id=self.account_id).all()
+        return round(sum(l.debit_base - l.credit_base for l in lines), 2)
+
+    @property
+    def reserved_amount(self):
+        from app.models.purchasing import PurchaseOrder, POLine
+        lines = (
+            POLine.query.join(PurchaseOrder, POLine.po_id == PurchaseOrder.id)
+            .filter(
+                PurchaseOrder.project_id == self.project_id,
+                PurchaseOrder.status == "approved_committed",
+                POLine.account_id == self.account_id,
+            )
+            .all()
+        )
+        return round(sum(l.amount for l in lines), 2)
+
+    @property
+    def remaining_amount(self):
+        return round((self.allocated_amount or 0.0) - self.spent_amount - self.reserved_amount, 2)
+
+
+def validate_project_budget(project, account_id, amount, currency_sym=None):
+    """Pre-posting budget check (Requirement C-02 / DEF-003):
+    Checks line-level ProjectBudgetLine (if configured for project + account)
+    and overall project.available_budget BEFORE posting any expense or journal.
+
+    Returns (is_valid: bool, deficit: float, remaining: float | None, message: str | None).
+    """
+    if not project or amount <= 0:
+        return True, 0.0, None, None
+
+    sym = currency_sym or current_org_currency()[1]
+
+    if account_id:
+        line = ProjectBudgetLine.query.filter_by(project_id=project.id, account_id=account_id).first()
+        if line:
+            remaining = line.remaining_amount
+            if round(amount - remaining, 2) > 0:
+                deficit = round(amount - remaining, 2)
+                acct_label = f"{line.account.code} {line.account.name}" if line.account else "Selected line"
+                return (
+                    False,
+                    deficit,
+                    remaining,
+                    f"Budget line '{acct_label}' on project '{project.name}' has {sym}{remaining:,.2f} remaining. "
+                    f"Requested {sym}{amount:,.2f} exceeds budget line by {sym}{deficit:,.2f}.",
+                )
+
+    if (project.budget or 0.0) > 0:
+        remaining = project.available_budget
+        if round(amount - remaining, 2) > 0:
+            deficit = round(amount - remaining, 2)
+            return (
+                False,
+                deficit,
+                remaining,
+                f"Project '{project.name}' has {sym}{remaining:,.2f} available budget remaining. "
+                f"Requested {sym}{amount:,.2f} is {sym}{deficit:,.2f} over budget.",
+            )
+
+    return True, 0.0, None, None
+
+
 class ProjectExpense(TenantScopedMixin, db.Model):
     """Tracks direct project expenses and enforces Requirement B-01 / DEF-002
-    fund-restriction controls before posting to the General Ledger. Charges
-    that violate a restricted fund's approved purpose are blocked or staged
-    as pending_override_approval until an independent reviewer approves."""
+    (fund restrictions) and Requirement C-02 / DEF-003 (pre-posting budget checks)
+    before posting to the General Ledger. Non-compliant charges are blocked or
+    staged as pending_override_approval until an independent reviewer approves."""
     __tablename__ = "project_expenses"
     id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     project_id = db.Column(UUID(as_uuid=True), db.ForeignKey("projects.id"), nullable=False)
@@ -294,6 +441,7 @@ class ProjectExpense(TenantScopedMixin, db.Model):
     status = db.Column(db.String(30), default="posted", nullable=False)
 
     is_restriction_override = db.Column(db.Boolean, default=False, nullable=False, server_default=db.text("false"))
+    is_budget_override = db.Column(db.Boolean, default=False, nullable=False, server_default=db.text("false"))
     violation_reason = db.Column(db.Text, nullable=True)
     override_reason = db.Column(db.Text, nullable=True)
 
@@ -312,44 +460,87 @@ class ProjectExpense(TenantScopedMixin, db.Model):
     journal_entry = db.relationship("JournalEntry", foreign_keys=[journal_entry_id])
 
 
-def seed_default_accounts(organization_id):
-    defaults = [
-        ("1000", "Cash on Hand", "Asset", False, True),
-        ("1010", "Bank Account (NGN)", "Asset", False, True),
-        ("1200", "Grants Receivable", "Asset", False, False),
-        ("1500", "Office Equipment", "Asset", False, False),
-        ("1510", "Vehicles", "Asset", False, False),
-        ("1520", "Furniture & Fittings", "Asset", False, False),
-        ("1530", "IT Equipment", "Asset", False, False),
-        ("1540", "Land & Buildings", "Asset", False, False),
-        ("1580", "Accumulated Depreciation", "Asset", True, False),
-        ("2000", "Accounts Payable", "Liability", False, False),
-        ("2100", "Deferred/Unspent Grant Income", "Liability", False, False),
-        ("2200", "PAYE Payable", "Liability", False, False),
-        ("2210", "Pension Payable", "Liability", False, False),
-        ("2220", "NHF Payable", "Liability", False, False),
-        ("2230", "VAT Payable", "Liability", False, False),
-        ("2300", "Accounts Receivable (Invoices)", "Asset", False, False),
-        ("3000", "Net Assets / Fund Balance", "Equity", False, False),
-        ("4000", "Grant Income", "Income", False, False),
-        ("4100", "Donation Income", "Income", False, False),
-        ("4200", "Service/Invoice Income", "Income", False, False),
-        ("4900", "Other Income", "Income", False, False),
-        ("4950", "Realized Exchange Gain", "Income", False, False),
-        ("5000", "Salaries & Staff Costs", "Expense", False, False),
-        ("5020", "Employer Pension Contribution", "Expense", False, False),
-        ("5100", "Program Activities", "Expense", False, False),
-        ("5200", "Travel & Transport", "Expense", False, False),
-        ("5300", "Workshops & Training", "Expense", False, False),
-        ("5400", "Office Rent & Utilities", "Expense", False, False),
-        ("5500", "Communications & Internet", "Expense", False, False),
-        ("5600", "Office Supplies", "Expense", False, False),
-        ("5700", "Bank Charges", "Expense", False, False),
-        ("5850", "Depreciation Expense", "Expense", False, False),
-        ("5900", "Other Expenses", "Expense", False, False),
-        ("5950", "Realized Exchange Loss", "Expense", False, False),
-    ]
+def seed_default_accounts(organization_id, country="NG"):
+    is_uk = (country or "NG").upper() == "GB"
+    base_cur = "GBP" if is_uk else BASE_CURRENCY
+
+    if is_uk:
+        defaults = [
+            ("1000", "Cash on Hand", "Asset", False, True),
+            ("1010", "Bank Account (GBP)", "Asset", False, True),
+            ("1200", "Grants Receivable", "Asset", False, False),
+            ("1500", "Office Equipment", "Asset", False, False),
+            ("1510", "Vehicles", "Asset", False, False),
+            ("1520", "Furniture & Fittings", "Asset", False, False),
+            ("1530", "IT Equipment", "Asset", False, False),
+            ("1540", "Land & Buildings", "Asset", False, False),
+            ("1580", "Accumulated Depreciation", "Asset", True, False),
+            ("2000", "Accounts Payable", "Liability", False, False),
+            ("2100", "Deferred/Unspent Grant Income", "Liability", False, False),
+            ("2200", "HMRC PAYE & NI Payable", "Liability", False, False),
+            ("2210", "Workplace Pension Payable", "Liability", False, False),
+            ("2225", "Student Loan Payable", "Liability", False, False),
+            ("2230", "VAT Payable", "Liability", False, False),
+            ("2300", "Accounts Receivable (Invoices)", "Asset", False, False),
+            ("3000", "Net Assets / Charity Funds", "Equity", False, False),
+            ("4000", "Grant Income", "Income", False, False),
+            ("4100", "Donation Income", "Income", False, False),
+            ("4150", "Gift Aid Income", "Income", False, False),
+            ("4200", "Service/Invoice Income", "Income", False, False),
+            ("4900", "Other Income", "Income", False, False),
+            ("4950", "Realized Exchange Gain", "Income", False, False),
+            ("5000", "Salaries & Staff Costs", "Expense", False, False),
+            ("5010", "Employer National Insurance", "Expense", False, False),
+            ("5020", "Employer Pension Contribution", "Expense", False, False),
+            ("5100", "Program Activities", "Expense", False, False),
+            ("5200", "Travel & Transport", "Expense", False, False),
+            ("5300", "Workshops & Training", "Expense", False, False),
+            ("5400", "Office Rent & Utilities", "Expense", False, False),
+            ("5500", "Communications & Internet", "Expense", False, False),
+            ("5600", "Office Supplies", "Expense", False, False),
+            ("5700", "Bank Charges", "Expense", False, False),
+            ("5850", "Depreciation Expense", "Expense", False, False),
+            ("5900", "Other Expenses", "Expense", False, False),
+            ("5950", "Realized Exchange Loss", "Expense", False, False),
+        ]
+    else:
+        defaults = [
+            ("1000", "Cash on Hand", "Asset", False, True),
+            ("1010", "Bank Account (NGN)", "Asset", False, True),
+            ("1200", "Grants Receivable", "Asset", False, False),
+            ("1500", "Office Equipment", "Asset", False, False),
+            ("1510", "Vehicles", "Asset", False, False),
+            ("1520", "Furniture & Fittings", "Asset", False, False),
+            ("1530", "IT Equipment", "Asset", False, False),
+            ("1540", "Land & Buildings", "Asset", False, False),
+            ("1580", "Accumulated Depreciation", "Asset", True, False),
+            ("2000", "Accounts Payable", "Liability", False, False),
+            ("2100", "Deferred/Unspent Grant Income", "Liability", False, False),
+            ("2200", "PAYE Payable", "Liability", False, False),
+            ("2210", "Pension Payable", "Liability", False, False),
+            ("2220", "NHF Payable", "Liability", False, False),
+            ("2230", "VAT Payable", "Liability", False, False),
+            ("2300", "Accounts Receivable (Invoices)", "Asset", False, False),
+            ("3000", "Net Assets / Fund Balance", "Equity", False, False),
+            ("4000", "Grant Income", "Income", False, False),
+            ("4100", "Donation Income", "Income", False, False),
+            ("4200", "Service/Invoice Income", "Income", False, False),
+            ("4900", "Other Income", "Income", False, False),
+            ("4950", "Realized Exchange Gain", "Income", False, False),
+            ("5000", "Salaries & Staff Costs", "Expense", False, False),
+            ("5020", "Employer Pension Contribution", "Expense", False, False),
+            ("5100", "Program Activities", "Expense", False, False),
+            ("5200", "Travel & Transport", "Expense", False, False),
+            ("5300", "Workshops & Training", "Expense", False, False),
+            ("5400", "Office Rent & Utilities", "Expense", False, False),
+            ("5500", "Communications & Internet", "Expense", False, False),
+            ("5600", "Office Supplies", "Expense", False, False),
+            ("5700", "Bank Charges", "Expense", False, False),
+            ("5850", "Depreciation Expense", "Expense", False, False),
+            ("5900", "Other Expenses", "Expense", False, False),
+            ("5950", "Realized Exchange Loss", "Expense", False, False),
+        ]
     for code, name, type_, contra, is_bank in defaults:
         db.session.add(Account(organization_id=organization_id, code=code, name=name, type=type_,
-                                contra=contra, is_cash_or_bank=is_bank, currency=BASE_CURRENCY))
+                                contra=contra, is_cash_or_bank=is_bank, currency=base_cur))
     db.session.commit()

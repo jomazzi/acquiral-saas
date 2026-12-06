@@ -1,11 +1,45 @@
 {% extends "base.html" %}
 {% block title %}Asset Register{% endblock %}
 {% block content %}
-<h3 class="mb-3">Fixed Asset Register</h3>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div>
+    <div class="small text-uppercase fw-bold text-muted">{{ org_name }}</div>
+    <h3 class="mb-0">Fixed Asset Register</h3>
+  </div>
+  <div class="d-flex gap-2 flex-wrap d-print-none">
+    <div class="btn-group btn-group-sm">
+      <button type="button" class="btn btn-outline-secondary" onclick="printReport('landscape')">
+        <i class="bi bi-printer me-1"></i> Print (Landscape)
+      </button>
+      <button type="button" class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+        <span class="visually-hidden">Print options</span>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><button type="button" class="dropdown-item" onclick="printReport('landscape')"><i class="bi bi-arrows-expand-vertical me-1"></i> Print Landscape (Recommended)</button></li>
+        <li><button type="button" class="dropdown-item" onclick="printReport('portrait')"><i class="bi bi-file-earmark me-1"></i> Print Portrait</button></li>
+      </ul>
+    </div>
+    <div class="btn-group btn-group-sm">
+      <a class="btn btn-outline-secondary" href="{{ url_for('assets.report_asset_register_export', fmt='pdf', orientation='landscape') }}">
+        <i class="bi bi-file-earmark-pdf me-1"></i> PDF (Landscape)
+      </a>
+      <button type="button" class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+        <span class="visually-hidden">PDF orientation</span>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="{{ url_for('assets.report_asset_register_export', fmt='pdf', orientation='landscape') }}">PDF Landscape (Recommended)</a></li>
+        <li><a class="dropdown-item" href="{{ url_for('assets.report_asset_register_export', fmt='pdf', orientation='portrait') }}">PDF Portrait</a></li>
+      </ul>
+    </div>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('assets.report_asset_register_export', fmt='xlsx') }}">
+      <i class="bi bi-file-earmark-excel me-1"></i> Download Excel
+    </a>
+  </div>
+</div>
 <div class="card card-metric p-3">
   <table class="table table-sm">
     <thead>
-      <tr><th>Asset</th><th>Category</th><th>Acquired</th><th class="text-right">Cost</th><th class="text-right">Acc. Dep.</th><th class="text-right">NBV</th><th>Custodian</th><th>Status</th></tr>
+      <tr><th>Asset</th><th>Category</th><th>Acquired</th><th class="text-right">Cost ({{ currency_sym }})</th><th class="text-right">Acc. Dep. ({{ currency_sym }})</th><th class="text-right">NBV ({{ currency_sym }})</th><th>Custodian</th><th>Status</th></tr>
     </thead>
     <tbody>
       {% for r in rows %}
@@ -27,7 +61,7 @@
       <tr class="fw-bold border-top">
         <td colspan="3">Total (active assets)</td>
         <td class="text-right">{{ "{:,.2f}".format(total_cost) }}</td>
-        <td></td>
+        <td class="text-right">{{ "{:,.2f}".format(total_acc_dep) }}</td>
         <td class="text-right">{{ "{:,.2f}".format(total_nbv) }}</td>
         <td colspan="2"></td>
       </tr>

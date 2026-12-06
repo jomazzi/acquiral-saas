@@ -41,7 +41,7 @@
         <td><input type="text" name="description[]" class="form-control form-control-sm"></td>
         <td><input type="number" step="0.01" name="quantity[]" class="form-control form-control-sm qty-input" value="1"></td>
         <td><input type="number" step="0.01" name="unit_price[]" class="form-control form-control-sm price-input"></td>
-        <td class="small pt-2 line-amount">₦0.00</td>
+        <td class="small pt-2 line-amount">{{ currency_sym }}0.00</td>
       </tr>
       {% endfor %}
     </tbody>
@@ -50,9 +50,9 @@
   <div class="d-flex justify-content-between align-items-center mb-3">
     <button type="button" class="btn btn-sm btn-outline-secondary" id="add-line">+ Add line</button>
     <div class="text-end small">
-      <div>Subtotal: <strong id="subtotal">₦0.00</strong></div>
-      <div>VAT: <strong id="vat-amount">₦0.00</strong></div>
-      <div class="fs-6">Total: <strong id="grand-total">₦0.00</strong></div>
+      <div>Subtotal: <strong id="subtotal">{{ currency_sym }}0.00</strong></div>
+      <div>VAT: <strong id="vat-amount">{{ currency_sym }}0.00</strong></div>
+      <div class="fs-6">Total: <strong id="grand-total">{{ currency_sym }}0.00</strong></div>
     </div>
   </div>
 
@@ -65,10 +65,11 @@
 </form>
 
 <script>
+const CUR_SYM = {{ currency_sym | tojson }};
 function recalcLine(row) {
   const qty = parseFloat(row.querySelector('.qty-input').value || 0);
   const price = parseFloat(row.querySelector('.price-input').value || 0);
-  row.querySelector('.line-amount').textContent = '₦' + (qty * price).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  row.querySelector('.line-amount').textContent = CUR_SYM + (qty * price).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
 }
 function recalc() {
   let subtotal = 0;
@@ -80,9 +81,9 @@ function recalc() {
   });
   const vatRate = parseFloat(document.querySelector('[name=vat_rate]').value || 0);
   const vat = subtotal * vatRate / 100;
-  document.getElementById('subtotal').textContent = '₦' + subtotal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
-  document.getElementById('vat-amount').textContent = '₦' + vat.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
-  document.getElementById('grand-total').textContent = '₦' + (subtotal + vat).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  document.getElementById('subtotal').textContent = CUR_SYM + subtotal.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  document.getElementById('vat-amount').textContent = CUR_SYM + vat.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  document.getElementById('grand-total').textContent = CUR_SYM + (subtotal + vat).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
 }
 document.getElementById('lines-body').addEventListener('input', recalc);
 document.querySelector('[name=vat_rate]').addEventListener('input', recalc);
@@ -91,7 +92,7 @@ document.getElementById('add-line').addEventListener('click', function() {
   const body = document.getElementById('lines-body');
   const row = body.rows[0].cloneNode(true);
   row.querySelectorAll('input').forEach(i => { i.value = i.classList.contains('qty-input') ? '1' : ''; });
-  row.querySelector('.line-amount').textContent = '₦0.00';
+  row.querySelector('.line-amount').textContent = CUR_SYM + '0.00';
   body.appendChild(row);
 });
 recalc();

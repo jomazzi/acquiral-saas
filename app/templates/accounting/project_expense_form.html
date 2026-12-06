@@ -8,12 +8,12 @@
 
 <div class="card card-metric p-4" style="max-width: 680px;">
   <p class="small text-muted mb-3">
-    <strong>Requirement B-01 Control:</strong> Restricted funds are validated against the project's approved purpose at the point of coding. Any charge outside the approved purpose is blocked or escalated for independent override approval before posting.
+    <strong>Pre-Posting Controls (Requirements B-01 &amp; C-02):</strong> Restricted funds are validated against the project's approved purpose, and available project/line budgets are checked <em>before</em> posting. Non-compliant or over-budget charges are blocked or escalated for independent override approval.
   </p>
 
   {% if violation_warning %}
   <div class="alert alert-danger small">
-    <strong>Fund Restriction Violation:</strong> {{ violation_warning }}
+    <strong>Control Violation (Blocked Before Posting):</strong> {{ violation_warning }}
   </div>
   {% endif %}
 
@@ -28,7 +28,7 @@
                   data-restricted="{{ '1' if f.is_restricted else '0' }}"
                   data-purpose="{{ f.restricted_purpose or '' }}"
                   {% if selected_funder_id == (f.id|string) %}selected{% endif %}>
-            {{ f.display_label }}{% if f.is_restricted %} [Restricted: {{ f.restricted_purpose or 'Purpose' }}]{% endif %} (Bal: ₦{{ "{:,.2f}".format(f.fund_balance) }})
+            {{ f.display_label }}{% if f.is_restricted %} [Restricted: {{ f.restricted_purpose or 'Purpose' }}]{% endif %} (Bal: {{ currency_sym }}{{ "{:,.2f}".format(f.fund_balance) }})
           </option>
           {% endfor %}
         </select>
@@ -43,7 +43,7 @@
                   data-restricted="{{ '1' if p.is_restricted else '0' }}"
                   data-purpose="{{ p.purpose or '' }}"
                   {% if selected_project_id == (p.id|string) %}selected{% endif %}>
-            {{ p.name }}{% if p.purpose %} ({{ p.purpose }}){% endif %}{% if not p.is_restricted %} [Unrestricted]{% endif %}
+            {{ p.name }}{% if p.purpose %} ({{ p.purpose }}){% endif %}{% if not p.is_restricted %} [Unrestricted]{% endif %}{% if p.budget %} — Rem: {{ currency_sym }}{{ "{:,.2f}".format(p.available_budget) }}{% endif %}
           </option>
           {% endfor %}
         </select>
@@ -75,7 +75,7 @@
         <input type="date" name="expense_date" class="form-control" value="{{ today }}" required>
       </div>
       <div class="col-md-4">
-        <label class="form-label small fw-bold">Amount (₦) <span class="text-danger">*</span></label>
+        <label class="form-label small fw-bold">Amount ({{ currency_sym }}) <span class="text-danger">*</span></label>
         <input type="number" step="0.01" min="0.01" name="amount" class="form-control" required>
       </div>
       <div class="col-md-4">
@@ -93,10 +93,10 @@
       <div class="form-check mb-2">
         <input type="checkbox" name="request_override" class="form-check-input" id="requestOverride">
         <label class="form-check-label small fw-bold" for="requestOverride">
-          Request Restriction Override (Escalate for Independent Approval)
+          Request Override / Budget Escalation (Escalate for Independent Approval)
         </label>
       </div>
-      <textarea name="override_reason" class="form-control form-control-sm" rows="2" placeholder="If this charge differs from the fund's approved purpose, document donor authorization or exception justification before escalating..."></textarea>
+      <textarea name="override_reason" class="form-control form-control-sm" rows="2" placeholder="If this charge exceeds the budget line or differs from the fund's approved purpose, document authorization or justification before escalating..."></textarea>
     </div>
 
     <div class="d-flex gap-2">

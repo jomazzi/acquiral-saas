@@ -274,3 +274,132 @@ def handle_event(event, data):
         return "marked past due"
 
     return f"ignored: unhandled event {event}"
+
+
+# ---------------------------------------------------------------------------
+# Paddle Billing v2 (UK subscribers)
+# ---------------------------------------------------------------------------
+
+def resolve_paddle_org(data):
+    """Finds the Organization for a Paddle webhook payload via custom_data,
+    paddle_subscription_id, or paddle_customer_id."""
+    custom = data.get("custom_data") if isinstance(data.get("custom_data"), dict) else {}
+    org_id = _as_uuid(custom.get("organization_id"))
+    if org_id:
+        org = db.session.get(Organization, org_id)
+        if org:
+            return org
+
+    sub_id = data.get("subscription_id") or (data.get("id") if str(data.get("id", "")).startswith("sub_") else None)
+    if sub_id:
+        org = Organization.query.filter_by(paddle_subscription_id=sub_id).first()
+        if org:
+            return org
+
+    cust_id = data.get("customer_id")
+    if cust_id:
+        org = Organization.query.filter_by(paddle_customer_id=cust_id).first()
+        if org:
+            return org
+    return None
+
+
+def handle_paddle_event(event_type, data):
+    """Idempotent handler for verified Paddle Billing v2 webhook events."""
+    from app import set_tenant
+
+    org = resolve_paddle_org(data)
+    if org is None:
+        return "ignored: no matching organisation"
+    if org.is_demo:
+        return "ignored: demo organisation"
+
+    custom = data.get("custom_data") if isinstance(data.get("custom_data"), dict) else {}
+    plan_key = custom.get("plan_key") if custom.get("plan_key") in plans.PLANS else org.plan_key
+    interval = custom.get("interval") if custom.get("interval") in plans.INTERVALS else org.plan_interval
+    currency = (data.get("currency_code") or custom.get("currency") or org.plan_currency or "GBP").upper()
+
+    if event_type == "transaction.completed":
+        txn_id = data.get("id")
+        if not txn_id:
+            return "ignored: missing transaction id"
+        ref = f"paddle_{txn_id}"
+        details = data.get("details") if isinstance(data.get("details"), dict) else {}
+        totals = details.get("totals") if isinstance(details.get("totals"), dict) else {}
+        try:
+            amount_minor = int(totals.get("grand_total") or totals.get("total") or 0)
+        except (TypeError, ValueError):
+            amount_minor = 0
+        try:
+            tax_minor = int(totals.get("tax") or 0)
+        except (TypeError, ValueError):
+            tax_minor = 0
+        paid_at = parse_paystack_time(data.get("billed_at") or data.get("updated_at")) or utcnow()
+
+        set_tenant(org.id)
+        if SubscriptionPayment.query.filter_by(reference=ref).first():
+            db.session.rollback()
+            return "duplicate paddle transaction ignored"
+
+        db.session.add(SubscriptionPayment(
+            organization_id=org.id,
+            reference=ref,
+            amount_minor=amount_minor,
+            currency=currency,
+            plan_key=plan_key,
+            plan_interval=interval,
+            paid_at=paid_at,
+            vat_minor=tax_minor or None,
+        ))
+        if plan_key:
+            org.plan_key, org.plan_interval, org.plan_currency = plan_key, interval, currency
+        if data.get("customer_id"):
+            org.paddle_customer_id = data["customer_id"]
+        if data.get("subscription_id"):
+            org.paddle_subscription_id = data["subscription_id"]
+        org.billing_status = "active"
+        period = data.get("billing_period") if isinstance(data.get("billing_period"), dict) else {}
+        period_end = parse_paystack_time(period.get("ends_at")) or (
+            paid_at + timedelta(days=plans.PERIOD_DAYS.get(interval or "monthly", 31))
+        )
+        if not org.current_period_end or period_end > org.current_period_end:
+            org.current_period_end = period_end
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            return "duplicate paddle transaction ignored"
+        return "paddle payment recorded"
+
+    if event_type in ("subscription.activated", "subscription.updated"):
+        if data.get("id"):
+            org.paddle_subscription_id = data["id"]
+        if data.get("customer_id"):
+            org.paddle_customer_id = data["customer_id"]
+        if plan_key:
+            org.plan_key, org.plan_interval, org.plan_currency = plan_key, interval, currency
+        period = data.get("current_billing_period") if isinstance(data.get("current_billing_period"), dict) else {}
+        nxt = parse_paystack_time(data.get("next_billed_at") or period.get("ends_at"))
+        if nxt and (not org.current_period_end or nxt > org.current_period_end):
+            org.current_period_end = nxt
+        status = (data.get("status") or "").lower()
+        if status == "active":
+            org.billing_status = "active"
+        elif status == "past_due":
+            org.billing_status = "past_due"
+        elif status == "canceled":
+            org.billing_status = "canceled"
+        db.session.commit()
+        return f"paddle {event_type} synced"
+
+    if event_type == "subscription.past_due":
+        org.billing_status = "past_due"
+        db.session.commit()
+        return "paddle marked past due"
+
+    if event_type == "subscription.canceled":
+        org.billing_status = "canceled"
+        db.session.commit()
+        return "paddle subscription cancelled"
+
+    return f"ignored: unhandled paddle event {event_type}"

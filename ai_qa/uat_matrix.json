@@ -108,6 +108,14 @@
           "acceptance_criteria": "Commitment exceeding available budget is blocked.",
           "severity": "Critical",
           "implementation_status": "Operational and available"
+        },
+        {
+          "id": "TC-C-02",
+          "name": "Pre-Posting Budget Check & Overspend Prevention",
+          "requirement": "Overspending prevented or escalated before posting.",
+          "acceptance_criteria": "The system prevents the posting or requires documented escalation; the budget is not silently exceeded.",
+          "severity": "Medium",
+          "implementation_status": "Operational and available"
         }
       ]
     },

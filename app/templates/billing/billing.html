@@ -4,7 +4,7 @@
 <h3 class="mb-3">Billing &amp; subscription</h3>
 
 {% if not enforced %}
-<div class="alert alert-danger">Online payments aren't switched on for this installation yet, so nothing is being charged.</div>
+<div class="alert alert-info small">Online card checkout isn't switched on for this installation yet, so nothing is being charged.</div>
 {% endif %}
 
 <div class="row g-3">
@@ -20,16 +20,18 @@
           (ends {{ org.trial_ends_at.strftime('%d %b %Y') }}).</p>
         <p class="text-muted mb-0">Pick a plan any time to carry on without interruption.</p>
       {% elif state in ('active', 'past_due') %}
+        {% set is_recurring = org.paystack_subscription_code or org.paddle_subscription_id %}
         <p class="mb-1">
-          <span class="badge {{ 'bg-success' if state == 'active' else 'bg-danger' }}">{{ ('Active' if org.paystack_subscription_code else 'Paid') if state == 'active' else ('Payment overdue' if org.paystack_subscription_code else 'Period ended') }}</span>
+          <span class="badge {{ 'bg-success' if state == 'active' else 'bg-danger' }}">{{ ('Active' if is_recurring else 'Paid') if state == 'active' else ('Payment overdue' if is_recurring else 'Period ended') }}</span>
+          {% if org.paddle_subscription_id %}<span class="badge bg-light text-dark border ms-1">Paddle</span>{% elif org.paystack_subscription_code %}<span class="badge bg-light text-dark border ms-1">Paystack</span>{% endif %}
         </p>
         <p class="mb-1"><strong>{{ plans.PLANS[org.plan_key].name if org.plan_key else 'Subscription' }}</strong>
           {% if org.plan_interval %}&middot; {{ org.plan_interval }}{% endif %}{% if org.plan_currency %} &middot; {{ org.plan_currency }}{% endif %}</p>
         {% if org.current_period_end %}
-        <p class="text-muted mb-1">{{ ('Renews around' if org.paystack_subscription_code else 'Paid until') if state == 'active' else ('Was due' if org.paystack_subscription_code else 'Ended on') }} {{ org.current_period_end.strftime('%d %b %Y') }}.</p>
+        <p class="text-muted mb-1">{{ ('Renews around' if is_recurring else 'Paid until') if state == 'active' else ('Was due' if is_recurring else 'Ended on') }} {{ org.current_period_end.strftime('%d %b %Y') }}.</p>
         {% endif %}
         {% if state == 'past_due' %}
-        <p class="text-muted mb-1">{% if org.paystack_subscription_code %} We couldn't collect your last payment. Check your card with Paystack's email, or subscribe again below.{% else %}Your paid period has ended. Pay for the next period below to keep making changes.{% endif %}         {% if not org.paystack_subscription_code and state == 'active' %}<p class="text-muted mb-1">This plan doesn't renew by itself. Pay for the next period before it ends.</p>{% endif %}</p>
+        <p class="text-muted mb-1">{% if is_recurring %}We couldn't collect your last payment. Please update your payment method or subscribe again below.{% else %}Your paid period has ended. Pay for the next period below to keep making changes.{% endif %}</p>
         {% endif %}
       {% elif state == 'canceling' %}
         <p class="mb-1"><span class="badge bg-secondary">Cancelled</span></p>
@@ -64,7 +66,7 @@
       {% elif state == 'comped' %}
         <p class="text-muted mb-0">Not needed for this workspace.</p>
       {% else %}
-      <form method="post" action="{{ url_for('billing.checkout') }}" id="checkout-form">
+      <form method="post" action="{{ url_for('billing.uk_bank_claim') if is_uk_org else url_for('billing.checkout') }}" id="checkout-form">
         <div class="row g-2 mb-3">
           {% for c in cards %}
           <div class="col-md-6">
@@ -92,15 +94,24 @@
           <div class="btn-group" role="group" aria-label="Currency">
             {% for cur in currencies %}
             <input type="radio" class="btn-check" name="currency" id="cur-{{ cur }}" value="{{ cur }}" {% if cur == default_currency %}checked{% endif %}>
-            <label class="btn btn-outline-primary btn-sm" for="cur-{{ cur }}">{{ cur }}</label>
+            <label class="btn btn-outline-primary btn-sm" for="cur-{{ cur }}">{{ cur }} ({{ '₦' if cur == 'NGN' else ('$' if cur == 'USD' else ('£' if cur == 'GBP' else cur)) }})</label>
             {% endfor %}
           </div>
         </div>
+        {% if is_uk_org %}
+        <div class="form-text mb-3" style="margin-top:-0.5rem;">
+          UK subscribers can pay by card/Direct Debit via <strong>Paddle</strong> (Merchant of Record — handles UK VAT automatically) or by <strong>UK Bank Transfer (Faster Payments / BACS)</strong>.
+        </div>
+        {% elif 'NGN' in currencies and 'USD' in currencies %}
+        <div class="form-text mb-3" style="margin-top:-0.5rem;">
+          Nigerian subscribers can purchase in either Naira (NGN) or US Dollars (USD).
+        </div>
+        {% endif %}
         <div class="mb-3">
           <label class="form-label" for="billing-email">Billing email</label>
           <input type="email" id="billing-email" name="email" class="form-control" required
-                 value="{{ org.billing_email or '' }}" placeholder="finance@yourorganisation.org">
-          <div class="form-text">Paystack sends your receipts and renewal notices here.</div>
+                 value="{{ org.billing_email or current_user.email or '' }}" placeholder="finance@yourorganisation.org">
+          <div class="form-text">{{ 'Paddle / Admiral Sentinel sends your VAT invoices and receipts here.' if is_uk_org else 'Paystack sends your receipts and renewal notices here.' }}</div>
         </div>
         <input type="hidden" name="expected_bonus" id="expected-bonus" value="0">
         <input type="hidden" name="expected_total" id="expected-total" value="">
@@ -111,23 +122,82 @@
           <div class="d-flex justify-content-between text-success" id="q-bonus-row"><span id="q-bonus-label"></span><span>Free</span></div>
           <div class="d-flex justify-content-between" id="q-vat-row"><span id="q-vat-label"></span><span id="q-vat"></span></div>
           <hr class="my-2">
-          <div class="d-flex justify-content-between fw-bold"><span>Total today</span><span id="q-total"></span></div>
+          <div class="d-flex justify-content-between fw-bold"><span>Total today{% if is_uk_org %} (excl. UK VAT){% endif %}</span><span id="q-total"></span></div>
           <div class="small text-muted mt-1" id="q-note"></div>
         </div>
+
+        {% if is_uk_org %}
+        <!-- Option 1: Paddle Checkout -->
+        <div class="border rounded p-3 mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <strong><i class="bi bi-credit-card me-1"></i> Option 1: Pay Online via Paddle</strong>
+            <span class="badge bg-light text-dark border">Card &middot; Apple Pay &middot; Direct Debit</span>
+          </div>
+          <p class="small text-muted mb-2">Instant activation. Paddle acts as Merchant of Record, calculates any applicable UK VAT at checkout, and issues VAT-compliant invoices automatically.</p>
+          <button type="button" class="btn btn-gold" id="paddle-checkout-btn" {% if not paddle_configured %}disabled{% endif %}>
+            <i class="bi bi-lock-fill me-1"></i> Subscribe with Paddle
+          </button>
+          {% if not paddle_configured %}
+          <span class="small text-muted ms-2">Awaiting Paddle API keys (<code>PADDLE_CLIENT_TOKEN</code> / <code>PADDLE_API_KEY</code>)</span>
+          {% endif %}
+        </div>
+
+        <!-- Option 2: UK Bank Transfer (Faster Payments / BACS) -->
+        <div class="border rounded p-3">
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <strong><i class="bi bi-bank me-1"></i> Option 2: Pay by UK Bank Transfer (Faster Payments / BACS)</strong>
+            <span class="badge bg-light text-dark border">GBP UK Account</span>
+          </div>
+          {% if uk_bank.configured %}
+          <div class="small bg-light rounded p-2 mb-3">
+            {% if uk_bank.bank_name %}<div><strong>Bank:</strong> {{ uk_bank.bank_name }}</div>{% endif %}
+            <div><strong>Account Name:</strong> {{ uk_bank.account_name }}</div>
+            <div><strong>Sort Code:</strong> <code>{{ uk_bank.sort_code }}</code> &nbsp;|&nbsp; <strong>Account No:</strong> <code>{{ uk_bank.account_number }}</code></div>
+            {% if uk_bank.iban %}<div><strong>IBAN:</strong> <code>{{ uk_bank.iban }}</code></div>{% endif %}
+            <div><strong>Payment Reference:</strong> <code>{{ uk_bank_ref }}</code></div>
+          </div>
+          {% else %}
+          <div class="small text-muted mb-2">
+            Set <code>UK_BILLING_ACCOUNT_NAME</code>, <code>UK_BILLING_SORT_CODE</code>, and <code>UK_BILLING_ACCOUNT_NUMBER</code> in your environment to display your UK receiving bank details here, or use payment reference <code>{{ uk_bank_ref }}</code>.
+          </div>
+          {% endif %}
+          <div class="row g-2 align-items-end">
+            <div class="col-md-7">
+              <label class="form-label small mb-1">Bank Transfer Reference</label>
+              <input type="text" name="transfer_ref" class="form-control form-control-sm" value="{{ uk_bank_ref }}" placeholder="Reference used on your transfer" required>
+            </div>
+            <div class="col-md-5">
+              <button type="submit" class="btn btn-outline-dark btn-sm w-100">
+                <i class="bi bi-send-check me-1"></i> I've Sent the Transfer
+              </button>
+            </div>
+          </div>
+          <div class="form-text mt-1">Once you transfer the quoted total to our UK account, click above and we'll activate your subscription as soon as funds clear (typically same day via Faster Payments).</div>
+        </div>
+        {% else %}
         {% if not prepaid %}
-        <button class="btn btn-gold" name="mode" value="subscribe" {% if not enforced %}disabled{% endif %}>
+        <button class="btn btn-gold" name="mode" value="subscribe" {% if not paystack_configured %}disabled{% endif %}>
           <i class="bi bi-arrow-repeat"></i> Subscribe (card, renews automatically)
         </button>
         {% endif %}
-        <button class="btn btn-outline-dark" name="mode" value="once" {% if not enforced %}disabled{% endif %}>
+        <button class="btn btn-outline-dark" name="mode" value="once" {% if not paystack_configured %}disabled{% endif %}>
           <i class="bi bi-wallet2"></i> {{ 'Pay for the next period' if prepaid else 'Pay once, no auto-renew' }}
         </button>
-        <div class="text-muted small mt-2">Subscriptions are paid by card through Paystack. A single payment can also be made by bank transfer, OPay or USSD, and covers one month or one year. Renewal is up to you.</div>
-        <span class="text-muted small ms-2">Card payment via Paystack</span>
+        <div class="text-muted small mt-2">Subscriptions are paid by card through Paystack (NGN or USD). A single payment can also be made by bank transfer, OPay or USSD, and covers one month or one year. Renewal is up to you.</div>
+        {% endif %}
       </form>
+
+      {% if is_uk_org and paddle_configured %}
+      <script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
+      {% endif %}
       <script>
         (function () {
           var Q = {{ quote_table|tojson }};
+          var IS_UK = {{ is_uk_org|tojson }};
+          var PADDLE_PRICES = {{ paddle_prices|tojson }};
+          var PADDLE_TOKEN = {{ paddle_client_token|tojson }};
+          var PADDLE_ENV = {{ paddle_env|tojson }};
+          var ORG_ID = {{ (org.id|string)|tojson }};
           var form = document.getElementById('checkout-form');
           function val(name) { var el = form.querySelector('input[name=' + name + ']:checked'); return el ? el.value : ''; }
           function show(id, on) { document.getElementById(id).style.display = on ? '' : 'none'; }
@@ -155,15 +225,39 @@
             document.getElementById('expected-total').value = q.total_minor;
             var per = interval === 'annual' ? 'year' : 'month';
             var note = '';
-            if (q.bonus_months) { note += 'Your first payment covers ' + (q.period_months + q.bonus_months) + ' months (' + q.period_months + ' paid + ' + q.bonus_months + ' free). '; }
-            note += 'Subscribe: renews at ' + q.total + ' per ' + per + ' until cancelled' +
-              ((q.standing_pct || q.campaign_pct) ? ', at this same price for as long as you stay' : '') +
-              (q.bonus_months ? ', starting after your bonus months' : '') + '. Pay once: ' + q.total + ' for one ' + per +
-              (q.bonus_months ? ' plus your bonus months' : '') + ', no renewal.';
+            if (IS_UK) {
+              note = 'Billed ' + q.total + ' per ' + per + ' (' + cur + '). Paddle adds UK VAT at checkout where applicable.';
+            } else {
+              if (q.bonus_months) { note += 'Your first payment covers ' + (q.period_months + q.bonus_months) + ' months (' + q.period_months + ' paid + ' + q.bonus_months + ' free). '; }
+              note += 'Subscribe: renews at ' + q.total + ' per ' + per + ' until cancelled' +
+                ((q.standing_pct || q.campaign_pct) ? ', at this same price for as long as you stay' : '') +
+                (q.bonus_months ? ', starting after your bonus months' : '') + '. Pay once: ' + q.total + ' for one ' + per +
+                (q.bonus_months ? ' plus your bonus months' : '') + ', no renewal.';
+            }
             document.getElementById('q-note').textContent = note;
           }
           form.querySelectorAll('input').forEach(function (r) { r.addEventListener('change', sync); });
           sync();
+
+          var paddleBtn = document.getElementById('paddle-checkout-btn');
+          if (paddleBtn && PADDLE_TOKEN && window.Paddle) {
+            if (PADDLE_ENV === 'sandbox') { Paddle.Environment.set('sandbox'); }
+            Paddle.Initialize({ token: PADDLE_TOKEN });
+            paddleBtn.addEventListener('click', function () {
+              var cur = val('currency'), plan = val('plan'), interval = val('interval');
+              var priceId = PADDLE_PRICES[plan + '|' + interval + '|' + cur];
+              var email = (document.getElementById('billing-email').value || '').trim();
+              if (!priceId) {
+                alert('Paddle price ID is not configured yet for ' + plan + ' (' + interval + ', ' + cur + ').');
+                return;
+              }
+              Paddle.Checkout.open({
+                items: [{ priceId: priceId, quantity: 1 }],
+                customer: email ? { email: email } : undefined,
+                customData: { organization_id: ORG_ID, plan_key: plan, interval: interval, currency: cur }
+              });
+            });
+          }
         })();
       </script>
       {% endif %}
@@ -181,7 +275,7 @@
       <tr>
         <td>{{ p.paid_at.strftime('%d %b %Y') }}</td>
         <td>{{ plans.PLANS[p.plan_key].name if p.plan_key in plans.PLANS else '—' }}{% if p.plan_interval %} &middot; {{ p.plan_interval }}{% endif %}</td>
-                <td class="text-end">{{ plans.format_money(p.amount_minor, p.currency, minor=True) }}
+        <td class="text-end">{{ plans.format_money(p.amount_minor, p.currency, minor=True) }}
           {% if p.vat_minor %}<div class="small text-muted">incl. VAT {{ plans.format_money(p.vat_minor, p.currency, minor=True) }}</div>{% endif %}
           {% if p.discount_minor %}<div class="small text-success">discount {{ plans.format_money(p.discount_minor, p.currency, minor=True) }}</div>{% endif %}{% if p.bonus_months %}<div class="small text-success">+{{ p.bonus_months }} bonus month{{ '' if p.bonus_months == 1 else 's' }}</div>{% endif %}</td>
         <td class="text-muted small">{{ p.reference }}</td>

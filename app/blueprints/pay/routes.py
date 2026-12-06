@@ -30,6 +30,17 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MAX_OPEN_CLAIMS = 5
 
 
+def _parse_uuid(val):
+    if not val:
+        return None
+    if isinstance(val, uuid.UUID):
+        return val
+    try:
+        return uuid.UUID(str(val))
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
 def _public_invoice(token):
     invoice, settings = service.resolve_token(token)
     if not invoice:
@@ -168,10 +179,13 @@ def settings_page():
             flash("Paystack key removed. Card payments are off.", "success")
             return redirect(url_for("pay.settings_page"))
 
-        bank_id = request.form.get("bank_account_id") or None
-        bank = Account.query.filter_by(id=bank_id, is_cash_or_bank=True).first() if bank_id else None
-        if bank_id and (not bank or bank.currency != "NGN"):
-            flash("Choose a Naira bank account.", "error")
+        raw_bank_id = request.form.get("bank_account_id") or None
+        bank_id = _parse_uuid(raw_bank_id)
+        bank = Account.query.filter_by(
+            id=bank_id, organization_id=org.id, is_cash_or_bank=True
+        ).first() if bank_id else None
+        if raw_bank_id and (not bank or bank.currency != org.currency_code):
+            flash(f"Choose a {org.currency_name} ({org.currency_code}) bank account.", "error")
             return redirect(url_for("pay.settings_page"))
         settings.bank_account_id = bank.id if bank else None
         settings.show_bank_details = bool(request.form.get("show_bank_details"))
@@ -195,7 +209,9 @@ def settings_page():
         flash("Payment settings saved.", "success")
         return redirect(url_for("pay.settings_page"))
 
-    banks = Account.query.filter_by(is_cash_or_bank=True, active=True, currency="NGN").order_by(Account.code).all()
+    banks = Account.query.filter_by(
+        organization_id=org.id, is_cash_or_bank=True, active=True, currency=org.currency_code
+    ).order_by(Account.code).all()
     return render_template("pay/settings.html", settings=settings, banks=banks,
                            webhook_url=url_for("pay.org_webhook", org_id=org.id, _external=True),
                            key_ok=bool(settings and service.org_paystack_key(settings)))
@@ -213,11 +229,14 @@ def claim_action(invoice_id, payment_id, action):
         db.session.commit()
         flash("Claim dismissed.", "success")
     else:
-        settings = service.get_settings(current_user.organization_id)
-        bank = Account.query.filter_by(id=request.form.get("bank_account_id"), is_cash_or_bank=True).first() \
-            or (settings.bank_account if settings else None)
-        if not bank or bank.currency != "NGN":
-            flash("Choose the Naira account that received the transfer.", "error")
+        org = current_user.organization
+        settings = service.get_settings(org.id)
+        claim_bank_id = _parse_uuid(request.form.get("bank_account_id"))
+        bank = (Account.query.filter_by(
+            id=claim_bank_id, organization_id=org.id, is_cash_or_bank=True
+        ).first() if claim_bank_id else None) or (settings.bank_account if settings else None)
+        if not bank or bank.currency != org.currency_code:
+            flash(f"Choose the {org.currency_name} ({org.currency_code}) account that received the transfer.", "error")
         elif service.confirm_claim(pay, current_user.id, bank):
             flash("Transfer confirmed — invoice marked as paid.", "success")
         else:

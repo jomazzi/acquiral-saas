@@ -341,3 +341,35 @@ footer.app-footer a:hover { text-decoration: underline; }
   object-fit: contain;
 }
 
+/* ---- Print layout ---- */
+@media print {
+  .acquiral-sidebar,
+  .mobile-topbar,
+  .demo-banner,
+  .alert,
+  .d-print-none {
+    display: none !important;
+  }
+  .app-shell {
+    display: block !important;
+  }
+  .app-main {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .card-metric {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+  .table-responsive {
+    overflow: visible !important;
+  }
+  .table-sm td,
+  .table-sm th {
+    padding: 0.3rem 0.4rem !important;
+    font-size: 0.78rem !important;
+  }
+}
+

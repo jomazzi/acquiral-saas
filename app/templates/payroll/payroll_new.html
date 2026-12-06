@@ -2,7 +2,7 @@
 {% block title %}New Payroll Run{% endblock %}
 {% block content %}
 <h3 class="mb-3">New Payroll Run</h3>
-<div class="card card-metric p-4" style="max-width: 420px;">
+<div class="card card-metric p-4" style="max-width: 460px;">
   <form method="post">
     <div class="row">
       <div class="col-6 mb-3">
@@ -18,7 +18,18 @@
         <input type="number" name="year" class="form-control" value="{{ year }}">
       </div>
     </div>
+    {% if is_uk_org %}
+    <div class="mb-3">
+      <label class="form-label">Pay Date (for HMRC RTI &amp; Tax Month)</label>
+      <input type="date" name="pay_date" class="form-control" value="{{ default_pay_date }}">
+    </div>
+    <div class="small text-muted mb-3">
+      Generates a draft UK PAYE payslip for every active employee using 2026/27 HMRC Income Tax bands (England/NI/Wales &amp; Scottish S-prefix codes),
+      Class 1 Employee &amp; Employer National Insurance, Workplace Pension auto-enrolment, and Student/Postgraduate Loan deductions, with cumulative YTD smoothing.
+    </div>
+    {% else %}
     <div class="small text-muted mb-3">This will generate a draft payslip for every active employee using their current salary structure and the Nigeria Tax Act 2025 PAYE bands (effective Jan 2026). You can add one-off bonuses before posting.</div>
+    {% endif %}
     <button class="btn btn-primary">Generate Draft</button>
   </form>
 </div>

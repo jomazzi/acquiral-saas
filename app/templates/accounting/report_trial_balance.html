@@ -2,13 +2,39 @@
 {% block title %}Trial Balance{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center flex-wrap mb-3">
-  <h3 class="mb-0">Trial Balance</h3>
-  <div class="d-flex gap-2">
-    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('accounting.report_trial_balance_export', fmt='pdf', as_of=as_of.isoformat()) }}">Download PDF</a>
-    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('accounting.report_trial_balance_export', fmt='xlsx', as_of=as_of.isoformat()) }}">Download Excel</a>
+  <div>
+    <div class="small text-uppercase fw-bold text-muted">{{ org_name }}</div>
+    <h3 class="mb-0">Trial Balance</h3>
+  </div>
+  <div class="d-flex gap-2 flex-wrap d-print-none">
+    <div class="btn-group btn-group-sm">
+      <button type="button" class="btn btn-outline-secondary" onclick="printReport('landscape')">
+        <i class="bi bi-printer me-1"></i> Print (Landscape)
+      </button>
+      <button type="button" class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+        <span class="visually-hidden">Print options</span>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><button type="button" class="dropdown-item" onclick="printReport('landscape')">Print Landscape (Recommended)</button></li>
+        <li><button type="button" class="dropdown-item" onclick="printReport('portrait')">Print Portrait</button></li>
+      </ul>
+    </div>
+    <div class="btn-group btn-group-sm">
+      <a class="btn btn-outline-secondary" href="{{ url_for('accounting.report_trial_balance_export', fmt='pdf', orientation='landscape', as_of=as_of.isoformat()) }}">
+        <i class="bi bi-file-earmark-pdf me-1"></i> PDF (Landscape)
+      </a>
+      <button type="button" class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+        <span class="visually-hidden">PDF orientation</span>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="{{ url_for('accounting.report_trial_balance_export', fmt='pdf', orientation='landscape', as_of=as_of.isoformat()) }}">PDF Landscape (Recommended)</a></li>
+        <li><a class="dropdown-item" href="{{ url_for('accounting.report_trial_balance_export', fmt='pdf', orientation='portrait', as_of=as_of.isoformat()) }}">PDF Portrait</a></li>
+      </ul>
+    </div>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('accounting.report_trial_balance_export', fmt='xlsx', as_of=as_of.isoformat()) }}"><i class="bi bi-file-earmark-excel me-1"></i> Download Excel</a>
   </div>
 </div>
-<form method="get" class="d-flex align-items-end gap-2 mb-3">
+<form method="get" class="d-flex align-items-end gap-2 mb-3 d-print-none">
   <div>
     <label class="form-label small mb-0">As of</label>
     <input type="date" name="as_of" value="{{ as_of.isoformat() }}" class="form-control form-control-sm">
@@ -16,7 +42,7 @@
   <button class="btn btn-sm btn-primary">Apply</button>
 </form>
 <div class="small text-muted mb-2">
-  Foreign-currency accounts show their native balance and the Naira equivalent used for totals.
+  Foreign-currency accounts show their native balance and the {{ currency_name }} equivalent used for totals.
   Comparative column is the same date one year earlier ({{ prior_as_of.isoformat() }}).
 </div>
 <div class="card card-metric p-3">
@@ -24,8 +50,8 @@
     <thead>
       <tr>
         <th>Code</th><th>Account</th><th>Native Balance</th>
-        <th class="text-right">Debit (₦)</th><th class="text-right">Credit (₦)</th>
-        <th class="text-right border-left">Prior Yr Debit (₦)</th><th class="text-right">Prior Yr Credit (₦)</th>
+        <th class="text-right">Debit ({{ currency_sym }})</th><th class="text-right">Credit ({{ currency_sym }})</th>
+        <th class="text-right border-left">Prior Yr Debit ({{ currency_sym }})</th><th class="text-right">Prior Yr Credit ({{ currency_sym }})</th>
       </tr>
     </thead>
     <tbody>
@@ -33,7 +59,7 @@
       <tr>
         <td>{{ a.code }}</td>
         <td>{{ a.name }}</td>
-        <td>{% if a.currency != 'NGN' %}{{ a.symbol }}{{ "{:,.2f}".format(d if d else c) }} {{ a.currency }}{% else %}—{% endif %}</td>
+        <td>{% if a.currency != base_currency %}{{ a.symbol }}{{ "{:,.2f}".format(d if d else c) }} {{ a.currency }}{% else %}—{% endif %}</td>
         <td class="text-right">{{ "{:,.2f}".format(d_base) if d_base else '' }}</td>
         <td class="text-right">{{ "{:,.2f}".format(c_base) if c_base else '' }}</td>
         <td class="text-right border-left text-muted">{{ "{:,.2f}".format(pd_base) if pd_base else '' }}</td>

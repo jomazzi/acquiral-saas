@@ -109,6 +109,11 @@
       </ul>
 
       {% if current_user.is_authenticated %}
+      <div class="px-3 mb-2">
+        <span class="badge bg-light text-dark border small" style="font-size:0.72rem;">
+          <i class="bi bi-globe2 me-1"></i>{{ 'United Kingdom' if is_uk_org else 'Nigeria' }} &middot; {{ base_currency }}
+        </span>
+      </div>
       <div class="sidebar-user dropdown">
         <a class="side-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
           <i class="bi bi-person-circle"></i> <span>{{ current_user.full_name or current_user.username }}</span>
@@ -169,6 +174,26 @@
 </div>
 
 <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+<script>
+function printReport(orientation) {
+  const existing = document.getElementById('print-orientation-style');
+  if (existing) existing.remove();
+  const style = document.createElement('style');
+  style.id = 'print-orientation-style';
+  style.media = 'print';
+  style.textContent = orientation === 'landscape'
+    ? '@page { size: A4 landscape; margin: 10mm; }'
+    : '@page { size: A4 portrait; margin: 12mm; }';
+  document.head.appendChild(style);
+  const cleanup = () => {
+    const el = document.getElementById('print-orientation-style');
+    if (el) el.remove();
+    window.removeEventListener('afterprint', cleanup);
+  };
+  window.addEventListener('afterprint', cleanup);
+  window.print();
+}
+</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

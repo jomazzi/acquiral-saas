@@ -5,7 +5,7 @@
 <p class="text-muted">Every sent invoice gets a public payment link. Customers need no account with Acquiral or Paystack.</p>
 <form method="post" class="card card-metric p-4" style="max-width:720px">
   <h6>Bank transfer</h6>
-  <label class="form-label small" for="ba">Your Naira bank account</label>
+  <label class="form-label small" for="ba">Your {{ currency_name }} ({{ base_currency }}) bank account</label>
   <select name="bank_account_id" id="ba" class="form-select mb-2">
     <option value="">— none —</option>
     {% for b in banks %}<option value="{{ b.id }}" {% if settings and settings.bank_account_id == b.id %}selected{% endif %}>{{ b.code }} {{ b.name }}{% if b.account_number %} · {{ b.account_number }}{% endif %}</option>{% endfor %}

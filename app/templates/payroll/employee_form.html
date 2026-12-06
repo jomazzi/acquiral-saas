@@ -2,7 +2,7 @@
 {% block title %}{{ 'Edit Employee' if employee else 'New Employee' }}{% endblock %}
 {% block content %}
 <h3 class="mb-3">{{ 'Edit Employee' if employee else 'New Employee' }}</h3>
-<div class="card card-metric p-4" style="max-width: 640px;">
+<div class="card card-metric p-4" style="max-width: 720px;">
   <form method="post">
     <div class="row">
       <div class="col-md-6 mb-3">
@@ -30,6 +30,110 @@
       </div>
     </div>
 
+    {% if is_uk_org %}
+    <h6 class="mt-2 border-bottom pb-1">Monthly Pay Structure (£ GBP)</h6>
+    <div class="row">
+      <div class="col-md-6 mb-3">
+        <label class="form-label small">Monthly Basic Salary (£)</label>
+        <input type="number" step="0.01" name="basic_salary" class="form-control" value="{{ employee.basic_salary if employee else 0 }}" required>
+      </div>
+      <div class="col-md-6 mb-3">
+        <label class="form-label small">Other Taxable Allowance (£)</label>
+        <input type="number" step="0.01" name="other_allowance" class="form-control" value="{{ employee.other_allowance if employee else 0 }}">
+      </div>
+    </div>
+
+    <h6 class="mt-2 border-bottom pb-1">HMRC PAYE &amp; National Insurance (2026/27)</h6>
+    <div class="row">
+      <div class="col-md-4 mb-3">
+        <label class="form-label small">National Insurance Number</label>
+        <input type="text" name="ni_number" class="form-control" placeholder="e.g. QQ 12 34 56 C" value="{{ employee.ni_number if employee and employee.ni_number else '' }}">
+      </div>
+      <div class="col-md-4 mb-3">
+        <label class="form-label small">Tax Code</label>
+        <input type="text" name="tax_code" class="form-control" value="{{ employee.tax_code if employee and employee.tax_code else '1257L' }}" required>
+        <div class="form-text small">e.g. 1257L, S1257L (Scotland), C1257L (Wales), BR, 0T, NT</div>
+      </div>
+      <div class="col-md-4 mb-3">
+        <label class="form-label small">Tax Basis</label>
+        <select name="tax_basis" class="form-select">
+          <option value="cumulative" {% if not employee or employee.tax_basis == 'cumulative' %}selected{% endif %}>Cumulative (Standard)</option>
+          <option value="w1m1" {% if employee and employee.tax_basis == 'w1m1' %}selected{% endif %}>Week 1 / Month 1 (Non-cumulative)</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="col-md-6 mb-3">
+        <label class="form-label small">NI Category Letter</label>
+        <select name="ni_category" class="form-select">
+          {% for code, label in ni_categories.items() %}
+          <option value="{{ code }}" {% if (employee and employee.ni_category == code) or (not employee and code == 'A') %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6 mb-3">
+        <label class="form-label small">Date of Birth <span class="text-muted">(for RTI / Auto-Enrolment)</span></label>
+        <input type="date" name="date_of_birth" class="form-control" value="{{ employee.date_of_birth.isoformat() if employee and employee.date_of_birth else '' }}">
+      </div>
+    </div>
+
+    <h6 class="mt-2 border-bottom pb-1">Workplace Pension (Auto-Enrolment)</h6>
+    <div class="mb-2 form-check">
+      <input type="checkbox" name="pension_opt_in" class="form-check-input" id="pension" {% if not employee or employee.pension_opt_in %}checked{% endif %}>
+      <label class="form-check-label" for="pension">Enrolled in UK Workplace Pension (statutory minimum: 5% employee / 3% employer)</label>
+    </div>
+    <div class="row">
+      <div class="col-md-3 mb-3">
+        <label class="form-label small">Employee %</label>
+        <input type="number" step="0.1" min="0" max="100" name="pension_employee_pct" class="form-control"
+               value="{{ employee.pension_employee_pct if employee and employee.pension_employee_pct is not none else default_uk_emp_pct }}">
+      </div>
+      <div class="col-md-3 mb-3">
+        <label class="form-label small">Employer %</label>
+        <input type="number" step="0.1" min="0" max="100" name="pension_employer_pct" class="form-control"
+               value="{{ employee.pension_employer_pct if employee and employee.pension_employer_pct is not none else default_uk_er_pct }}">
+      </div>
+      <div class="col-md-3 mb-3">
+        <label class="form-label small">Pensionable Basis</label>
+        <select name="uk_pension_basis" class="form-select">
+          <option value="qualifying" {% if not employee or employee.uk_pension_basis == 'qualifying' %}selected{% endif %}>Qualifying (£520–£4,189)</option>
+          <option value="gross" {% if employee and employee.uk_pension_basis == 'gross' %}selected{% endif %}>Total Gross Pay</option>
+        </select>
+      </div>
+      <div class="col-md-3 mb-3">
+        <label class="form-label small">Tax Relief Method</label>
+        <select name="uk_pension_tax_method" class="form-select">
+          <option value="net_pay" {% if not employee or employee.uk_pension_tax_method == 'net_pay' %}selected{% endif %}>Net Pay (Pre-Tax)</option>
+          <option value="relief_at_source" {% if employee and employee.uk_pension_tax_method == 'relief_at_source' %}selected{% endif %}>Relief at Source (80%)</option>
+        </select>
+      </div>
+    </div>
+
+    <h6 class="mt-2 border-bottom pb-1">Student &amp; Postgraduate Loans</h6>
+    <div class="row">
+      <div class="col-md-6 mb-3">
+        <label class="form-label small">Undergraduate Student Loan Plan</label>
+        <select name="student_loan_plan" class="form-select">
+          <option value="">None</option>
+          {% for plan_key, pinfo in student_loan_plans.items() %}
+          <option value="{{ plan_key }}" {% if employee and employee.student_loan_plan == plan_key %}selected{% endif %}>{{ pinfo.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6 mb-3 form-check ms-2 mt-4 pt-2">
+        <input type="checkbox" name="postgrad_loan" class="form-check-input" id="pgLoan" {% if employee and employee.postgrad_loan %}checked{% endif %}>
+        <label class="form-check-label" for="pgLoan">Postgraduate Loan (6% above £1,750/mo)</label>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-md-6 mb-3">
+        <label class="form-label small">Start date</label>
+        <input type="date" name="start_date" class="form-control" value="{{ today }}">
+      </div>
+    </div>
+
+    {% else %}
     <h6 class="mt-2">Monthly Salary Structure (₦)</h6>
     <div class="row">
       <div class="col-md-3 mb-3">
@@ -72,6 +176,7 @@
         <input type="date" name="start_date" class="form-control" value="{{ today }}">
       </div>
     </div>
+    {% endif %}
 
     {% if employee %}
     <div class="alert alert-warning small">Changes here apply going forward only — payslips already generated in past payroll runs are not recalculated.</div>

@@ -2,13 +2,39 @@
 {% block title %}Report by Project{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center flex-wrap mb-3">
-  <h3 class="mb-0">Income &amp; Expense by Project / Funder</h3>
-  <div class="d-flex gap-2">
-    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('accounting.report_by_project_export', fmt='pdf', start=start.isoformat(), end=end.isoformat()) }}">Download PDF</a>
-    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('accounting.report_by_project_export', fmt='xlsx', start=start.isoformat(), end=end.isoformat()) }}">Download Excel</a>
+  <div>
+    <div class="small text-uppercase fw-bold text-muted">{{ org_name }}</div>
+    <h3 class="mb-0">Income &amp; Expense by Project / Funder</h3>
+  </div>
+  <div class="d-flex gap-2 flex-wrap d-print-none">
+    <div class="btn-group btn-group-sm">
+      <button type="button" class="btn btn-outline-secondary" onclick="printReport('landscape')">
+        <i class="bi bi-printer me-1"></i> Print (Landscape)
+      </button>
+      <button type="button" class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+        <span class="visually-hidden">Print options</span>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><button type="button" class="dropdown-item" onclick="printReport('landscape')">Print Landscape (Recommended)</button></li>
+        <li><button type="button" class="dropdown-item" onclick="printReport('portrait')">Print Portrait</button></li>
+      </ul>
+    </div>
+    <div class="btn-group btn-group-sm">
+      <a class="btn btn-outline-secondary" href="{{ url_for('accounting.report_by_project_export', fmt='pdf', orientation='landscape', start=start.isoformat(), end=end.isoformat()) }}">
+        <i class="bi bi-file-earmark-pdf me-1"></i> PDF (Landscape)
+      </a>
+      <button type="button" class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+        <span class="visually-hidden">PDF orientation</span>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="{{ url_for('accounting.report_by_project_export', fmt='pdf', orientation='landscape', start=start.isoformat(), end=end.isoformat()) }}">PDF Landscape (Recommended)</a></li>
+        <li><a class="dropdown-item" href="{{ url_for('accounting.report_by_project_export', fmt='pdf', orientation='portrait', start=start.isoformat(), end=end.isoformat()) }}">PDF Portrait</a></li>
+      </ul>
+    </div>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('accounting.report_by_project_export', fmt='xlsx', start=start.isoformat(), end=end.isoformat()) }}"><i class="bi bi-file-earmark-excel me-1"></i> Download Excel</a>
   </div>
 </div>
-<form method="get" class="d-flex align-items-end gap-2 mb-3">
+<form method="get" class="d-flex align-items-end gap-2 mb-3 d-print-none">
   <div>
     <label class="form-label small mb-0">From</label>
     <input type="date" name="start" value="{{ start.isoformat() }}" class="form-control form-control-sm">

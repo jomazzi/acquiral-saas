@@ -23,10 +23,26 @@
         <div class="mb-2">
           <input type="text" name="restricted_purpose" class="form-control" placeholder="Approved purpose (e.g. Water &amp; Sanitation)">
         </div>
-        <div class="mb-2">
-          <label class="form-label small">Grant Allocation (₦)</label>
-          <input type="number" step="0.01" name="grant_amount" class="form-control" placeholder="0.00">
+        <div class="row g-2 mb-2">
+          <div class="col-5">
+            <label class="form-label small">Donation Currency</label>
+            <select name="currency" id="funderCurrency" class="form-select" onchange="updateFunderCurrency()">
+              {% for code, info in currencies.items() %}
+                <option value="{{ code }}" data-symbol="{{ info.symbol }}" {% if code == base_currency %}selected{% endif %}>{{ code }} ({{ info.symbol }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-7">
+            <label class="form-label small">Grant Allocation (<span id="funderCurSym">{{ currency_sym }}</span>)</label>
+            <input type="number" step="0.01" min="0" name="grant_amount" id="funderGrantAmount" class="form-control" placeholder="0.00" oninput="updateFunderEquiv()">
+          </div>
         </div>
+        <div class="mb-2 d-none" id="funderRateWrap">
+          <label class="form-label small">Exchange Rate (<span id="funderRateLabel">1 USD = ? {{ base_currency }}</span>)</label>
+          <input type="number" step="0.0001" min="0.0001" name="exchange_rate" id="funderExchangeRate" class="form-control" placeholder="e.g. 1550.00" oninput="updateFunderEquiv()">
+          <div class="form-text" id="funderEquivText"></div>
+        </div>
+        <div class="form-text mb-2">Records the grant allocation ceiling. To deposit cash into a bank account, also record a Journal Entry (Dr Bank / Cr 4000 Grant Income).</div>
         <div class="mb-2">
           <textarea name="notes" class="form-control" placeholder="Notes (optional)" rows="2"></textarea>
         </div>
@@ -37,7 +53,7 @@
   <div class="col-md-7">
     <div class="card card-metric p-3">
       <table class="table table-sm mb-0 align-middle">
-        <thead><tr><th>Funder / Grant</th><th>Restriction / Purpose</th><th class="text-end">Balance</th><th>Projects</th><th></th></tr></thead>
+        <thead><tr><th>Funder / Grant</th><th>Restriction / Purpose</th><th class="text-end">Allocation</th><th class="text-end">Balance ({{ base_currency }})</th><th>Projects</th><th></th></tr></thead>
         <tbody>
           {% for f in funders %}
           <tr>
@@ -53,16 +69,61 @@
                 <span class="badge bg-light text-muted">Unrestricted</span>
               {% endif %}
             </td>
-            <td class="text-end fw-semibold">₦{{ "{:,.2f}".format(f.fund_balance) }}</td>
+            <td class="text-end small">
+              {% if f.grant_amount %}
+                <span class="fw-semibold">{{ f.symbol }}{{ "{:,.2f}".format(f.grant_amount) }}</span>
+                <span class="badge bg-light text-dark border">{{ f.currency or base_currency }}</span>
+                {% if f.currency and f.currency != base_currency %}
+                  <div class="text-muted" style="font-size:0.75rem">@ {{ "{:,.2f}".format(f.exchange_rate or 1) }} = {{ currency_sym }}{{ "{:,.2f}".format(f.grant_amount_base) }}</div>
+                {% endif %}
+              {% else %}
+                <span class="text-muted">—</span>
+              {% endif %}
+            </td>
+            <td class="text-end fw-semibold">{{ currency_sym }}{{ "{:,.2f}".format(f.fund_balance) }}</td>
             <td>{{ f.projects|length }}</td>
             <td class="text-end">{% if current_user.is_admin %}<a href="{{ url_for('accounting.funder_edit', funder_id=f.id) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>{% endif %}</td>
           </tr>
           {% else %}
-          <tr><td colspan="5" class="text-muted">No funders yet.</td></tr>
+          <tr><td colspan="6" class="text-muted">No funders yet.</td></tr>
           {% endfor %}
         </tbody>
       </table>
     </div>
   </div>
 </div>
+<script>
+const _baseCur = {{ base_currency|tojson }};
+const _baseSym = {{ currency_sym|tojson }};
+function updateFunderCurrency() {
+  const sel = document.getElementById('funderCurrency');
+  const cur = sel.value;
+  const sym = sel.options[sel.selectedIndex].dataset.symbol || cur;
+  document.getElementById('funderCurSym').textContent = sym;
+  const wrap = document.getElementById('funderRateWrap');
+  const rateInput = document.getElementById('funderExchangeRate');
+  if (cur !== _baseCur) {
+    wrap.classList.remove('d-none');
+    rateInput.required = true;
+    document.getElementById('funderRateLabel').textContent = `1 ${cur} = ? ${_baseCur}`;
+  } else {
+    wrap.classList.add('d-none');
+    rateInput.required = false;
+    rateInput.value = '';
+  }
+  updateFunderEquiv();
+}
+function updateFunderEquiv() {
+  const cur = document.getElementById('funderCurrency').value;
+  const amt = parseFloat(document.getElementById('funderGrantAmount').value) || 0;
+  const rate = parseFloat(document.getElementById('funderExchangeRate').value) || 0;
+  const el = document.getElementById('funderEquivText');
+  if (cur !== _baseCur && amt > 0 && rate > 0) {
+    el.textContent = `Base equivalent: ${_baseSym}${(amt * rate).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})} ${_baseCur}`;
+  } else {
+    el.textContent = '';
+  }
+}
+updateFunderCurrency();
+</script>
 {% endblock %}

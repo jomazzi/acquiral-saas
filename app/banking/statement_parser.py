@@ -19,7 +19,7 @@ matching logic in app/blueprints/banking/routes.py.
 import csv
 import io
 import re
-from datetime import datetime
+from datetime import date, datetime
 
 import openpyxl
 import pdfplumber
@@ -29,14 +29,13 @@ class StatementParseError(Exception):
     pass
 
 
-# Column header aliases seen across common Nigerian bank statement
-# exports (GTBank, Zenith, UBA, Access, First Bank, etc.) and generic
-# CSV/Excel exports. Matching is case-insensitive and ignores
-# punctuation/whitespace differences.
-DATE_ALIASES = ["date", "transactiondate", "valuedate", "transdate", "trandate", "postingdate"]
-DESC_ALIASES = ["description", "narration", "remarks", "details", "particulars", "transactiondetails"]
-DEBIT_ALIASES = ["debit", "withdrawal", "dr", "debitamount", "moneyout", "withdrawals"]
-CREDIT_ALIASES = ["credit", "deposit", "cr", "creditamount", "moneyin", "deposits"]
+# Column header aliases seen across common Nigerian & UK bank statement
+# exports (GTBank, Zenith, UBA, Access, First Bank, Barclays, HSBC, Lloyds,
+# NatWest, CAF Bank, Unity Trust, etc.) and generic CSV/Excel exports.
+DATE_ALIASES = ["date", "transactiondate", "valuedate", "transdate", "trandate", "postingdate", "completeddate"]
+DESC_ALIASES = ["description", "narration", "remarks", "details", "particulars", "transactiondetails", "transactiondescription", "memo", "narrative"]
+DEBIT_ALIASES = ["debit", "withdrawal", "dr", "debitamount", "moneyout", "withdrawals", "paidout", "paymentsout"]
+CREDIT_ALIASES = ["credit", "deposit", "cr", "creditamount", "moneyin", "deposits", "paidin", "paymentsin"]
 AMOUNT_ALIASES = ["amount", "value", "transactionamount"]
 
 DATE_FORMATS = [
@@ -57,9 +56,15 @@ def _match_column(headers_norm, aliases):
 
 
 def _parse_date(raw):
+    if isinstance(raw, datetime):
+        return raw.date()
+    if isinstance(raw, date):
+        return raw
     raw = str(raw).strip()
     if not raw:
         return None
+    if " " in raw and len(raw) >= 19 and raw[4] == "-" and raw[7] == "-":
+        raw = raw.split(" ", 1)[0]
     for fmt in DATE_FORMATS:
         try:
             return datetime.strptime(raw, fmt).date()
@@ -135,13 +140,31 @@ def _rows_from_table(header_row, data_rows):
     return results
 
 
+def _find_header_index(rows, max_scan=15):
+    """Find the first row that contains a recognized Date column AND a
+    Debit/Credit/Amount column (handles bank statements with title/account
+    metadata rows above the transaction table)."""
+    for idx, row in enumerate(rows[:max_scan]):
+        norm = [_norm_header(c) for c in row]
+        has_date = _match_column(norm, DATE_ALIASES) is not None
+        has_amt = (
+            _match_column(norm, DEBIT_ALIASES) is not None
+            or _match_column(norm, CREDIT_ALIASES) is not None
+            or _match_column(norm, AMOUNT_ALIASES) is not None
+        )
+        if has_date and has_amt:
+            return idx
+    return 0
+
+
 def parse_csv(file_bytes):
     text = file_bytes.decode("utf-8-sig", errors="replace")
     reader = list(csv.reader(io.StringIO(text)))
     reader = [r for r in reader if any(c.strip() for c in r)]  # drop blank lines
     if len(reader) < 2:
         raise StatementParseError("The CSV file has no data rows.")
-    return _rows_from_table(reader[0], reader[1:])
+    hdr_idx = _find_header_index(reader)
+    return _rows_from_table(reader[hdr_idx], reader[hdr_idx + 1:])
 
 
 def parse_excel(file_bytes):
@@ -151,7 +174,8 @@ def parse_excel(file_bytes):
     rows = [r for r in rows if any(str(c).strip() for c in r)]
     if len(rows) < 2:
         raise StatementParseError("The Excel file has no data rows.")
-    return _rows_from_table(rows[0], rows[1:])
+    hdr_idx = _find_header_index(rows)
+    return _rows_from_table(rows[hdr_idx], rows[hdr_idx + 1:])
 
 
 _PDF_TABLE_STRATEGIES = [

@@ -1,26 +1,92 @@
 {% extends "base.html" %}
 {% block title %}Payroll Summary{% endblock %}
 {% block content %}
-<h3 class="mb-3">Payroll Summary (Posted Runs)</h3>
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div>
+    <div class="small text-uppercase fw-bold text-muted">{{ org_name }}</div>
+    <h3 class="mb-0">Payroll Summary (Posted Runs)</h3>
+  </div>
+  <div class="d-flex gap-2 flex-wrap d-print-none">
+    <div class="btn-group btn-group-sm">
+      <button type="button" class="btn btn-outline-secondary" onclick="printReport('landscape')">
+        <i class="bi bi-printer me-1"></i> Print (Landscape)
+      </button>
+      <button type="button" class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+        <span class="visually-hidden">Print options</span>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><button type="button" class="dropdown-item" onclick="printReport('landscape')">Print Landscape (Recommended)</button></li>
+        <li><button type="button" class="dropdown-item" onclick="printReport('portrait')">Print Portrait</button></li>
+      </ul>
+    </div>
+    <div class="btn-group btn-group-sm">
+      <a class="btn btn-outline-secondary" href="{{ url_for('payroll.report_payroll_summary_export', fmt='pdf', orientation='landscape') }}">
+        <i class="bi bi-file-earmark-pdf me-1"></i> PDF (Landscape)
+      </a>
+      <button type="button" class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+        <span class="visually-hidden">PDF orientation</span>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="{{ url_for('payroll.report_payroll_summary_export', fmt='pdf', orientation='landscape') }}">PDF Landscape (Recommended)</a></li>
+        <li><a class="dropdown-item" href="{{ url_for('payroll.report_payroll_summary_export', fmt='pdf', orientation='portrait') }}">PDF Portrait</a></li>
+      </ul>
+    </div>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('payroll.report_payroll_summary_export', fmt='xlsx') }}">
+      <i class="bi bi-file-earmark-excel me-1"></i> Download Excel
+    </a>
+  </div>
+</div>
 <div class="card card-metric p-3">
+  <div class="table-responsive">
   <table class="table table-sm">
-    <thead><tr><th>Period</th><th class="text-right">Gross</th><th class="text-right">Pension (Emp.)</th><th class="text-right">Pension (Er.)</th><th class="text-right">NHF</th><th class="text-right">PAYE</th><th class="text-right">Net Pay</th></tr></thead>
+    <thead>
+      <tr>
+        <th>Period</th>
+        <th class="text-right">Gross ({{ currency_sym }})</th>
+        {% if is_uk_org %}
+        <th class="text-right">PAYE Tax</th>
+        <th class="text-right">Emp. NI</th>
+        <th class="text-right">Er. NI (Net)</th>
+        <th class="text-right">Pension (Emp.)</th>
+        <th class="text-right">Pension (Er.)</th>
+        <th class="text-right">Student Loans</th>
+        <th class="text-right">HMRC Total</th>
+        {% else %}
+        <th class="text-right">Pension (Emp.)</th>
+        <th class="text-right">Pension (Er.)</th>
+        <th class="text-right">NHF</th>
+        <th class="text-right">PAYE</th>
+        {% endif %}
+        <th class="text-right">Net Pay</th>
+      </tr>
+    </thead>
     <tbody>
       {% for r in runs %}
       {% set t = r.totals %}
       <tr>
-        <td>{{ r.label }}</td>
+        <td>{{ r.label }}{% if is_uk_org and r.tax_year %} <span class="small text-muted">({{ r.tax_year }} M{{ r.tax_month }})</span>{% endif %}</td>
         <td class="text-right">{{ "{:,.2f}".format(t.gross) }}</td>
+        {% if is_uk_org %}
+        <td class="text-right">{{ "{:,.2f}".format(t.paye) }}</td>
+        <td class="text-right">{{ "{:,.2f}".format(t.employee_ni) }}</td>
+        <td class="text-right">{{ "{:,.2f}".format(t.net_employer_ni) }}</td>
+        <td class="text-right">{{ "{:,.2f}".format(t.pension_employee) }}</td>
+        <td class="text-right">{{ "{:,.2f}".format(t.pension_employer) }}</td>
+        <td class="text-right">{{ "{:,.2f}".format(t.total_student_loans) }}</td>
+        <td class="text-right fw-semibold">{{ "{:,.2f}".format(t.hmrc_total_due) }}</td>
+        {% else %}
         <td class="text-right">{{ "{:,.2f}".format(t.pension_employee) }}</td>
         <td class="text-right">{{ "{:,.2f}".format(t.pension_employer) }}</td>
         <td class="text-right">{{ "{:,.2f}".format(t.nhf) }}</td>
         <td class="text-right">{{ "{:,.2f}".format(t.paye) }}</td>
-        <td class="text-right">{{ "{:,.2f}".format(t.net_pay) }}</td>
+        {% endif %}
+        <td class="text-right fw-bold">{{ "{:,.2f}".format(t.net_pay) }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="7" class="text-muted">No posted payroll runs yet.</td></tr>
+      <tr><td colspan="{{ 10 if is_uk_org else 7 }}" class="text-muted">No posted payroll runs yet.</td></tr>
       {% endfor %}
     </tbody>
   </table>
+  </div>
 </div>
 {% endblock %}

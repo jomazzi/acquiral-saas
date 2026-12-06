@@ -14,7 +14,7 @@ from flask_login import login_user, logout_user, login_required, current_user
 
 from app.extensions import db
 from app.decorators import admin_required
-from app.models.tenant import Organization, User, USER_ROLES
+from app.models.tenant import Organization, User, USER_ROLES, JURISDICTIONS
 from app.models.accounting import seed_default_accounts
 from app.billing import plans
 from app.billing.access import utcnow, user_limit
@@ -79,6 +79,10 @@ def signup():
 
     if request.method == "POST":
         org_name = request.form["org_name"].strip()
+        country = (request.form.get("country") or "NG").strip().upper()
+        if country not in JURISDICTIONS:
+            country = "NG"
+        jurisdiction = JURISDICTIONS[country]
         username = request.form["username"].strip()
         full_name = request.form["full_name"].strip()
         email = request.form.get("email", "").strip().lower()
@@ -86,19 +90,25 @@ def signup():
 
         if not org_name or not username or len(password) < 6:
             flash("Organization name, username and a password of at least 6 characters are required.", "error")
-            return render_template("auth/signup.html")
+            return render_template("auth/signup.html", jurisdictions=JURISDICTIONS, selected_country=country)
         if not EMAIL_RE.match(email):
             flash("Enter a valid email address.", "error")
-            return render_template("auth/signup.html")
+            return render_template("auth/signup.html", jurisdictions=JURISDICTIONS, selected_country=country)
         if not request.form.get("accept_terms"):
             flash("Please accept the Terms, Privacy Policy and Data Processing Addendum to continue.", "error")
-            return render_template("auth/signup.html")
+            return render_template("auth/signup.html", jurisdictions=JURISDICTIONS, selected_country=country)
 
         base_slug = "".join(c.lower() if c.isalnum() else "-" for c in org_name).strip("-") or "org"
         slug = _unique_slug(base_slug)
 
-        org = Organization(name=org_name, slug=slug, billing_status="trialing",
-                           trial_ends_at=utcnow() + timedelta(days=plans.TRIAL_DAYS))
+        org = Organization(
+            name=org_name,
+            slug=slug,
+            country=country,
+            base_currency=jurisdiction["currency"],
+            billing_status="trialing",
+            trial_ends_at=utcnow() + timedelta(days=plans.TRIAL_DAYS),
+        )
         db.session.add(org)
         db.session.commit()  # need org.id before we can create the tenant-scoped user
 
@@ -110,7 +120,7 @@ def signup():
 
         from app import set_tenant
         set_tenant(org.id)
-        seed_default_accounts(org.id)
+        seed_default_accounts(org.id, country=country)
 
         login_user(user)
         if not user.email_verified:
@@ -119,10 +129,13 @@ def signup():
             else:
                 flash("We couldn't send the confirmation email. Use Resend below.", "error")
             return redirect(url_for("auth.verify_pending"))
-        flash(f"Welcome to Acquiral, {org_name}!", "success")
+        flash(f"Welcome to Acquiral, {org_name}! Your {jurisdiction['name']} ({jurisdiction['currency']}) workspace is ready.", "success")
         return redirect(url_for("accounting.dashboard"))
 
-    return render_template("auth/signup.html")
+    default_country = (request.args.get("country") or "NG").strip().upper()
+    if default_country not in JURISDICTIONS:
+        default_country = "NG"
+    return render_template("auth/signup.html", jurisdictions=JURISDICTIONS, selected_country=default_country)
 
 @auth_bp.route("/verify-email-pending")
 @login_required

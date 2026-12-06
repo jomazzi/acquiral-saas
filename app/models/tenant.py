@@ -7,6 +7,26 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from app.extensions import db
 
 
+JURISDICTIONS = {
+    "NG": {
+        "name": "Nigeria",
+        "currency": "NGN",
+        "currency_symbol": "₦",
+        "currency_name": "Nigerian Naira",
+        "vat_rate": 7.5,
+        "payroll_label": "Nigeria Tax Act 2025 (PAYE, Pension, NHF)",
+    },
+    "GB": {
+        "name": "United Kingdom",
+        "currency": "GBP",
+        "currency_symbol": "£",
+        "currency_name": "British Pound",
+        "vat_rate": 20.0,
+        "payroll_label": "UK HMRC PAYE (2026/27 Income Tax, NI, Workplace Pension, Student Loans)",
+    },
+}
+
+
 class Organization(db.Model):
     """A tenant. Every customer of Acquiral gets one; everything else
     (accounts, employees, journal entries, ...) belongs to exactly one
@@ -17,6 +37,15 @@ class Organization(db.Model):
     slug = db.Column(db.String(100), unique=True, nullable=False)
     created_at = db.Column(db.DateTime, server_default=db.func.now())
     active = db.Column(db.Boolean, default=True)
+    # Jurisdiction & reporting currency ('NG'/'NGN' for Nigerian NGOs,
+    # 'GB'/'GBP' for UK NGOs/charities). Existing orgs default to NG/NGN.
+    country = db.Column(db.String(2), nullable=False, default="NG", server_default="NG")
+    base_currency = db.Column(db.String(3), nullable=False, default="NGN", server_default="NGN")
+    # Optional statutory / HMRC employer details (used on UK P32/FPS exports & payslips)
+    paye_reference = db.Column(db.String(30), nullable=True)
+    accounts_office_reference = db.Column(db.String(30), nullable=True)
+    charity_number = db.Column(db.String(30), nullable=True)
+    employment_allowance_claimed = db.Column(db.Boolean, nullable=False, default=False, server_default=db.text("false"))
     # A single, shared public demo tenant (see scripts/seed_demo.py) is
     # flagged here rather than detected by name/slug -- app/__init__.py's
     # before_request blocks every non-GET request for a logged-in user
@@ -41,6 +70,39 @@ class Organization(db.Model):
     paystack_customer_code = db.Column(db.String(60), index=True)
     paystack_subscription_code = db.Column(db.String(60), index=True)
     paystack_email_token = db.Column(db.String(100))
+    # Paddle Billing v2 (UK subscribers)
+    paddle_customer_id = db.Column(db.String(80), index=True)
+    paddle_subscription_id = db.Column(db.String(80), index=True)
+
+    @property
+    def is_uk(self):
+        return (self.country or "NG").upper() == "GB"
+
+    @property
+    def is_nigeria(self):
+        return not self.is_uk
+
+    @property
+    def jurisdiction(self):
+        return JURISDICTIONS.get((self.country or "NG").upper(), JURISDICTIONS["NG"])
+
+    @property
+    def currency_code(self):
+        return self.base_currency or self.jurisdiction["currency"]
+
+    @property
+    def currency_symbol(self):
+        return self.jurisdiction["currency_symbol"] if self.currency_code == self.jurisdiction["currency"] else (
+            "£" if self.currency_code == "GBP" else ("₦" if self.currency_code == "NGN" else self.currency_code + " ")
+        )
+
+    @property
+    def currency_name(self):
+        return self.jurisdiction["currency_name"]
+
+    @property
+    def default_vat_rate(self):
+        return self.jurisdiction["vat_rate"]
 
 
 USER_ROLES = {

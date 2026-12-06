@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ app_name }} — International Fund Accounting, Fixed Assets &amp; African Payroll</title>
-  <meta name="description" content="Enterprise fund accounting, fixed asset governance, and statutory payroll built for international donor standards and African tax compliance (Nigeria Tax Act 2025 ready).">
+  <title>{{ app_name }} — Fund Accounting, Fixed Assets &amp; NGO Payroll (Nigeria &amp; UK)</title>
+  <meta name="description" content="Enterprise fund accounting, fixed asset governance, and statutory NGO payroll for Nigeria (Nigeria Tax Act 2025) and the United Kingdom (HMRC PAYE 2026/27).">
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -839,7 +839,7 @@
           <div class="nav-links-center d-none d-lg-flex align-items-center gap-1">
             <a href="#features">Capabilities</a>
             <a href="#fund-accounting">Fund Accounting</a>
-            <a href="#payroll">African Payroll (NTA 2025)</a>
+            <a href="#payroll">Payroll (Nigeria &amp; UK PAYE)</a>
             <a href="#fixed-assets">Fixed Assets</a>
             <a href="#tour">Live Product Tour</a>
             <a href="{{ url_for('billing.pricing') }}">Pricing</a>
@@ -860,30 +860,30 @@
           <div class="hero-badge-group">
             <div class="hero-badge">
               <span class="pulse-dot"></span>
-              <span>🇳🇬 Nigeria Tax Act 2025 Ready</span>
+              <span>Nigeria Tax Act 2025 &amp; UK HMRC PAYE (2026/27)</span>
             </div>
             <div class="hero-badge-intl">
               <i class="bi bi-globe2"></i>
-              <span>Global Donors &amp; African Systems</span>
+              <span>Multi-Jurisdiction NGOs (NGN &amp; GBP)</span>
             </div>
           </div>
 
           <h1 class="mb-3">
-            International <span class="highlight-text">Fund Accounting</span>, Fixed Assets &amp; Payroll System for Europe, America and African.
+            International <span class="highlight-text">Fund Accounting</span>, Fixed Assets &amp; NGO Payroll for Nigeria and the United Kingdom.
           </h1>
 
           <p class="lead mb-4">
-            Manage multi-donor grants in USD, EUR, GBP &amp; NGN with zero fund commingling. Maintain an audit-ready fixed asset register, and calculate statutory payroll tailored specifically to the <strong>Nigeria Tax Act 2025</strong> and adaptable African statutory frameworks.
+            Manage multi-donor grants in GBP, NGN, USD &amp; EUR with zero fund commingling. Maintain an audit-ready fixed asset register, and run statutory payroll tailored to either the <strong>Nigeria Tax Act 2025</strong> or <strong>UK HMRC PAYE (2026/27)</strong>.
           </p>
 
           <div class="d-flex flex-wrap gap-3 align-items-center mb-3">
             <a href="{{ url_for('auth.signup') }}" class="btn btn-gold btn-lg px-4 d-inline-flex align-items-center gap-2">
-              <span>Start 7-day free trial</span>
+              <span>Start 14-day free trial</span>
               <i class="bi bi-arrow-right"></i>
             </a>
-            <a href="{{ url_for('billing.pricing') }}" class="btn btn-outline-white btn-lg px-4 d-inline-flex align-items-center gap-2">
-              <i class="bi bi-play-circle"></i>
-              <span>See pricing &amp; live demo</span>
+            <a href="{{ url_for('auth.signup', country='GB') }}" class="btn btn-outline-white btn-lg px-4 d-inline-flex align-items-center gap-2">
+              <i class="bi bi-globe2"></i>
+              <span>Register UK NGO</span>
             </a>
           </div>
 
@@ -1470,7 +1470,7 @@
           <div class="stat-label">Donor Audit Pass Rate</div>
         </div>
         <div class="col-6 col-md-3">
-          <div class="stat-number">7 Days</div>
+          <div class="stat-number">14 Days</div>
           <div class="stat-label">Free Full-Access Trial</div>
         </div>
       </div>
@@ -1490,7 +1490,7 @@
       </p>
       <div class="d-flex flex-wrap justify-content-center gap-3">
         <a href="{{ url_for('auth.signup') }}" class="btn btn-gold btn-lg px-4 d-inline-flex align-items-center gap-2">
-          <span>Start your 7-day free trial</span>
+          <span>Start your 14-day free trial</span>
           <i class="bi bi-arrow-right"></i>
         </a>
         <a href="{{ url_for('auth.login') }}" class="btn btn-outline-white btn-lg px-4">Log in to your account</a>

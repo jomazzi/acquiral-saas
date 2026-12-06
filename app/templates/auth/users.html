@@ -33,10 +33,10 @@
           </select>
         </div>
         <div class="mb-2" id="approval_limit_group">
-          <label class="form-label small text-muted mb-1">Approval Threshold Limit (₦)</label>
+          <label class="form-label small text-muted mb-1">Approval Threshold Limit ({{ currency_sym }})</label>
           <div class="input-group">
-            <span class="input-group-text">₦</span>
-            <input type="number" step="0.01" min="0" name="approval_limit" class="form-control" placeholder="1000000.00" value="1000000">
+            <span class="input-group-text">{{ currency_sym }}</span>
+            <input type="number" step="0.01" min="0" name="approval_limit" class="form-control" placeholder="{{ '10000.00' if is_uk_org else '1000000.00' }}" value="{{ '10000' if is_uk_org else '1000000' }}">
           </div>
           <small class="text-muted d-block mt-1" style="font-size:0.75rem;">
             POs above this limit will automatically escalate to the Director for executive approval.
@@ -91,7 +91,7 @@
                 {% if u.role in ['director', 'admin'] %}
                   <span class="badge bg-light text-dark border">Executive (Unlimited)</span>
                 {% elif u.role == 'finance_manager' %}
-                  <span class="fw-bold text-success">₦{{ "{:,.2f}".format(u.approval_limit or 0) }}</span>
+                  <span class="fw-bold text-success">{{ currency_sym }}{{ "{:,.2f}".format(u.approval_limit or 0) }}</span>
                 {% else %}
                   <span class="text-muted">—</span>
                 {% endif %}
@@ -129,7 +129,7 @@
                         </select>
                       </div>
                       <div class="mb-2">
-                        <label class="form-label small mb-1 fw-bold">Approval Limit (₦)</label>
+                        <label class="form-label small mb-1 fw-bold">Approval Limit ({{ currency_sym }})</label>
                         <input type="number" step="0.01" min="0" name="approval_limit" class="form-control form-control-sm" value="{{ u.approval_limit or 0 }}">
                       </div>
                       <div class="d-flex justify-content-end gap-1">

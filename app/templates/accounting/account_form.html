@@ -7,6 +7,7 @@
     <div class="mb-3">
       <label class="form-label">Code</label>
       <input type="text" name="code" class="form-control" placeholder="e.g. 5950" value="{{ account.code if account else '' }}" required>
+      <div class="form-text">Must be unique within your organisation. For an account in another currency (e.g. USD or GBP), assign a separate sequential code such as <code>1011</code> or <code>1511</code>.</div>
     </div>
     <div class="mb-3">
       <label class="form-label">Name</label>
@@ -23,7 +24,7 @@
         <label class="form-label">Currency</label>
         <select name="currency" class="form-select" id="currency-select">
           {% for code, info in currencies.items() %}
-          <option value="{{ code }}" {% if (account and account.currency == code) or (not account and code == 'NGN') %}selected{% endif %}>{{ code }} — {{ info.name }}</option>
+          <option value="{{ code }}" {% if (account and account.currency == code) or (not account and code == base_currency) %}selected{% endif %}>{{ code }} — {{ info.name }}</option>
           {% endfor %}
         </select>
       </div>
@@ -40,7 +41,7 @@
       </div>
       <div class="col-md-6 mb-3">
         <label class="form-label">Branch <span class="text-muted">(optional)</span></label>
-        <input type="text" name="bank_branch" class="form-control" placeholder="e.g. Trans-Amadi, Port Harcourt" value="{{ account.bank_branch if account and account.bank_branch else '' }}">
+        <input type="text" name="bank_branch" class="form-control" placeholder="{{ 'e.g. Sort Code 20-00-00, London' if is_uk_org else 'e.g. Trans-Amadi, Port Harcourt' }}" value="{{ account.bank_branch if account and account.bank_branch else '' }}">
       </div>
     </div>
     <div class="mb-3 form-check">

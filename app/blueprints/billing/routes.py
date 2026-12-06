@@ -9,7 +9,8 @@ from app.extensions import db
 from app.decorators import admin_required
 from app.models.tenant import User
 from app.models.billing import SubscriptionPayment
-from app.billing import plans, paystack, service, quotes
+from app.billing import plans, paystack, paddle, service, quotes
+from app import mailer
 from app.billing.access import access_state, billing_enforced, trial_days_left, user_limit, utcnow
 
 log = logging.getLogger("acquiral.billing")
@@ -23,6 +24,7 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # logged in. Everything else that mutates data is blocked.
 WRITE_ALLOWED_ENDPOINTS = {
     "billing.checkout", "billing.callback", "billing.cancel", "billing.webhook",
+    "billing.paddle_webhook", "billing.uk_bank_claim",
     "auth.logout", "auth.change_password",
 }
 
@@ -126,22 +128,46 @@ def billing_page():
     state = access_state(org)
     payments = (SubscriptionPayment.query.order_by(SubscriptionPayment.paid_at.desc()).limit(24).all())
     active_users = User.query.filter_by(organization_id=org.id, active=True).count()
-    cur_list = quotes.sellable_currencies()
-    default_cur = org.plan_currency if org.plan_currency in cur_list else cur_list[0]
-    recurring_live = state in ("active", "past_due") and bool(org.paystack_subscription_code)
-    prepaid = state == "active" and not org.paystack_subscription_code
+    all_sellable = quotes.sellable_currencies()
+    if org.is_uk:
+        cur_list = [c for c in plans.UK_CURRENCIES if c in all_sellable] or [c for c in all_sellable if c != "NGN"] or all_sellable
+    else:
+        cur_list = [c for c in plans.PAYSTACK_CURRENCIES if c in all_sellable] or all_sellable
+
+    if org.plan_currency in cur_list:
+        default_cur = org.plan_currency
+    elif org.is_uk and "GBP" in cur_list:
+        default_cur = "GBP"
+    elif org.is_uk and "USD" in cur_list:
+        default_cur = "USD"
+    else:
+        default_cur = cur_list[0]
+
+    recurring_live = state in ("active", "past_due") and bool(
+        org.paystack_subscription_code or org.paddle_subscription_id
+    )
+    prepaid = state == "active" and not (org.paystack_subscription_code or org.paddle_subscription_id)
+    can_cancel_paystack = bool(org.paystack_subscription_code and org.paystack_email_token and state in ("active", "past_due"))
+    can_cancel_paddle = bool(org.paddle_subscription_id and state in ("active", "past_due"))
+    uk_bank = paddle.uk_bank_details()
+    uk_bank_ref = f"ACQ-{''.join(c for c in org.slug.upper() if c.isalnum())[:10]}"
+
     return render_template(
         "billing/billing.html", org=org, state=state, payments=payments,
         cards=_plan_cards(), features=plans.FEATURES, enforced=billing_enforced(),
         trial_days_left=trial_days_left(org), active_users=active_users,
-        user_limit=user_limit(org), plans=plans, currencies=plans.CURRENCIES,
+        user_limit=user_limit(org), plans=plans, currencies=cur_list,
         default_currency=default_cur,
-        can_cancel=bool(org.paystack_subscription_code and org.paystack_email_token
-                        and state in ("active", "past_due")),
-        # A live recurring subscription must be cancelled before starting
-        # another, or the customer would be billed for both.
+        can_cancel=can_cancel_paystack or can_cancel_paddle,
         has_live_subscription=recurring_live, prepaid=prepaid,
         quote_table=_quote_table(org), campaign=quotes.banner(),
+        paddle_configured=paddle.is_configured(),
+        paddle_client_token=paddle.client_token(),
+        paddle_env=paddle.environment(),
+        paddle_prices=paddle.price_map(),
+        uk_bank=uk_bank,
+        uk_bank_ref=uk_bank_ref,
+        paystack_configured=paystack.is_configured(),
     )
 
 
@@ -273,6 +299,18 @@ def callback():
 @admin_required
 def cancel():
     org = current_user.organization
+    if org.paddle_subscription_id:
+        try:
+            paddle.cancel_subscription(org.paddle_subscription_id)
+        except paddle.PaddleError as e:
+            log.error("Paddle cancel failed for org %s: %s", org.id, e)
+            flash("We couldn't cancel your Paddle subscription just now. Please try again, or contact us.", "error")
+            return redirect(url_for("billing.billing_page"))
+        org.billing_status = "canceled"
+        db.session.commit()
+        flash("Subscription cancelled. You keep full access until the end of the period you've paid for.", "success")
+        return redirect(url_for("billing.billing_page"))
+
     if not (org.paystack_subscription_code and org.paystack_email_token):
         flash("We don't have a recurring subscription on file to cancel.", "error")
         return redirect(url_for("billing.billing_page"))
@@ -286,6 +324,75 @@ def cancel():
     db.session.commit()
     flash("Subscription cancelled. You keep full access until the end of the period you've paid for.", "success")
     return redirect(url_for("billing.billing_page"))
+
+
+@billing_bp.route("/billing/uk-bank-claim", methods=["POST"])
+@login_required
+@admin_required
+def uk_bank_claim():
+    """UK NGO confirms they have sent a Faster Payments / BACS transfer to Admiral Sentinel's UK bank account."""
+    org = current_user.organization
+    if org.is_demo:
+        abort(403)
+    plan_key = request.form.get("plan", "")
+    interval = request.form.get("interval", "")
+    currency = request.form.get("currency", "GBP")
+    transfer_ref = request.form.get("transfer_ref", "").strip()
+    billing_email = request.form.get("email", "").strip() or org.billing_email or current_user.email or ""
+
+    if plan_key not in plans.PLANS or interval not in plans.INTERVALS:
+        flash("Select a plan and billing period before submitting your transfer notification.", "error")
+        return redirect(url_for("billing.billing_page"))
+    if not transfer_ref:
+        flash("Enter the payment reference used on your UK bank transfer.", "error")
+        return redirect(url_for("billing.billing_page"))
+
+    if billing_email and EMAIL_RE.match(billing_email):
+        org.billing_email = billing_email
+        db.session.commit()
+
+    uk_bank = paddle.uk_bank_details()
+    q = quotes.quote(plan_key, interval, currency)
+    amount_str = plans.format_money(q["total_minor"], currency, minor=True) if q else f"{currency}"
+    if mailer.mail_enabled() and uk_bank["email"]:
+        body = (
+            f"UK Bank Transfer notification submitted in Acquiral:\n\n"
+            f"Organisation: {org.name} ({org.id})\n"
+            f"Submitted by: {current_user.full_name or current_user.username} ({billing_email})\n"
+            f"Plan: {plans.PLANS[plan_key]['name']} ({interval}, {currency})\n"
+            f"Quoted Total: {amount_str}\n"
+            f"Transfer Reference: {transfer_ref}\n\n"
+            f"Verify receipt in the UK bank account and activate this organisation in the Ops Console."
+        )
+        mailer.send_email(uk_bank["email"], f"Acquiral UK Bank Transfer: {org.name} ({transfer_ref})", body)
+
+    log.info("UK bank transfer claim org=%s plan=%s/%s/%s ref=%s", org.id, plan_key, interval, currency, transfer_ref)
+    flash(
+        f"Thank you! We've logged your UK bank transfer notification (ref: {transfer_ref}) for "
+        f"{plans.PLANS[plan_key]['name']} ({interval}, {amount_str}). Your workspace will be activated as soon as funds clear.",
+        "success",
+    )
+    return redirect(url_for("billing.billing_page"))
+
+
+@billing_bp.route("/billing/webhook/paddle", methods=["POST"])
+def paddle_webhook():
+    """Paddle Billing v2 -> us. Authenticated via HMAC-SHA256 `Paddle-Signature` header."""
+    raw = request.get_data()
+    if not paddle.valid_webhook_signature(raw, request.headers.get("Paddle-Signature", "")):
+        return "Invalid signature", 401
+
+    payload = request.get_json(silent=True) or {}
+    event_type = payload.get("event_type", "")
+    data = payload.get("data") or {}
+    try:
+        outcome = service.handle_paddle_event(event_type, data)
+    except Exception:
+        db.session.rollback()
+        log.exception("Paddle webhook processing failed for event %s", event_type)
+        return "Processing error", 500
+    log.info("Paddle webhook %s -> %s", event_type, outcome)
+    return jsonify({"received": True})
 
 
 @billing_bp.route("/billing/webhook/paystack", methods=["POST"])

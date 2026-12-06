@@ -3,24 +3,52 @@
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h3>Employees</h3>
-  <a href="{{ url_for('payroll.employee_new') }}" class="btn btn-primary btn-sm">+ New Employee</a>
+  <div class="d-flex gap-2">
+    {% if is_uk_org and current_user.is_admin %}
+    <a href="{{ url_for('payroll.uk_employer_settings') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-gear"></i> HMRC Settings</a>
+    {% endif %}
+    <a href="{{ url_for('payroll.employee_new') }}" class="btn btn-primary btn-sm">+ New Employee</a>
+  </div>
 </div>
 
 <div class="card card-metric p-3">
   <table class="table table-sm align-middle">
     <thead>
-      <tr><th>Staff ID</th><th>Name</th><th>Role</th><th>Project</th><th class="text-right">Monthly Gross</th><th>Pension</th><th>NHF</th><th>Status</th><th></th></tr>
+      <tr>
+        <th>Staff ID</th><th>Name</th><th>Role</th><th>Project</th>
+        <th class="text-right">Monthly Gross ({{ currency_sym }})</th>
+        {% if is_uk_org %}
+        <th>Tax Code</th><th>NI Cat</th><th>Pension</th><th>Student Loan</th>
+        {% else %}
+        <th>Pension</th><th>NHF</th>
+        {% endif %}
+        <th>Status</th><th></th>
+      </tr>
     </thead>
     <tbody>
       {% for e in employees %}
       <tr>
         <td>{{ e.staff_id or '—' }}</td>
-        <td>{{ e.full_name }}</td>
+        <td>
+          {{ e.full_name }}
+          {% if is_uk_org and e.ni_number %}<div class="small text-muted">NI: {{ e.ni_number }}</div>{% endif %}
+        </td>
         <td>{{ e.role_title or '—' }}</td>
         <td>{{ e.project.name if e.project else '— General —' }}</td>
-        <td class="text-right">{{ "{:,.2f}".format(e.basic_salary + e.housing_allowance + e.transport_allowance + e.other_allowance) }}</td>
+        <td class="text-right">{{ currency_sym }}{{ "{:,.2f}".format((e.basic_salary or 0) + (e.housing_allowance or 0) + (e.transport_allowance or 0) + (e.other_allowance or 0)) }}</td>
+        {% if is_uk_org %}
+        <td><code>{{ e.tax_code or '1257L' }}</code>{% if e.tax_basis == 'w1m1' %} <span class="badge bg-light text-dark border">M1</span>{% endif %}</td>
+        <td>{{ e.ni_category or 'A' }}</td>
+        <td>{{ 'Yes' if e.pension_opt_in else 'No' }}</td>
+        <td>
+          {% if e.student_loan_plan %}{{ e.student_loan_plan.replace('_', ' ').title() }}{% endif %}
+          {% if e.postgrad_loan %}{% if e.student_loan_plan %} + {% endif %}PG{% endif %}
+          {% if not e.student_loan_plan and not e.postgrad_loan %}—{% endif %}
+        </td>
+        {% else %}
         <td>{{ 'Yes' if e.pension_opt_in else 'No' }}</td>
         <td>{{ 'Yes' if e.nhf_opt_in else 'No' }}</td>
+        {% endif %}
         <td>{{ 'Active' if e.active else 'Inactive' }}</td>
         <td>
           <div class="d-flex gap-1">
@@ -32,7 +60,7 @@
         </td>
       </tr>
       {% else %}
-      <tr><td colspan="9" class="text-muted">No employees yet.</td></tr>
+      <tr><td colspan="{{ 11 if is_uk_org else 9 }}" class="text-muted">No employees yet.</td></tr>
       {% endfor %}
     </tbody>
   </table>
