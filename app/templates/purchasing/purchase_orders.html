@@ -1,23 +1,40 @@
 {% extends "base.html" %}
+{% from "_hints.html" import hint_banner %}
 {% block title %}Purchase Orders &amp; Commitments{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
   <div>
-    <h3 class="mb-0">Purchase Orders &amp; Encumbrances</h3>
-    <p class="text-muted small mb-0">Pre-spend commitment controls, maker-checker workflows, and grant budget reservations.</p>
+    <h3 class="mb-0">{{ 'Purchase Orders' if is_sme_org else 'Purchase Orders & Encumbrances' }}</h3>
+    <p class="text-muted small mb-0">{{ 'Approval workflows, supplier purchase orders, and optional department budget checks.' if is_sme_org else 'Pre-spend commitment controls, maker-checker workflows, and grant budget reservations.' }}</p>
   </div>
   <a class="btn btn-primary" href="{{ url_for('purchasing.po_new') }}">
     <i class="bi bi-plus-lg me-1"></i> New Purchase Order
   </a>
 </div>
 
+{{ hint_banner(
+  'purchase_orders',
+  'Approve spend before money leaves the bank',
+  [
+    'Enforce maker-checker segregation: preparers submit POs while Finance Managers or Directors review and approve.',
+    'Automatically reserve department or job budgets before goods arrive so teams never overspend.' if is_sme_org else 'Automatically reserve grant or project budgets before goods arrive so teams never overspend.',
+    'Convert an approved PO straight into a Vendor Bill in one click when the supplier invoices you.'
+  ],
+  illustration='purchase_orders',
+  actions=[
+    {'label': 'Create Purchase Order', 'href': url_for('purchasing.po_new'), 'icon': 'bi-plus-lg', 'btn_class': 'btn-primary'},
+    {'label': 'View Vendors', 'href': url_for('purchasing.vendors_list'), 'icon': 'bi-truck', 'btn_class': 'btn-outline-secondary'}
+  ],
+  is_empty=(pos|length == 0)
+) }}
+
 <!-- Key Commitment Metrics -->
 <div class="row g-3 mb-4">
   <div class="col-md-4">
     <div class="card card-metric p-3">
-      <div class="text-muted small text-uppercase fw-semibold">Active Reserved Funds</div>
+      <div class="text-muted small text-uppercase fw-semibold">{{ 'Active Committed POs' if is_sme_org else 'Active Reserved Funds' }}</div>
       <div class="fs-4 fw-bold text-success mt-1">{{ currency_sym }}{{ "{:,.2f}".format(total_encumbered) }}</div>
-      <div class="text-muted small mt-1">Encumbered against projects before billing</div>
+      <div class="text-muted small mt-1">{{ 'Approved orders awaiting supplier billing' if is_sme_org else 'Encumbered against projects before billing' }}</div>
     </div>
   </div>
   <div class="col-md-4">
@@ -65,7 +82,7 @@
         <tr>
           <th>PO #</th>
           <th>Vendor</th>
-          <th>Project / Grant</th>
+          <th>{{ 'Job / Cost Centre' if is_sme_org else 'Project / Grant' }}</th>
           <th>Date</th>
           <th class="text-end">Amount</th>
           <th>Status</th>

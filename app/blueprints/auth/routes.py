@@ -1,5 +1,11 @@
 import uuid
 import hashlib
+import json
+import os
+import time
+import urllib.parse
+import urllib.request
+from collections import defaultdict
 from datetime import timedelta
 import re
 
@@ -14,8 +20,9 @@ from flask_login import login_user, logout_user, login_required, current_user
 
 from app.extensions import db
 from app.decorators import admin_required
-from app.models.tenant import Organization, User, USER_ROLES, JURISDICTIONS
+from app.models.tenant import Organization, User, USER_ROLES, JURISDICTIONS, ORG_TYPES
 from app.models.accounting import seed_default_accounts
+from app.models.audit import record_audit
 from app.billing import plans
 from app.billing.access import utcnow, user_limit
 
@@ -24,6 +31,72 @@ auth_bp = Blueprint("auth", __name__)
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 VERIFY_MAX_AGE = 24 * 3600
 RESEND_COOLDOWN = timedelta(seconds=60)
+
+# Common disposable/throwaway email domains blocked on public signup to curb spam
+DISPOSABLE_EMAIL_DOMAINS = {
+    "mailinator.com", "guerrillamail.com", "guerrillamail.org", "sharklasers.com",
+    "tempmail.com", "temp-mail.org", "10minutemail.com", "yopmail.com",
+    "throwaway.email", "trashmail.com", "dispostable.com", "getnada.com",
+    "maildrop.cc", "fakeinbox.com", "mintemail.com", "mohmal.com",
+}
+
+# Lightweight in-memory sliding-window rate limiter keyed by (bucket, ip)
+_RATE_BUCKETS = defaultdict(list)
+
+
+def _client_ip():
+    fwd = request.headers.get("X-Forwarded-For", "")
+    if fwd:
+        return fwd.split(",")[0].strip()
+    return request.remote_addr or "unknown"
+
+
+def _rate_limited(bucket, max_hits, window_seconds, record_hit=True):
+    if current_app.config.get("TESTING"):
+        return False
+    key = (bucket, _client_ip())
+    now = time.monotonic()
+    cutoff = now - window_seconds
+    recent = [t for t in _RATE_BUCKETS[key] if t > cutoff]
+    if len(recent) >= max_hits:
+        _RATE_BUCKETS[key] = recent
+        return True
+    if record_hit:
+        recent.append(now)
+    _RATE_BUCKETS[key] = recent
+    return False
+
+
+def _password_error(password):
+    if not password or len(password) < 8:
+        return "Password must be at least 8 characters long and include both letters and numbers."
+    if not any(c.isalpha() for c in password) or not any(c.isdigit() for c in password):
+        return "Password must include at least one letter and one number."
+    return None
+
+
+def _turnstile_site_key():
+    return (os.environ.get("TURNSTILE_SITE_KEY") or "").strip() or None
+
+
+def _verify_turnstile(token):
+    secret = (os.environ.get("TURNSTILE_SECRET_KEY") or "").strip()
+    if not secret or current_app.config.get("TESTING"):
+        return True
+    if not token:
+        return False
+    data = urllib.parse.urlencode({
+        "secret": secret,
+        "response": token,
+        "remoteip": _client_ip(),
+    }).encode()
+    try:
+        req = urllib.request.Request("https://challenges.cloudflare.com/turnstile/v0/siteverify", data=data, method="POST")
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            body = json.loads(resp.read().decode())
+            return bool(body.get("success"))
+    except Exception:
+        return False
 
 VERIFY_EXEMPT = {"auth.verify_pending", "auth.verify_email", "auth.resend_verification",
                  "auth.change_email", "auth.logout", "static", "landing", "billing.pricing", "legal.terms", "legal.privacy", "legal.dpa", "legal.sla"}
@@ -82,21 +155,54 @@ def signup():
         country = (request.form.get("country") or "NG").strip().upper()
         if country not in JURISDICTIONS:
             country = "NG"
+        org_type = (request.form.get("org_type") or "ngo").strip().lower()
+        if org_type not in ORG_TYPES:
+            org_type = "ngo"
         jurisdiction = JURISDICTIONS[country]
         username = request.form["username"].strip()
         full_name = request.form["full_name"].strip()
         email = request.form.get("email", "").strip().lower()
         password = request.form["password"]
 
-        if not org_name or not username or len(password) < 6:
-            flash("Organization name, username and a password of at least 6 characters are required.", "error")
-            return render_template("auth/signup.html", jurisdictions=JURISDICTIONS, selected_country=country)
+        def _render_signup_err(msg):
+            flash(msg, "error")
+            return render_template(
+                "auth/signup.html",
+                jurisdictions=JURISDICTIONS,
+                org_types=ORG_TYPES,
+                selected_country=country,
+                selected_org_type=org_type,
+                turnstile_site_key=_turnstile_site_key(),
+                form_ts=int(time.time()),
+            )
+
+        # Anti-spam & bot defenses: honeypot, submission timing, per-IP rate limit, Turnstile
+        if (request.form.get("website") or "").strip():
+            return _render_signup_err("Unable to complete signup. Please try again.")
+        if not current_app.config.get("TESTING"):
+            try:
+                started = int(request.form.get("form_ts") or 0)
+                if started and (time.time() - started) < 2:
+                    return _render_signup_err("Please take a moment to review the form and submit again.")
+            except ValueError:
+                pass
+        if _rate_limited("signup", max_hits=5, window_seconds=3600):
+            return _render_signup_err("Too many signup attempts from this network. Please wait an hour and try again.")
+        if not _verify_turnstile(request.form.get("cf-turnstile-response", "")):
+            return _render_signup_err("Please complete the human verification check and try again.")
+
+        if not org_name or not username:
+            return _render_signup_err("Organisation name and username are required.")
+        pw_err = _password_error(password)
+        if pw_err:
+            return _render_signup_err(pw_err)
         if not EMAIL_RE.match(email):
-            flash("Enter a valid email address.", "error")
-            return render_template("auth/signup.html", jurisdictions=JURISDICTIONS, selected_country=country)
+            return _render_signup_err("Enter a valid email address.")
+        email_domain = email.rsplit("@", 1)[-1].lower()
+        if email_domain in DISPOSABLE_EMAIL_DOMAINS:
+            return _render_signup_err("Please use a permanent organisation or personal email address (disposable addresses are not accepted).")
         if not request.form.get("accept_terms"):
-            flash("Please accept the Terms, Privacy Policy and Data Processing Addendum to continue.", "error")
-            return render_template("auth/signup.html", jurisdictions=JURISDICTIONS, selected_country=country)
+            return _render_signup_err("Please accept the Terms, Privacy Policy and Data Processing Addendum to continue.")
 
         base_slug = "".join(c.lower() if c.isalnum() else "-" for c in org_name).strip("-") or "org"
         slug = _unique_slug(base_slug)
@@ -106,6 +212,7 @@ def signup():
             slug=slug,
             country=country,
             base_currency=jurisdiction["currency"],
+            org_type=org_type,
             billing_status="trialing",
             trial_ends_at=utcnow() + timedelta(days=plans.TRIAL_DAYS),
         )
@@ -120,7 +227,14 @@ def signup():
 
         from app import set_tenant
         set_tenant(org.id)
-        seed_default_accounts(org.id, country=country)
+        seed_default_accounts(org.id, country=country, org_type=org_type)
+        set_tenant(org.id)
+        record_audit(
+            "Auth", "signup",
+            entity_type="Organization", entity_id=org.id, entity_label=org.name,
+            details=f"Created {org.org_type_label} workspace ({jurisdiction['name']}, {jurisdiction['currency']}).",
+            org_id=org.id, user=user, commit=True,
+        )
 
         login_user(user)
         if not user.email_verified:
@@ -129,13 +243,24 @@ def signup():
             else:
                 flash("We couldn't send the confirmation email. Use Resend below.", "error")
             return redirect(url_for("auth.verify_pending"))
-        flash(f"Welcome to Acquiral, {org_name}! Your {jurisdiction['name']} ({jurisdiction['currency']}) workspace is ready.", "success")
+        flash(f"Welcome to Acquiral, {org_name}! Your {jurisdiction['name']} {org.org_type_short} ({jurisdiction['currency']}) workspace is ready.", "success")
         return redirect(url_for("accounting.dashboard"))
 
     default_country = (request.args.get("country") or "NG").strip().upper()
     if default_country not in JURISDICTIONS:
         default_country = "NG"
-    return render_template("auth/signup.html", jurisdictions=JURISDICTIONS, selected_country=default_country)
+    default_org_type = (request.args.get("org_type") or "ngo").strip().lower()
+    if default_org_type not in ORG_TYPES:
+        default_org_type = "ngo"
+    return render_template(
+        "auth/signup.html",
+        jurisdictions=JURISDICTIONS,
+        org_types=ORG_TYPES,
+        selected_country=default_country,
+        selected_org_type=default_org_type,
+        turnstile_site_key=_turnstile_site_key(),
+        form_ts=int(time.time()),
+    )
 
 @auth_bp.route("/verify-email-pending")
 @login_required
@@ -203,6 +328,9 @@ def login():
     if current_user.is_authenticated:
         return redirect(url_for("accounting.dashboard"))
     if request.method == "POST":
+        if _rate_limited("login_fail", max_hits=10, window_seconds=900, record_hit=False):
+            flash("Too many failed login attempts. Please wait 15 minutes before trying again.", "error")
+            return render_template("auth/login.html")
         username = request.form["username"].strip()
         password = request.form["password"]
         # users is NOT row-secured (see app/models/tenant.py) — a
@@ -219,7 +347,16 @@ def login():
         user = User.query.filter_by(username=username).first()
         if user and user.active and user.check_password(password):
             login_user(user)
+            from app import set_tenant
+            set_tenant(user.organization_id)
+            record_audit(
+                "Auth", "login",
+                entity_type="User", entity_id=user.id, entity_label=user.username,
+                details=f"User {user.username} logged in.",
+                org_id=user.organization_id, user=user, commit=True,
+            )
             return redirect(request.args.get("next") or url_for("accounting.dashboard"))
+        _rate_limited("login_fail", max_hits=10, window_seconds=900, record_hit=True)
         flash("Invalid username or password.", "error")
     return render_template("auth/login.html")
 
@@ -227,6 +364,12 @@ def login():
 @auth_bp.route("/logout")
 @login_required
 def logout():
+    record_audit(
+        "Auth", "logout",
+        entity_type="User", entity_id=current_user.id, entity_label=current_user.username,
+        details=f"User {current_user.username} logged out.",
+        commit=True,
+    )
     logout_user()
     return redirect(url_for("auth.login"))
 
@@ -281,6 +424,13 @@ def users_list():
                       full_name=full_name, role=role, approval_limit=approval_limit)
             u.set_password(password)
             db.session.add(u)
+            db.session.flush()
+            record_audit(
+                "Users", "user_created",
+                entity_type="User", entity_id=u.id, entity_label=u.username,
+                details=f"Created user {username} ({USER_ROLES.get(role, role)}, limit {approval_limit:,.2f}).",
+                changes={"role": role, "approval_limit": approval_limit},
+            )
             db.session.commit()
             flash(f"User {username} created with role {USER_ROLES.get(role, role)}.", "success")
         return redirect(url_for("auth.users_list"))
@@ -305,8 +455,15 @@ def user_update_role(user_id):
     except (ValueError, TypeError):
         approval_limit = 0.0
 
+    old_role, old_limit = u.role, u.approval_limit
     u.role = new_role
     u.approval_limit = approval_limit
+    record_audit(
+        "Users", "role_changed",
+        entity_type="User", entity_id=u.id, entity_label=u.username,
+        details=f"Updated {u.username}: role {old_role} -> {new_role}, approval limit {old_limit:,.2f} -> {approval_limit:,.2f}.",
+        changes={"before": {"role": old_role, "approval_limit": old_limit}, "after": {"role": new_role, "approval_limit": approval_limit}},
+    )
     db.session.commit()
     flash(f"Role and approval limit updated for {u.username}.", "success")
     return redirect(url_for("auth.users_list"))
@@ -325,6 +482,11 @@ def user_toggle(user_id):
         flash("Your plan's user limit is reached. Upgrade on the Billing page to activate more users.", "error")
     else:
         u.active = not u.active
+        record_audit(
+            "Users", "user_activated" if u.active else "user_deactivated",
+            entity_type="User", entity_id=u.id, entity_label=u.username,
+            details=f"User {u.username} {'activated' if u.active else 'deactivated'}.",
+        )
         db.session.commit()
         flash(f"User {u.username} {'activated' if u.active else 'deactivated'}.", "success")
     return redirect(url_for("auth.users_list"))
@@ -340,6 +502,11 @@ def user_reset_password(user_id):
         flash("Password must be at least 6 characters.", "error")
     else:
         u.set_password(new_pw)
+        record_audit(
+            "Users", "password_reset",
+            entity_type="User", entity_id=u.id, entity_label=u.username,
+            details=f"Admin reset password for {u.username}.",
+        )
         db.session.commit()
         flash(f"Password reset for {u.username}.", "success")
     return redirect(url_for("auth.users_list"))
@@ -372,8 +539,11 @@ def forgot_password():
     if current_user.is_authenticated:
         return redirect(url_for("accounting.dashboard"))
     if request.method == "POST":
+        if _rate_limited("forgot_pw", max_hits=5, window_seconds=900):
+            flash("Too many reset requests. Please wait 15 minutes before trying again.", "error")
+            return render_template("auth/forgot_password.html")
         if not mailer.mail_enabled():
-            flash("Email isn't available right now. Ask an administrator of your workspace to reset your password.", "error")
+            flash("Outgoing email (SMTP) is not configured in this local environment. On the live server email reset is active; locally, ask an administrator or use Users → Reset Password.", "error")
             return render_template("auth/forgot_password.html")
         email = request.form.get("email", "").strip().lower()
         if EMAIL_RE.match(email):
@@ -381,15 +551,25 @@ def forgot_password():
                                        User.email_verified.is_(True), User.active.is_(True)).all())
             if users:
                 parts = []
+                html_parts = []
                 for u in users:
                     link = url_for("auth.reset_password", token=_reset_serializer().dumps(
                         {"uid": str(u.id), "fp": _fingerprint(u)}), _external=True)
                     parts.append(f"Workspace: {u.organization.name}\nUsername: {u.username}\nReset link: {link}\n")
+                    html_parts.append(
+                        f"<p><strong>Workspace:</strong> {escape(u.organization.name)}<br>"
+                        f"<strong>Username:</strong> {escape(u.username)}<br>"
+                        f'<a href="{link}">Reset password</a></p>'
+                    )
                 text = ("Someone asked to reset an Acquiral password for this email address.\n\n"
                         + "\n".join(parts)
                         + "\nThe links work for one hour. If you didn't ask for this, ignore this email; "
                           "your password stays the same.\n\nAcquiral")
-                mailer.send_email(email, "Reset your Acquiral password", text)
+                html = ("<p>Someone asked to reset an Acquiral password for this email address.</p>"
+                        + "".join(html_parts)
+                        + "<p>The links work for one hour. If you didn't ask for this, ignore this email; "
+                          "your password stays the same.</p><p>Acquiral</p>")
+                mailer.send_email(email, "Reset your Acquiral password", text, html=html)
         # Same answer whether or not the address exists, so this page can't be used to find accounts.
         flash("If that address belongs to an account, we've sent a reset link. It works for one hour.", "success")
         return redirect(url_for("auth.login"))
@@ -404,8 +584,9 @@ def reset_password(token):
         return redirect(url_for("auth.forgot_password"))
     if request.method == "POST":
         password = request.form.get("password", "")
-        if len(password) < 6:
-            flash("Password must be at least 6 characters.", "error")
+        pw_err = _password_error(password)
+        if pw_err:
+            flash(pw_err, "error")
         else:
             user.set_password(password)
             db.session.commit()

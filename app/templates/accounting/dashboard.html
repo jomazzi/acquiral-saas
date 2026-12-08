@@ -10,6 +10,10 @@
       {% else %}
       <span class="badge rounded-pill bg-success"><i class="bi bi-globe-europe-africa me-1"></i> Nigeria Plan ({{ base_currency }})</span>
       {% endif %}
+      <span class="badge rounded-pill {{ 'bg-dark' if is_sme_org else 'bg-secondary' }}">{{ org_type_label }}</span>
+      {% if books_locked_until %}
+      <span class="badge rounded-pill bg-warning text-dark"><i class="bi bi-lock-fill me-1"></i> Books Locked ≤ {{ books_locked_until.strftime('%d %b %Y') }}</span>
+      {% endif %}
     </div>
     <div class="text-muted small"><i class="bi bi-grid-1x2 me-1"></i> Dashboard</div>
   </div>
@@ -152,9 +156,9 @@
 <div class="row g-3">
   <div class="col-lg-7">
     <div class="card card-metric p-3">
-      <h6><i class="bi bi-kanban"></i> Active Projects</h6>
+      <h6><i class="bi bi-kanban"></i> {{ 'Active Jobs & Cost Centres' if is_sme_org else 'Active Projects' }}</h6>
       {% if not project_summaries %}
-        <p class="text-muted small">No projects yet. <a href="{{ url_for('accounting.projects') }}">Add one</a>.</p>
+        <p class="text-muted small">{{ 'No jobs or cost centres yet.' if is_sme_org else 'No projects yet.' }} <a href="{{ url_for('accounting.projects') }}">Add one</a>.</p>
       {% endif %}
       {% for s in project_summaries %}
         <div class="mb-3">

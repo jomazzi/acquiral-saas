@@ -1,17 +1,23 @@
 import uuid
 from datetime import date, datetime
 
-from flask import Blueprint, render_template, request, redirect, url_for, flash
+from collections import defaultdict
+from flask import Blueprint, render_template, request, redirect, url_for, flash, send_file
 from flask_login import login_required, current_user
 
 from app.extensions import db
 from app.decorators import admin_required
 from app.models.accounting import Account, JournalEntry, JournalLine, Project, validate_project_budget, bank_overdraft_warning
+from app.models.audit import record_audit
+from app.models.invoicing import CatalogItem
 from app.models.purchasing import (
-    Vendor, Bill, BillLine, next_bill_number,
+    Vendor, Bill, BillLine, BillSettlement, next_bill_number,
     PurchaseOrder, POLine, POAuditTrail, next_po_number,
     PO_STATUSES, PO_STATUS_LABELS, PO_STATUS_BADGES,
 )
+from app.pdf.invoice_pdf import generate_statement_pdf
+from app.reports.pdf_export import generate_report_pdf
+from app.reports.excel_export import generate_report_excel
 
 purchasing_bp = Blueprint("purchasing", __name__)
 
@@ -90,7 +96,7 @@ def vendor_edit(vendor_id):
 @login_required
 def bills_list():
     bills = Bill.query.order_by(Bill.bill_date.desc(), Bill.bill_number.desc()).all()
-    outstanding_total = sum(b.total for b in bills if b.status == "open")
+    outstanding_total = sum(b.balance_due for b in bills if b.status in ("open", "partial"))
     return render_template("purchasing/bills.html", bills=bills, outstanding_total=outstanding_total)
 
 
@@ -145,8 +151,9 @@ def bill_new():
             flash(f"Bill {bill.bill_number} created as a draft.", "success")
             return redirect(url_for("purchasing.bill_detail", bill_id=bill.id))
 
+    catalog_items = CatalogItem.query.filter_by(active=True).order_by(CatalogItem.name).all()
     return render_template("purchasing/bill_form.html", vendors=vendors, expense_accounts=expense_accounts,
-                            today=date.today().isoformat())
+                            catalog_items=catalog_items, today=date.today().isoformat())
 
 
 @purchasing_bp.route("/bills/<uuid:bill_id>")
@@ -154,7 +161,7 @@ def bill_new():
 def bill_detail(bill_id):
     bill = Bill.query.filter_by(id=bill_id).first_or_404()
     bank_accounts = Account.query.filter_by(is_cash_or_bank=True, active=True).order_by(Account.code).all()
-    return render_template("purchasing/bill_detail.html", bill=bill, bank_accounts=bank_accounts)
+    return render_template("purchasing/bill_detail.html", bill=bill, bank_accounts=bank_accounts, today=date.today().isoformat())
 
 
 @purchasing_bp.route("/bills/<uuid:bill_id>/approve", methods=["POST"])
@@ -172,6 +179,10 @@ def bill_approve(bill_id):
         return redirect(url_for("purchasing.bill_detail", bill_id=bill_id))
     if not bill.lines:
         flash("Cannot approve a bill with no line items.", "error")
+        return redirect(url_for("purchasing.bill_detail", bill_id=bill_id))
+    lock_err = current_user.organization.period_lock_error(bill.bill_date)
+    if lock_err:
+        flash(lock_err, "error")
         return redirect(url_for("purchasing.bill_detail", bill_id=bill_id))
 
     ap_account = Account.query.filter_by(code="2000").first()
@@ -193,6 +204,11 @@ def bill_approve(bill_id):
     db.session.flush()
     bill.approved_journal_entry_id = entry.id
     bill.status = "open"
+    record_audit(
+        "Purchasing", "bill_approved",
+        entity_type="Bill", entity_id=bill.id, entity_label=bill.bill_number,
+        details=f"Approved vendor bill {bill.bill_number} from {bill.vendor.name} ({bill.total:,.2f}).",
+    )
     db.session.commit()
     flash(f"Bill {bill.bill_number} approved and posted to the journal.", "success")
     return redirect(url_for("purchasing.bill_detail", bill_id=bill_id))
@@ -201,11 +217,11 @@ def bill_approve(bill_id):
 @purchasing_bp.route("/bills/<uuid:bill_id>/pay", methods=["POST"])
 @login_required
 def bill_pay(bill_id):
-    """Posts Dr Accounts Payable, Cr Bank/Cash -- the mirror image of
-    invoice_record_payment, with the same non-NGN exchange-rate handling."""
+    """Records a full or partial payment against an approved Vendor Bill:
+    Posts Dr Accounts Payable (2000), Cr Bank/Cash."""
     bill = Bill.query.filter_by(id=bill_id).first_or_404()
-    if bill.status != "open":
-        flash("Only an approved (open) bill can be paid.", "error")
+    if bill.status not in ("open", "partial") or bill.balance_due <= 0:
+        flash("Only an open or partially paid bill with a remaining balance can be paid.", "error")
         return redirect(url_for("purchasing.bill_detail", bill_id=bill_id))
 
     bank_acc_id = _parse_uuid(request.form.get("bank_account_id"))
@@ -214,7 +230,29 @@ def bill_pay(bill_id):
         flash("Choose which account to pay from.", "error")
         return redirect(url_for("purchasing.bill_detail", bill_id=bill_id))
 
+    pay_date_raw = (request.form.get("payment_date") or "").strip()
+    try:
+        pay_date = datetime.strptime(pay_date_raw, "%Y-%m-%d").date() if pay_date_raw else date.today()
+    except ValueError:
+        pay_date = date.today()
+
     org = current_user.organization
+    lock_err = org.period_lock_error(pay_date)
+    if lock_err:
+        flash(lock_err, "error")
+        return redirect(url_for("purchasing.bill_detail", bill_id=bill_id))
+
+    bal_due = bill.balance_due
+    amt_raw = (request.form.get("amount") or "").strip()
+    try:
+        pay_amount = round(float(amt_raw), 2) if amt_raw else bal_due
+    except ValueError:
+        pay_amount = 0.0
+    if pay_amount <= 0 or pay_amount > round(bal_due + 0.01, 2):
+        flash(f"Enter a payment amount between 0.01 and the remaining balance ({org.currency_symbol}{bal_due:,.2f}).", "error")
+        return redirect(url_for("purchasing.bill_detail", bill_id=bill_id))
+    pay_amount = min(pay_amount, bal_due)
+
     rate = 1.0
     if bank_acc.currency != org.currency_code:
         rate = request.form.get("exchange_rate", type=float) or 0
@@ -222,16 +260,20 @@ def bill_pay(bill_id):
             flash(f"Enter the {org.currency_name} exchange rate for {bank_acc.name} ({bank_acc.currency}).", "error")
             return redirect(url_for("purchasing.bill_detail", bill_id=bill_id))
 
+    pay_ref = (request.form.get("reference") or "").strip()[:100] or bill.bill_number
+    pay_notes = (request.form.get("notes") or "").strip()[:300] or None
+
     ap_account = Account.query.filter_by(code="2000").first()
-    native_amount = (bill.total / rate) if rate else bill.total
+    native_amount = (pay_amount / rate) if rate else pay_amount
 
     org_id = current_user.organization_id
+    is_partial = pay_amount < bal_due
     entry = JournalEntry(
-        organization_id=org_id, entry_date=date.today(),
-        memo=f"Payment for {bill.bill_number} — {bill.vendor.name}",
-        reference=bill.bill_number, source="bill_payment", created_by=current_user.id,
+        organization_id=org_id, entry_date=pay_date,
+        memo=f"{'Partial payment' if is_partial else 'Payment'} for {bill.bill_number} — {bill.vendor.name}",
+        reference=pay_ref, source="bill_payment", created_by=current_user.id,
         lines=[
-            JournalLine(organization_id=org_id, account_id=ap_account.id, debit=bill.total, credit=0,
+            JournalLine(organization_id=org_id, account_id=ap_account.id, debit=pay_amount, credit=0,
                         description=f"Payment: {bill.bill_number}"),
             JournalLine(organization_id=org_id, account_id=bank_acc.id, debit=0, credit=native_amount,
                         exchange_rate=rate, description=f"Payment: {bill.bill_number}"),
@@ -239,11 +281,40 @@ def bill_pay(bill_id):
     )
     db.session.add(entry)
     db.session.flush()
+
+    settlement = BillSettlement(
+        organization_id=org_id,
+        bill_id=bill.id,
+        payment_date=pay_date,
+        amount=pay_amount,
+        bank_account_id=bank_acc.id,
+        exchange_rate=rate,
+        reference=pay_ref,
+        notes=pay_notes,
+        journal_entry_id=entry.id,
+        created_by=current_user.id,
+    )
+    db.session.add(settlement)
+    db.session.flush()
+
     bill.payment_journal_entry_id = entry.id
-    bill.status = "paid"
-    bill.paid_date = date.today()
+    remaining = round(bal_due - pay_amount, 2)
+    if remaining <= 0.01:
+        bill.status = "paid"
+        bill.paid_date = pay_date
+    else:
+        bill.status = "partial"
+
+    record_audit(
+        "Purchasing", "bill_partial_payment" if remaining > 0.01 else "bill_paid",
+        entity_type="Bill", entity_id=bill.id, entity_label=bill.bill_number,
+        details=f"Paid {org.currency_symbol}{pay_amount:,.2f} on bill {bill.bill_number} ({bill.vendor.name}) from {bank_acc.code} {bank_acc.name} (remaining: {org.currency_symbol}{max(0.0, remaining):,.2f}).",
+    )
     db.session.commit()
-    flash(f"Bill {bill.bill_number} marked as paid.", "success")
+    if remaining <= 0.01:
+        flash(f"Bill {bill.bill_number} marked as paid in full.", "success")
+    else:
+        flash(f"Partial payment of {org.currency_symbol}{pay_amount:,.2f} recorded. Remaining balance: {org.currency_symbol}{remaining:,.2f}.", "success")
     od_warn = bank_overdraft_warning(bank_acc)
     if od_warn:
         flash(od_warn, "warning")
@@ -342,7 +413,7 @@ def po_new():
     if not vendors:
         flash("Add at least one active vendor before creating a purchase order.", "error")
         return redirect(url_for("purchasing.vendors_list"))
-    if not projects:
+    if not projects and not current_user.organization.is_sme:
         flash("Add at least one active project/grant before creating a purchase order.", "error")
         return redirect(url_for("accounting.projects"))
 
@@ -418,13 +489,14 @@ def po_new():
             ))
 
         project = Project.query.filter_by(id=project_id).first() if project_id else None
+        is_sme = current_user.organization.is_sme
         if not vendor_id:
             flash("Please choose a vendor.", "error")
-        elif not project:
+        elif not project and not is_sme:
             flash("Please select a valid project / grant.", "error")
         elif not lines:
             flash("Add at least one item line with category and amount.", "error")
-        elif submit_action == "submit" and total_amount > project.available_budget:
+        elif project and submit_action == "submit" and (project.budget or 0) > 0 and total_amount > project.available_budget:
             sym = current_user.organization.currency_symbol
             flash(
                 f"Budget check failed! Project '{project.name}' has available budget of {sym}{project.available_budget:,.2f}. "
@@ -432,9 +504,9 @@ def po_new():
                 "error",
             )
         else:
-            # Also verify per-account budget lines when submitting
+            # Also verify per-account budget lines when submitting against a project
             line_budget_error = None
-            if submit_action == "submit":
+            if project and submit_action == "submit":
                 from collections import defaultdict
                 acct_totals = defaultdict(float)
                 for l in lines:
@@ -452,7 +524,7 @@ def po_new():
                     organization_id=current_user.organization_id,
                     po_number=next_po_number(current_user.organization_id),
                     vendor_id=vendor_id,
-                    project_id=project_id,
+                    project_id=project.id if project else None,
                     po_date=po_date,
                     delivery_date=delivery_date,
                     reference=reference,
@@ -469,12 +541,18 @@ def po_new():
                 # Record cryptographic audit entry
                 sym = current_user.organization.currency_symbol
                 action_name = "SUBMITTED_FOR_REVIEW" if submit_action == "submit" else "PREPARED_DRAFT"
+                proj_label = f" against {project.name}" if project else ""
                 action_desc = (
-                    f"Created and submitted PO for {sym}{total_amount:,.2f} against project {project.name}"
+                    f"Created and submitted PO for {sym}{total_amount:,.2f}{proj_label}"
                     if submit_action == "submit"
                     else f"Saved draft PO for {sym}{total_amount:,.2f}"
                 )
                 _log_po_audit(po, action=action_name, actor_id=current_user.id, details=action_desc)
+                record_audit(
+                    "Purchasing", "po_created",
+                    entity_type="PurchaseOrder", entity_id=po.id, entity_label=po.po_number,
+                    details=action_desc,
+                )
 
                 db.session.commit()
                 if submit_action == "submit":
@@ -483,11 +561,13 @@ def po_new():
                     flash(f"Draft Purchase Order {po.po_number} created.", "success")
                 return redirect(url_for("purchasing.po_detail", po_id=po.id))
 
+    catalog_items = CatalogItem.query.filter_by(active=True).order_by(CatalogItem.name).all()
     return render_template(
         "purchasing/po_form.html",
         vendors=vendors,
         projects=projects,
         expense_accounts=expense_accounts,
+        catalog_items=catalog_items,
         today=date.today().isoformat(),
     )
 
@@ -542,7 +622,7 @@ def po_submit(po_id):
         return redirect(url_for("purchasing.po_detail", po_id=po.id))
 
     sym = current_user.organization.currency_symbol
-    if po.total > po.project.available_budget:
+    if po.project and (po.project.budget or 0) > 0 and po.total > po.project.available_budget:
         flash(
             f"Budget Check Failed: Project '{po.project.name}' available budget is {sym}{po.project.available_budget:,.2f}. "
             f"This PO requires {sym}{po.total:,.2f}.",
@@ -583,7 +663,7 @@ def po_finance_review(po_id):
 
     sym = current_user.organization.currency_symbol
     # Pre-spend budget verification
-    if po.total > po.project.available_budget:
+    if po.project and (po.project.budget or 0) > 0 and po.total > po.project.available_budget:
         flash(f"Budget Exceeded! Project '{po.project.name}' has available budget of {sym}{po.project.available_budget:,.2f}.", "error")
         return redirect(url_for("purchasing.po_detail", po_id=po.id))
 
@@ -602,7 +682,13 @@ def po_finance_review(po_id):
             actor_id=current_user.id,
             details=f"Approved under delegated financial authority (Limit: {sym}{user_limit:,.2f}). Funds reserved.",
         )
-        flash(f"Purchase Order {po.po_number} approved! {sym}{po.total:,.2f} encumbered against {po.project.name}.", "success")
+        record_audit(
+            "Purchasing", "po_approved",
+            entity_type="PurchaseOrder", entity_id=po.id, entity_label=po.po_number,
+            details=f"Approved PO {po.po_number} ({sym}{po.total:,.2f}).",
+        )
+        proj_note = f" encumbered against {po.project.name}" if po.project else ""
+        flash(f"Purchase Order {po.po_number} approved! {sym}{po.total:,.2f}{proj_note}.", "success")
     else:
         # Exceeds limit: escalate to Director
         po.status = "pending_director_approval"
@@ -640,18 +726,24 @@ def po_director_approve(po_id):
         return redirect(url_for("purchasing.po_detail", po_id=po.id))
 
     sym = current_user.organization.currency_symbol
-    if po.total > po.project.available_budget:
+    if po.project and (po.project.budget or 0) > 0 and po.total > po.project.available_budget:
         flash(f"Budget Exceeded! Project '{po.project.name}' has available budget of {sym}{po.project.available_budget:,.2f}.", "error")
         return redirect(url_for("purchasing.po_detail", po_id=po.id))
 
     po.status = "approved_committed"
     po.approver_id = current_user.id
     po.approved_at = datetime.utcnow()
+    proj_note = f" to project {po.project.name}" if po.project else ""
     _log_po_audit(
         po,
         action="DIRECTOR_EXECUTIVE_APPROVED",
         actor_id=current_user.id,
-        details=f"Executive approval granted. {sym}{po.total:,.2f} committed to project {po.project.name}.",
+        details=f"Executive approval granted. {sym}{po.total:,.2f} committed{proj_note}.",
+    )
+    record_audit(
+        "Purchasing", "po_director_approved",
+        entity_type="PurchaseOrder", entity_id=po.id, entity_label=po.po_number,
+        details=f"Director executive approval granted for PO {po.po_number} ({sym}{po.total:,.2f}).",
     )
     db.session.commit()
     flash(f"Purchase Order {po.po_number} granted Executive Approval! Funds reserved.", "success")
@@ -759,3 +851,198 @@ def po_cancel(po_id):
     db.session.commit()
     flash(f"Purchase Order {po.po_number} cancelled. Reserved funds released.", "success")
     return redirect(url_for("purchasing.po_detail", po_id=po.id))
+
+
+# ---------------------------------------------------------------------------
+# Accounts Payable (AP) Aging Report
+# ---------------------------------------------------------------------------
+
+def _ap_aging_data(as_of):
+    """Groups outstanding vendor bills into standard aging buckets as of `as_of`:
+    Current, 1-30, 31-60, 61-90, 90+ days overdue."""
+    bills = Bill.query.filter(Bill.status.in_(["open", "partial"]), Bill.bill_date <= as_of).all()
+    by_vendor = defaultdict(lambda: {"vendor": None, "current": 0.0, "d1_30": 0.0, "d31_60": 0.0, "d61_90": 0.0, "d90_plus": 0.0, "total": 0.0, "count": 0})
+    for b in bills:
+        bal = b.balance_due
+        if bal <= 0.005:
+            continue
+        due = b.due_date or b.bill_date
+        days_past = (as_of - due).days
+        rec = by_vendor[b.vendor_id]
+        rec["vendor"] = b.vendor
+        rec["count"] += 1
+        if days_past <= 0:
+            rec["current"] = round(rec["current"] + bal, 2)
+        elif days_past <= 30:
+            rec["d1_30"] = round(rec["d1_30"] + bal, 2)
+        elif days_past <= 60:
+            rec["d31_60"] = round(rec["d31_60"] + bal, 2)
+        elif days_past <= 90:
+            rec["d61_90"] = round(rec["d61_90"] + bal, 2)
+        else:
+            rec["d90_plus"] = round(rec["d90_plus"] + bal, 2)
+        rec["total"] = round(rec["total"] + bal, 2)
+
+    rows = sorted(by_vendor.values(), key=lambda r: r["total"], reverse=True)
+    totals = {
+        k: round(sum(r[k] for r in rows), 2)
+        for k in ("current", "d1_30", "d31_60", "d61_90", "d90_plus", "total")
+    }
+    return rows, totals
+
+
+@purchasing_bp.route("/reports/ap-aging")
+@login_required
+def report_ap_aging():
+    raw = request.args.get("as_of")
+    try:
+        as_of = datetime.strptime(raw, "%Y-%m-%d").date() if raw else date.today()
+    except ValueError:
+        as_of = date.today()
+    rows, totals = _ap_aging_data(as_of)
+    return render_template("purchasing/report_ap_aging.html", rows=rows, totals=totals, as_of=as_of)
+
+
+@purchasing_bp.route("/reports/ap-aging/export/<fmt>")
+@login_required
+def report_ap_aging_export(fmt):
+    org = current_user.organization
+    cur = org.currency_code
+    raw = request.args.get("as_of")
+    try:
+        as_of = datetime.strptime(raw, "%Y-%m-%d").date() if raw else date.today()
+    except ValueError:
+        as_of = date.today()
+    rows, totals = _ap_aging_data(as_of)
+    headers = ["Vendor", "Open Bills", f"Current ({cur})", "1–30 Days", "31–60 Days", "61–90 Days", "90+ Days", f"Total Due ({cur})"]
+    subtitle = f"Accounts Payable Aging as of {as_of.strftime('%d %b %Y')}"
+    if fmt == "pdf":
+        orientation = request.args.get("orientation", "").strip().lower() or "landscape"
+        pdf_rows = [
+            [r["vendor"].name, str(r["count"]), f"{r['current']:,.2f}", f"{r['d1_30']:,.2f}",
+             f"{r['d31_60']:,.2f}", f"{r['d61_90']:,.2f}", f"{r['d90_plus']:,.2f}", f"{r['total']:,.2f}"]
+            for r in rows
+        ]
+        pdf_tot = ["Total", str(sum(r["count"] for r in rows)), f"{totals['current']:,.2f}", f"{totals['d1_30']:,.2f}",
+                   f"{totals['d31_60']:,.2f}", f"{totals['d61_90']:,.2f}", f"{totals['d90_plus']:,.2f}", f"{totals['total']:,.2f}"]
+        buf = generate_report_pdf("Accounts Payable Aging", subtitle, headers, pdf_rows, pdf_tot,
+                                  org_name=org.name, orientation=orientation)
+        return send_file(buf, mimetype="application/pdf", as_attachment=True,
+                         download_name=f"ap-aging-{as_of.isoformat()}.pdf")
+    if fmt == "xlsx":
+        xl_rows = [
+            [r["vendor"].name, r["count"], r["current"], r["d1_30"], r["d31_60"], r["d61_90"], r["d90_plus"], r["total"]]
+            for r in rows
+        ]
+        xl_tot = ["Total", sum(r["count"] for r in rows), totals["current"], totals["d1_30"],
+                  totals["d31_60"], totals["d61_90"], totals["d90_plus"], totals["total"]]
+        buf = generate_report_excel("Accounts Payable Aging", subtitle, headers, xl_rows, xl_tot,
+                                    numeric_columns={2, 3, 4, 5, 6, 7}, org_name=org.name)
+        return send_file(buf, mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                         as_attachment=True, download_name=f"ap-aging-{as_of.isoformat()}.xlsx")
+    flash("Unknown export format.", "error")
+    return redirect(url_for("purchasing.report_ap_aging"))
+
+
+# ---------------------------------------------------------------------------
+# Vendor Account Statements (HTML + Branded PDF)
+# ---------------------------------------------------------------------------
+
+def _parse_vendor_stmt_range():
+    today = date.today()
+    start_raw = request.args.get("start")
+    end_raw = request.args.get("end")
+    try:
+        start = datetime.strptime(start_raw, "%Y-%m-%d").date() if start_raw else date(today.year, 1, 1)
+    except ValueError:
+        start = date(today.year, 1, 1)
+    try:
+        end = datetime.strptime(end_raw, "%Y-%m-%d").date() if end_raw else today
+    except ValueError:
+        end = today
+    return start, end
+
+
+def _vendor_statement_data(vendor, start, end):
+    """Builds opening payable balance, chronological vendor ledger transactions in [start, end], and closing balance."""
+    bills = Bill.query.filter(
+        Bill.vendor_id == vendor.id,
+        Bill.status.in_(["open", "partial", "paid"]),
+    ).all()
+
+    events = []
+    for b in bills:
+        events.append({
+            "date": b.bill_date,
+            "order": 0,
+            "ref": b.bill_number,
+            "description": f"Bill {b.bill_number}" + (f" (Ref: {b.reference})" if b.reference else ""),
+            "charge": round(b.total, 2),
+            "credit": 0.0,
+        })
+        if b.settlements:
+            for s in b.settlements:
+                events.append({
+                    "date": s.payment_date,
+                    "order": 1,
+                    "ref": s.reference or b.bill_number,
+                    "description": f"Payment made for {b.bill_number}",
+                    "charge": 0.0,
+                    "credit": round(s.amount, 2),
+                })
+        elif b.status == "paid":
+            events.append({
+                "date": b.paid_date or b.bill_date,
+                "order": 1,
+                "ref": b.bill_number,
+                "description": f"Payment made for {b.bill_number}",
+                "charge": 0.0,
+                "credit": round(b.total, 2),
+            })
+
+    events.sort(key=lambda e: (e["date"], e["order"], e["ref"]))
+    opening = 0.0
+    txs = []
+    for ev in events:
+        delta = ev["charge"] - ev["credit"]
+        if ev["date"] < start:
+            opening = round(opening + delta, 2)
+        elif ev["date"] <= end:
+            prev_bal = txs[-1]["balance"] if txs else opening
+            bal = round(prev_bal + delta, 2)
+            txs.append({**ev, "balance": bal})
+
+    closing = txs[-1]["balance"] if txs else opening
+    total_charges = round(sum(t["charge"] for t in txs), 2)
+    total_credits = round(sum(t["credit"] for t in txs), 2)
+    return opening, txs, closing, total_charges, total_credits
+
+
+@purchasing_bp.route("/vendors/<uuid:vendor_id>/statement")
+@login_required
+def vendor_statement(vendor_id):
+    vendor = Vendor.query.filter_by(id=vendor_id).first_or_404()
+    start, end = _parse_vendor_stmt_range()
+    opening, txs, closing, total_charges, total_credits = _vendor_statement_data(vendor, start, end)
+    return render_template(
+        "purchasing/vendor_statement.html",
+        vendor=vendor, start=start, end=end,
+        opening_balance=opening, transactions=txs, closing_balance=closing,
+        total_charges=total_charges, total_credits=total_credits,
+    )
+
+
+@purchasing_bp.route("/vendors/<uuid:vendor_id>/statement/pdf")
+@login_required
+def vendor_statement_pdf(vendor_id):
+    vendor = Vendor.query.filter_by(id=vendor_id).first_or_404()
+    start, end = _parse_vendor_stmt_range()
+    opening, txs, closing, _, _ = _vendor_statement_data(vendor, start, end)
+    org = current_user.organization
+    buf = generate_statement_pdf(
+        "vendor", vendor, start, end, opening, txs, closing,
+        currency_code=org.currency_code, org_name=org.name,
+    )
+    safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in vendor.name)[:40]
+    return send_file(buf, mimetype="application/pdf", as_attachment=True,
+                     download_name=f"vendor-statement-{safe_name}-{end.isoformat()}.pdf")

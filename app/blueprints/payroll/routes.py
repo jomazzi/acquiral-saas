@@ -9,6 +9,7 @@ from flask_login import login_required, current_user
 from app.extensions import db
 from app.decorators import admin_required
 from app.models.accounting import Account, Project, JournalEntry, JournalLine, bank_overdraft_warning
+from app.models.audit import record_audit
 from app.models.payroll import Employee, PayrollRun, Payslip
 from app.payroll.uk_paye import (
     NI_CATEGORIES,
@@ -594,6 +595,10 @@ def payroll_post(run_id):
                                       description=f"NHF — {run.label}"))
 
     entry_date = run.pay_date or date(run.period_year, run.period_month, 28)
+    lock_err = org.period_lock_error(entry_date)
+    if lock_err:
+        flash(lock_err, "error")
+        return redirect(url_for("payroll.payroll_detail", run_id=run_id))
     entry = JournalEntry(organization_id=org_id, entry_date=entry_date,
                           memo=f"Payroll — {run.label}",
                           source="payroll", created_by=current_user.id, lines=lines)
@@ -603,6 +608,11 @@ def payroll_post(run_id):
     run.bank_account_id = bank_acc.id
     run.exchange_rate = rate
     run.status = "posted"
+    record_audit(
+        "Payroll", "payroll_posted",
+        entity_type="PayrollRun", entity_id=run.id, entity_label=run.label,
+        details=f"Posted payroll run {run.label} ({len(run.payslips)} payslips, gross {t['gross']:,.2f}, net {t['net_pay']:,.2f}) from {bank_acc.code} {bank_acc.name}.",
+    )
     db.session.commit()
     flash(f"Payroll for {run.label} posted to the journal.", "success")
     od_warn = bank_overdraft_warning(bank_acc)

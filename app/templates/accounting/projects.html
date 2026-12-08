@@ -1,35 +1,56 @@
 {% extends "base.html" %}
-{% block title %}Projects{% endblock %}
+{% from "_hints.html" import hint_banner %}
+{% block title %}{{ 'Jobs & Cost Centres' if is_sme_org else 'Projects' }}{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
-  <h3 class="mb-0">Projects</h3>
+  <h3 class="mb-0">{{ 'Jobs & Cost Centres' if is_sme_org else 'Projects' }}</h3>
   <div>
     <a href="{{ url_for('accounting.project_expenses_list') }}" class="btn btn-outline-primary btn-sm"><i class="bi bi-receipt"></i> Expenses</a>
     <a href="{{ url_for('accounting.project_expense_new') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> New Expense</a>
   </div>
 </div>
 
+{{ hint_banner(
+  'projects',
+  'Track job profitability & department budgets' if is_sme_org else 'Track donor grants, restricted funds & project budgets',
+  [
+    'Group revenues and direct expenses by client job, branch, or cost centre to see true margins.' if is_sme_org else 'Link every project to a donor funder and enforce restricted-fund purpose rules automatically.',
+    'Set optional project budgets and line-item limits so overspending is flagged before posting.',
+    'Compare income vs spend across all active jobs in the By Job / Cost Centre report.' if is_sme_org else 'Download funder-ready By Project / Funder reports in PDF and Excel.'
+  ],
+  illustration='projects',
+  actions=[
+    {'label': 'Add Job / Cost Centre' if is_sme_org else 'Add Project', 'focus': 'input[name="name"]', 'icon': 'bi-plus-lg', 'btn_class': 'btn-primary'},
+    {'label': 'By Job Report' if is_sme_org else 'By Project Report', 'href': url_for('accounting.report_by_project'), 'icon': 'bi-bar-chart', 'btn_class': 'btn-outline-secondary'}
+  ],
+  is_empty=(projects|length == 0)
+) }}
+
 <div class="row g-3">
   <div class="col-md-5">
     <div class="card card-metric p-3">
-      <h6>Add Project</h6>
+      <h6>{{ 'Add Job / Cost Centre' if is_sme_org else 'Add Project' }}</h6>
       <form method="post">
         <div class="mb-2">
-          <input type="text" name="name" class="form-control" placeholder="Project name" required>
+          <input type="text" name="name" class="form-control" placeholder="{{ 'Job, branch, or department name' if is_sme_org else 'Project name' }}" required>
         </div>
+        {% if not is_sme_org %}
         <div class="mb-2">
           <select name="funder_id" class="form-select">
             <option value="">— No funder / unrestricted —</option>
             {% for f in funders %}<option value="{{ f.id }}">{{ f.display_label }}{% if f.is_restricted %} [Restricted: {{ f.restricted_purpose or 'Purpose' }}]{% endif %}</option>{% endfor %}
           </select>
         </div>
+        {% endif %}
         <div class="mb-2">
-          <input type="text" name="purpose" class="form-control" placeholder="Program purpose / sector (e.g. Education, Water &amp; Sanitation)">
+          <input type="text" name="purpose" class="form-control" placeholder="{{ 'Department / client / category (optional)' if is_sme_org else 'Program purpose / sector (e.g. Education, Water &amp; Sanitation)' }}">
         </div>
+        {% if not is_sme_org %}
         <div class="mb-2 form-check">
           <input type="checkbox" name="is_restricted" class="form-check-input" id="projRestricted">
           <label class="form-check-label small" for="projRestricted">Restricted to funder's approved purpose</label>
         </div>
+        {% endif %}
         <div class="mb-2">
           <label class="form-label small">Budget ({{ currency_sym }})</label>
           <input type="number" step="0.01" name="budget" class="form-control">
@@ -44,29 +65,39 @@
             <input type="date" name="end_date" class="form-control">
           </div>
         </div>
-        <button class="btn btn-primary btn-sm">Add Project</button>
+        <button class="btn btn-primary btn-sm">{{ 'Add Job / Cost Centre' if is_sme_org else 'Add Project' }}</button>
       </form>
     </div>
   </div>
   <div class="col-md-7">
     <div class="card card-metric p-3">
       <table class="table table-sm mb-0 align-middle">
-        <thead><tr><th>Project</th><th>Purpose</th><th>Funder</th><th class="text-right">Budget</th><th></th></tr></thead>
+        <thead>
+          <tr>
+            <th>{{ 'Job / Cost Centre' if is_sme_org else 'Project' }}</th>
+            <th>{{ 'Department / Notes' if is_sme_org else 'Purpose' }}</th>
+            {% if not is_sme_org %}<th>Funder</th>{% endif %}
+            <th class="text-right">Budget</th>
+            <th></th>
+          </tr>
+        </thead>
         <tbody>
           {% for p in projects %}
           <tr>
             <td>
               {{ p.name }}
-              {% if p.is_restricted %}<span class="badge bg-info text-dark ms-1">Restricted</span>
-              {% elif not p.funder %}<span class="badge bg-warning text-dark ms-1">unrestricted</span>{% endif %}
+              {% if not is_sme_org %}
+                {% if p.is_restricted %}<span class="badge bg-info text-dark ms-1">Restricted</span>
+                {% elif not p.funder %}<span class="badge bg-warning text-dark ms-1">unrestricted</span>{% endif %}
+              {% endif %}
             </td>
             <td class="small text-muted">{{ p.purpose or '—' }}</td>
-            <td>{{ p.funder.display_label if p.funder else '—' }}</td>
+            {% if not is_sme_org %}<td>{{ p.funder.display_label if p.funder else '—' }}</td>{% endif %}
             <td class="text-right">{{ "{}{:,.0f}".format(currency_sym, p.budget) if p.budget else '—' }}</td>
             <td class="text-end">{% if current_user.is_admin %}<a href="{{ url_for('accounting.project_edit', project_id=p.id) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>{% endif %}</td>
           </tr>
           {% else %}
-          <tr><td colspan="5" class="text-muted">No projects yet.</td></tr>
+          <tr><td colspan="{{ 4 if is_sme_org else 5 }}" class="text-muted">{{ 'No jobs or cost centres yet.' if is_sme_org else 'No projects yet.' }}</td></tr>
           {% endfor %}
         </tbody>
       </table>

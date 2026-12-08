@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Audit Trail{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div>
+    <div class="small text-uppercase fw-bold text-muted">{{ org_name }}</div>
+    <h3 class="mb-0"><i class="bi bi-shield-check me-1"></i> Audit Trail</h3>
+  </div>
+  <div class="d-flex gap-2 flex-wrap d-print-none">
+    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="printReport('landscape')">
+      <i class="bi bi-printer me-1"></i> Print (Landscape)
+    </button>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('governance.audit_trail_export', fmt='pdf', orientation='landscape', **filters) }}">
+      <i class="bi bi-file-earmark-pdf me-1"></i> PDF (Landscape)
+    </a>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('governance.audit_trail_export', fmt='xlsx', **filters) }}">
+      <i class="bi bi-file-earmark-excel me-1"></i> Excel
+    </a>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('governance.audit_trail_export', fmt='csv', **filters) }}">
+      <i class="bi bi-filetype-csv me-1"></i> CSV
+    </a>
+  </div>
+</div>
+
+<!-- Cryptographic SHA-256 Chain Status Banner -->
+<div class="alert {{ 'alert-success' if chain_ok else 'alert-danger' }} d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 small mb-3">
+  <div>
+    <i class="bi {{ 'bi-patch-check-fill' if chain_ok else 'bi-exclamation-triangle-fill' }} me-1"></i>
+    <strong>SHA-256 Integrity Check:</strong> {{ chain_msg }}
+  </div>
+  <span class="badge {{ 'bg-success' if chain_ok else 'bg-danger' }}">
+    {{ total_chain_count }} immutable {{ 'entry' if total_chain_count == 1 else 'entries' }}
+  </span>
+</div>
+
+<!-- Filters -->
+<form method="get" class="card card-metric p-3 mb-3 d-print-none">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-2">
+      <label class="form-label small mb-0">From</label>
+      <input type="date" name="start" value="{{ filters.start }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-0">To</label>
+      <input type="date" name="end" value="{{ filters.end }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-0">Module</label>
+      <select name="module" class="form-select form-select-sm">
+        <option value="">All modules</option>
+        {% for m in modules %}
+        <option value="{{ m }}" {% if filters.module == m %}selected{% endif %}>{{ m }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-0">User</label>
+      <select name="username" class="form-select form-select-sm">
+        <option value="">All users</option>
+        {% for u in users %}
+        <option value="{{ u.username }}" {% if filters.username == u.username %}selected{% endif %}>{{ u.username }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-0">Search</label>
+      <input type="text" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Record, action, detail...">
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+      <button class="btn btn-sm btn-primary flex-grow-1">Filter</button>
+      <a href="{{ url_for('governance.audit_trail') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+    </div>
+  </div>
+</form>
+
+<!-- Audit Table -->
+<div class="card card-metric p-3">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Timestamp (UTC)</th>
+          <th>User</th>
+          <th>Module</th>
+          <th>Action</th>
+          <th>Record</th>
+          <th>Details</th>
+          <th>IP</th>
+          <th>SHA-256</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for l in logs %}
+        <tr>
+          <td class="text-nowrap small">{{ l.timestamp.strftime('%Y-%m-%d %H:%M:%S') if l.timestamp else '—' }}</td>
+          <td class="small">
+            <strong>{{ l.username or 'system' }}</strong>
+            {% if l.user_role %}<div class="text-muted" style="font-size:0.72rem;">{{ l.user_role }}</div>{% endif %}
+          </td>
+          <td><span class="badge bg-light text-dark border">{{ l.module }}</span></td>
+          <td class="small fw-semibold">{{ l.action }}</td>
+          <td class="small">{{ l.entity_label or l.entity_type or '—' }}</td>
+          <td class="small">
+            {{ l.details or '—' }}
+            {% if l.changes_json %}
+            <details class="mt-1">
+              <summary class="text-muted" style="cursor:pointer; font-size:0.74rem;">View change diff</summary>
+              <pre class="bg-light p-2 rounded mt-1 mb-0" style="font-size:0.72rem; max-width:340px; white-space:pre-wrap;">{{ l.changes_json }}</pre>
+            </details>
+            {% endif %}
+          </td>
+          <td class="small text-muted text-nowrap">{{ l.ip_address or '—' }}</td>
+          <td class="font-monospace text-muted small" title="{{ l.current_hash }}">
+            {{ l.current_hash[:8] }}&hellip;{{ l.current_hash[-4:] }}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-muted text-center py-3">No audit entries match the current filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

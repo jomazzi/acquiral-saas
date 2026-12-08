@@ -1,18 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Project Expenses{% endblock %}
+{% block title %}{{ 'Direct Expenses' if is_sme_org else 'Project Expenses' }}{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
   <div>
-    <h3 class="mb-0">Project Expenses, Fund Restrictions &amp; Budget Controls</h3>
-    <div class="small text-muted">Requirements B-01 &amp; C-02: Restricted funds and project/line budgets are enforced before posting to the General Ledger.</div>
+    <h3 class="mb-0">{{ 'Direct Expenses & Budget Controls' if is_sme_org else 'Project Expenses, Fund Restrictions & Budget Controls' }}</h3>
+    <div class="small text-muted">{{ 'Record direct cash/bank expenses against jobs or cost centres with optional budget checks before posting.' if is_sme_org else 'Requirements B-01 & C-02: Restricted funds and project/line budgets are enforced before posting to the General Ledger.' }}</div>
   </div>
   <div>
-    <a href="{{ url_for('accounting.projects') }}" class="btn btn-outline-secondary btn-sm">Back to Projects</a>
+    <a href="{{ url_for('accounting.projects') }}" class="btn btn-outline-secondary btn-sm">{{ 'Back to Jobs / Cost Centres' if is_sme_org else 'Back to Projects' }}</a>
     <a href="{{ url_for('accounting.project_expense_new') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> New expense</a>
   </div>
 </div>
 
-{% if funders %}
+{% if funders and not is_sme_org %}
 <div class="row g-2 mb-4">
   {% for f in funders %}
   <div class="col-md-4">
@@ -48,10 +48,10 @@
         <tr>
           <th>Date</th>
           <th>Preparer</th>
-          <th>Fund</th>
-          <th>Project</th>
+          {% if not is_sme_org %}<th>Fund</th>{% endif %}
+          <th>{{ 'Job / Cost Centre' if is_sme_org else 'Project' }}</th>
           <th class="text-end">Amount</th>
-          <th>Restriction Violation &amp; Justification</th>
+          <th>{{ 'Budget Alert & Justification' if is_sme_org else 'Restriction Violation & Justification' }}</th>
           <th>Dual-Control Action</th>
         </tr>
       </thead>
@@ -60,7 +60,7 @@
         <tr>
           <td>{{ e.expense_date }}</td>
           <td>{{ e.preparer.full_name or e.preparer.username }}</td>
-          <td>{{ e.funder.display_label if e.funder else '—' }}</td>
+          {% if not is_sme_org %}<td>{{ e.funder.display_label if e.funder else '—' }}</td>{% endif %}
           <td>{{ e.project.name }}</td>
           <td class="text-end fw-bold text-danger">{{ currency_sym }}{{ "{:,.2f}".format(e.amount) }}</td>
           <td class="small">
@@ -97,8 +97,8 @@
         <tr>
           <th>Date</th>
           <th>Description</th>
-          <th>Project</th>
-          <th>Fund</th>
+          <th>{{ 'Job / Cost Centre' if is_sme_org else 'Project' }}</th>
+          {% if not is_sme_org %}<th>Fund</th>{% endif %}
           <th>Expense Account</th>
           <th class="text-end">Amount</th>
           <th>Status</th>
@@ -110,7 +110,7 @@
           <td>{{ e.expense_date }}</td>
           <td>{{ e.description }}</td>
           <td>{{ e.project.name }}</td>
-          <td>{{ e.funder.display_label if e.funder else 'Unrestricted' }}</td>
+          {% if not is_sme_org %}<td>{{ e.funder.display_label if e.funder else 'Unrestricted' }}</td>{% endif %}
           <td class="small">{{ e.expense_account.code }} {{ e.expense_account.name }}</td>
           <td class="text-end fw-semibold">{{ currency_sym }}{{ "{:,.2f}".format(e.amount) }}</td>
           <td>
@@ -126,7 +126,7 @@
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="7" class="text-muted">No project expenses recorded yet.</td></tr>
+        <tr><td colspan="{{ 6 if is_sme_org else 7 }}" class="text-muted">{{ 'No direct expenses recorded yet.' if is_sme_org else 'No project expenses recorded yet.' }}</td></tr>
         {% endfor %}
       </tbody>
     </table>

@@ -71,7 +71,12 @@ def _plan_cards():
             s = (m["list_minor"] * 12 - a["net_minor"]) if m and a else 0
             saving[cur] = plans.format_money(s, cur, minor=True) if s > 0 else None
         cards.append({"key": key, "name": p["name"], "tagline": p["tagline"],
-                      "feature_list": p["feature_list"], "max_users": p["max_users"],
+                      "sme_tagline": p.get("sme_tagline", p["tagline"]),
+                      "ngo_tagline": p.get("ngo_tagline", p["tagline"]),
+                      "feature_list": p["feature_list"],
+                      "sme_feature_list": p.get("sme_feature_list", p["feature_list"]),
+                      "ngo_feature_list": p.get("ngo_feature_list", p["feature_list"]),
+                      "max_users": p["max_users"],
                       "prices": prices, "listed": listed, "was": was, "off": off, "saving": saving,
                       "bonus": bonus})
     return cards
@@ -106,8 +111,20 @@ def _quote_table(org):
 
 @billing_bp.route("/pricing")
 def pricing():
+    pkg = (request.args.get("package") or "").strip().lower()
+    if pkg not in ("sme", "ngo"):
+        if current_user.is_authenticated and current_user.organization:
+            pkg = "sme" if current_user.organization.is_sme else "ngo"
+        else:
+            pkg = "sme"
+    cur_list = quotes.sellable_currencies()
+    default_cur = cur_list[0] if cur_list else "NGN"
+    if current_user.is_authenticated and current_user.organization and current_user.organization.is_uk:
+        cur_list = [c for c in plans.UK_CURRENCIES if c in cur_list] or [c for c in cur_list if c != "NGN"] or cur_list
+        default_cur = "GBP" if "GBP" in cur_list else cur_list[0]
     return render_template("billing/pricing.html", cards=_plan_cards(), features=plans.FEATURES,
-                           trial_days=plans.TRIAL_DAYS, currencies=quotes.sellable_currencies(),
+                           trial_days=plans.TRIAL_DAYS, currencies=cur_list,
+                           default_currency=default_cur, default_package=pkg,
                            campaign=quotes.banner(), bonus=quotes.bonus_banner())
 
 @billing_bp.app_context_processor

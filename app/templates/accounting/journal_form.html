@@ -22,10 +22,10 @@
   <table class="table table-sm" id="lines-table">
     <thead>
       <tr>
-        <th style="width:20%">Account</th>
-        <th style="width:13%">Project</th>
-        <th style="width:13%">Fund</th>
-        <th style="width:16%">Description</th>
+        <th style="width:{{ '25%' if is_sme_org else '20%' }}">Account</th>
+        <th style="width:{{ '16%' if is_sme_org else '13%' }}">{{ 'Job / Cost Centre' if is_sme_org else 'Project' }}</th>
+        {% if not is_sme_org %}<th style="width:13%">Fund</th>{% endif %}
+        <th style="width:{{ '21%' if is_sme_org else '16%' }}">Description</th>
         <th style="width:10%">Debit</th>
         <th style="width:10%">Credit</th>
         <th style="width:9%">Rate (→{{ currency_sym }})</th>
@@ -46,13 +46,16 @@
             <option value=""></option>
             {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
           </select>
+          {% if is_sme_org %}<input type="hidden" name="funder_id[]" value="">{% endif %}
         </td>
+        {% if not is_sme_org %}
         <td>
           <select name="funder_id[]" class="form-select form-select-sm">
             <option value=""></option>
             {% for f in funders %}<option value="{{ f.id }}">{{ f.display_label }}{% if f.is_restricted %} [Restricted]{% endif %}</option>{% endfor %}
           </select>
         </td>
+        {% endif %}
         <td><input type="text" name="description[]" class="form-control form-control-sm"></td>
         <td><input type="number" step="0.01" name="debit[]" class="form-control form-control-sm debit-input"></td>
         <td><input type="number" step="0.01" name="credit[]" class="form-control form-control-sm credit-input"></td>

@@ -36,7 +36,7 @@
             <i class="bi bi-bank {{ 'text-fx-account' if a.currency != base_currency else 'text-muted' }}" title="{{ 'Cash/bank account (foreign currency)' if a.currency != base_currency else 'Cash/bank account' }}"></i>
             {% endif %}
             {% if a.is_cash_or_bank and bal < 0 %}
-            <span class="badge bg-danger ms-1" title="This bank/cash account has a negative balance (overdrawn). Post a Grant Deposit or Opening Balance if cash was received.">Overdrawn</span>
+            <span class="badge bg-danger ms-1" title="{{ 'This bank/cash account has a negative balance (overdrawn). Post a Deposit or Opening Balance if cash was received.' if is_sme_org else 'This bank/cash account has a negative balance (overdrawn). Post a Grant Deposit or Opening Balance if cash was received.' }}">Overdrawn</span>
             {% endif %}
             {% if a.is_cash_or_bank and (a.account_number or a.bank_branch) %}
             <div class="small text-muted">

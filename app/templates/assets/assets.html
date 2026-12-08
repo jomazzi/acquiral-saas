@@ -1,10 +1,27 @@
 {% extends "base.html" %}
+{% from "_hints.html" import hint_banner %}
 {% block title %}Fixed Assets{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h3>Fixed Assets</h3>
   <a href="{{ url_for('assets.asset_new') }}" class="btn btn-primary btn-sm">+ New Asset</a>
 </div>
+
+{{ hint_banner(
+  'assets',
+  'Track equipment, vehicles & automatic depreciation',
+  [
+    'Register computers, furniture, machinery, and vehicles with purchase cost, salvage value, and useful life.',
+    'Post monthly straight-line depreciation entries straight to your journal in one click.',
+    'Export a complete Asset Register (PDF & Excel) showing Net Book Value for year-end audits.'
+  ],
+  illustration='assets',
+  actions=[
+    {'label': 'Register New Asset', 'href': url_for('assets.asset_new'), 'icon': 'bi-plus-lg', 'btn_class': 'btn-primary'},
+    {'label': 'Asset Register Report', 'href': url_for('assets.report_asset_register'), 'icon': 'bi-file-earmark-spreadsheet', 'btn_class': 'btn-outline-secondary'}
+  ],
+  is_empty=(assets|length == 0)
+) }}
 
 <div class="row g-3 mb-3">
   <div class="col-md-4">
@@ -41,7 +58,7 @@
 
 <div class="card card-metric p-3">
   <table class="table table-sm">
-    <thead><tr><th>Asset</th><th>Category</th><th>Project</th><th class="text-right">Cost</th><th class="text-right">Acc. Dep.</th><th class="text-right">NBV</th><th>Status</th><th></th></tr></thead>
+    <thead><tr><th>Asset</th><th>Category</th><th>{{ 'Department / Job' if is_sme_org else 'Project' }}</th><th class="text-right">Cost</th><th class="text-right">Acc. Dep.</th><th class="text-right">NBV</th><th>Status</th><th></th></tr></thead>
     <tbody>
       {% for r in rows %}
       <tr>

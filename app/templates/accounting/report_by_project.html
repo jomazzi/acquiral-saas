@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% block title %}Report by Project{% endblock %}
+{% block title %}{{ 'Report by Job / Cost Centre' if is_sme_org else 'Report by Project' }}{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center flex-wrap mb-3">
   <div>
     <div class="small text-uppercase fw-bold text-muted">{{ org_name }}</div>
-    <h3 class="mb-0">Income &amp; Expense by Project / Funder</h3>
+    <h3 class="mb-0">{{ 'Profit & Loss by Job / Cost Centre' if is_sme_org else 'Income & Expense by Project / Funder' }}</h3>
   </div>
   <div class="d-flex gap-2 flex-wrap d-print-none">
     <div class="btn-group btn-group-sm">
@@ -52,12 +52,13 @@
   <table class="table table-sm">
     <thead>
       <tr>
-        <th>Project</th><th>Funder</th>
-        <th class="text-right">Income</th><th class="text-right">Expense</th>
-        <th class="text-right">Net</th><th class="text-right">Budget</th>
-        <th class="text-right text-warning">Encumbered (POs)</th>
+        <th>{{ 'Job / Cost Centre' if is_sme_org else 'Project' }}</th>
+        {% if not is_sme_org %}<th>Funder</th>{% endif %}
+        <th class="text-right">{{ 'Revenue' if is_sme_org else 'Income' }}</th><th class="text-right">Expense</th>
+        <th class="text-right">{{ 'Net Profit' if is_sme_org else 'Net' }}</th><th class="text-right">Budget</th>
+        <th class="text-right text-warning">{{ 'Committed (POs)' if is_sme_org else 'Encumbered (POs)' }}</th>
         <th class="text-right text-success">Available Balance</th>
-        <th class="text-right border-left text-muted">Prior Yr Income</th>
+        <th class="text-right border-left text-muted">Prior Yr {{ 'Revenue' if is_sme_org else 'Income' }}</th>
         <th class="text-right text-muted">Prior Yr Expense</th>
         <th class="text-right text-muted">Prior Yr Net</th>
       </tr>
@@ -66,7 +67,7 @@
       {% for s in summaries %}
       <tr>
         <td>{{ s.project.name }}</td>
-        <td>{{ s.funder.name if s.funder else '—' }}</td>
+        {% if not is_sme_org %}<td>{{ s.funder.name if s.funder else '—' }}</td>{% endif %}
         <td class="text-right">{{ "{:,.2f}".format(s.income) }}</td>
         <td class="text-right">{{ "{:,.2f}".format(s.expense) }}</td>
         <td class="text-right {{ 'text-success' if s.net >= 0 else 'text-danger' }}">{{ "{:,.2f}".format(s.net) }}</td>
@@ -78,7 +79,7 @@
         <td class="text-right text-muted">{{ "{:,.2f}".format(s.prior_net) }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="11" class="text-muted">No projects yet.</td></tr>
+      <tr><td colspan="{{ 10 if is_sme_org else 11 }}" class="text-muted">{{ 'No jobs or cost centres yet.' if is_sme_org else 'No projects yet.' }}</td></tr>
       {% endfor %}
     </tbody>
   </table>

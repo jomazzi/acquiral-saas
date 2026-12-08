@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Statement of Cash Flows{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap mb-3">
+  <div>
+    <div class="small text-uppercase fw-bold text-muted">{{ org_name }}</div>
+    <h3 class="mb-0">Statement of Cash Flows</h3>
+  </div>
+  <div class="d-flex gap-2 flex-wrap d-print-none">
+    <div class="btn-group btn-group-sm">
+      <button type="button" class="btn btn-outline-secondary" onclick="printReport('portrait')">
+        <i class="bi bi-printer me-1"></i> Print
+      </button>
+      <button type="button" class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+        <span class="visually-hidden">Print options</span>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><button type="button" class="dropdown-item" onclick="printReport('portrait')">Print Portrait</button></li>
+        <li><button type="button" class="dropdown-item" onclick="printReport('landscape')">Print Landscape</button></li>
+      </ul>
+    </div>
+    <div class="btn-group btn-group-sm">
+      <a class="btn btn-outline-secondary" href="{{ url_for('accounting.report_cash_flow_export', fmt='pdf', orientation='portrait', start=start.isoformat(), end=end.isoformat()) }}"><i class="bi bi-file-earmark-pdf me-1"></i> Download PDF</a>
+      <button type="button" class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+        <span class="visually-hidden">PDF orientation</span>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        <li><a class="dropdown-item" href="{{ url_for('accounting.report_cash_flow_export', fmt='pdf', orientation='portrait', start=start.isoformat(), end=end.isoformat()) }}">PDF Portrait</a></li>
+        <li><a class="dropdown-item" href="{{ url_for('accounting.report_cash_flow_export', fmt='pdf', orientation='landscape', start=start.isoformat(), end=end.isoformat()) }}">PDF Landscape</a></li>
+      </ul>
+    </div>
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('accounting.report_cash_flow_export', fmt='xlsx', start=start.isoformat(), end=end.isoformat()) }}"><i class="bi bi-file-earmark-excel me-1"></i> Download Excel</a>
+  </div>
+</div>
+
+<form method="get" class="d-flex align-items-end gap-2 mb-3 flex-wrap d-print-none">
+  <div>
+    <label class="form-label small mb-0">From</label>
+    <input type="date" name="start" value="{{ start.isoformat() }}" class="form-control form-control-sm">
+  </div>
+  <div>
+    <label class="form-label small mb-0">To</label>
+    <input type="date" name="end" value="{{ end.isoformat() }}" class="form-control form-control-sm">
+  </div>
+  <button class="btn btn-sm btn-primary">Apply</button>
+</form>
+
+<div class="small text-muted mb-3">
+  IAS 7 Direct Method for period <strong>{{ start.strftime('%d %b %Y') }}</strong> to <strong>{{ end.strftime('%d %b %Y') }}</strong> ({{ currency_sym }} {{ currency_name }}).
+  {% if data.reconciled %}
+  <span class="badge bg-success ms-1"><i class="bi bi-check-circle me-1"></i>Reconciled to GL Cash &amp; Bank</span>
+  {% endif %}
+</div>
+
+<div class="card card-metric p-4">
+  <table class="table table-sm mb-0 align-middle">
+    <thead>
+      <tr>
+        <th>Cash Flow Activity</th>
+        <th class="text-end">Amount ({{ currency_sym }})</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="table-light fw-bold"><td colspan="2">Operating Activities</td></tr>
+      {% for lbl, val in data.operating_rows %}
+      <tr>
+        <td class="ps-4">{{ lbl }}</td>
+        <td class="text-end {{ 'text-danger' if val < 0 else '' }}">{{ "{:,.2f}".format(val) }}</td>
+      </tr>
+      {% else %}
+      <tr><td class="ps-4 text-muted" colspan="2">No operating cash flows in this period.</td></tr>
+      {% endfor %}
+      <tr class="fw-semibold border-top">
+        <td>Net Cash from Operating Activities</td>
+        <td class="text-end">{{ "{:,.2f}".format(data.net_operating) }}</td>
+      </tr>
+
+      <tr class="table-light fw-bold"><td colspan="2" class="pt-3">Investing Activities</td></tr>
+      {% for lbl, val in data.investing_rows %}
+      <tr>
+        <td class="ps-4">{{ lbl }}</td>
+        <td class="text-end {{ 'text-danger' if val < 0 else '' }}">{{ "{:,.2f}".format(val) }}</td>
+      </tr>
+      {% else %}
+      <tr><td class="ps-4 text-muted" colspan="2">No investing cash flows in this period.</td></tr>
+      {% endfor %}
+      <tr class="fw-semibold border-top">
+        <td>Net Cash from Investing Activities</td>
+        <td class="text-end">{{ "{:,.2f}".format(data.net_investing) }}</td>
+      </tr>
+
+      <tr class="table-light fw-bold"><td colspan="2" class="pt-3">Financing Activities</td></tr>
+      {% for lbl, val in data.financing_rows %}
+      <tr>
+        <td class="ps-4">{{ lbl }}</td>
+        <td class="text-end {{ 'text-danger' if val < 0 else '' }}">{{ "{:,.2f}".format(val) }}</td>
+      </tr>
+      {% else %}
+      <tr><td class="ps-4 text-muted" colspan="2">No financing cash flows in this period.</td></tr>
+      {% endfor %}
+      <tr class="fw-semibold border-top">
+        <td>Net Cash from Financing Activities</td>
+        <td class="text-end">{{ "{:,.2f}".format(data.net_financing) }}</td>
+      </tr>
+
+      <tr class="fw-bold border-top table-light">
+        <td class="pt-3">Net Increase / (Decrease) in Cash &amp; Cash Equivalents</td>
+        <td class="text-end pt-3">{{ currency_sym }}{{ "{:,.2f}".format(data.net_change) }}</td>
+      </tr>
+      <tr>
+        <td>Opening Cash &amp; Bank Balance</td>
+        <td class="text-end">{{ currency_sym }}{{ "{:,.2f}".format(data.opening_cash) }}</td>
+      </tr>
+      <tr class="fw-bold fs-6 table-warning">
+        <td>Closing Cash &amp; Bank Balance (as of {{ end.strftime('%d %b %Y') }})</td>
+        <td class="text-end">{{ currency_sym }}{{ "{:,.2f}".format(data.closing_cash) }}</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% from "_hints.html" import hint_banner %}
+{% block title %}Governance &amp; Backup{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div>
+    <div class="small text-uppercase fw-bold text-muted">{{ org_name }}</div>
+    <h3 class="mb-0"><i class="bi bi-shield-lock me-1"></i> Admin Governance, Period Lock &amp; Backup</h3>
+  </div>
+  <a href="{{ url_for('governance.audit_trail') }}" class="btn btn-sm btn-outline-primary">
+    <i class="bi bi-shield-check me-1"></i> Open Audit Trail ({{ total_chain_count }})
+  </a>
+</div>
+
+{{ hint_banner(
+  'governance',
+  'Stay audit-ready with period locks & tamper-proof backups',
+  [
+    'Lock closed financial periods so nobody can accidentally backdate or alter reconciled books.',
+    'Download a password-verified full organisation backup (.zip) with SHA-256 checksums and Excel ledgers.',
+    'Verify any saved backup archive or inspect the cryptographically chained Audit Trail anytime.'
+  ],
+  illustration='governance',
+  actions=[
+    {'label': 'Open Audit Trail', 'href': url_for('governance.audit_trail'), 'icon': 'bi-shield-check', 'btn_class': 'btn-primary'},
+    {'label': 'Branding & Theme', 'href': url_for('governance.branding_settings'), 'icon': 'bi-palette', 'btn_class': 'btn-outline-secondary'}
+  ],
+  is_empty=False
+) }}
+
+<div class="row g-3 mb-4">
+  <!-- 1. Full Organisation Backup -->
+  <div class="col-lg-6">
+    <div class="card card-metric p-4 h-100">
+      <h6 class="mb-2"><i class="bi bi-cloud-arrow-down me-1"></i> Full Organisation Backup (.zip)</h6>
+      <p class="small text-muted">
+        Download a complete, tamper-evident backup archive for <strong>{{ org.name }}</strong> containing:
+      </p>
+      <ul class="small text-muted mb-3">
+        <li><code>data.json</code> — full structured database snapshot (all accounts, journals, invoices, bills, POs, payroll, assets, bank reconciliations, users &amp; audit trail)</li>
+        <li><code>spreadsheets/</code> — ready-to-open Excel workbooks for accountants &amp; auditors</li>
+        <li><code>attachments/</code> — all uploaded journal receipts &amp; supporting documents</li>
+        <li><code>manifest.json</code> — SHA-256 checksums for every file in the archive</li>
+      </ul>
+      <form method="post" action="{{ url_for('governance.download_backup') }}">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="admin_pw">Confirm Administrator Password</label>
+          <input type="password" name="admin_password" id="admin_pw" class="form-control" required autocomplete="current-password" placeholder="Enter your password to authorise backup">
+        </div>
+        <button class="btn btn-primary">
+          <i class="bi bi-download me-1"></i> Download Full Backup (.zip)
+        </button>
+      </form>
+      <div class="form-text mt-2">Every backup download is permanently recorded in the SHA-256 Audit Trail.</div>
+    </div>
+  </div>
+
+  <!-- 2. Verify Backup Integrity -->
+  <div class="col-lg-6">
+    <div class="card card-metric p-4 h-100">
+      <h6 class="mb-2"><i class="bi bi-patch-check me-1"></i> Verify Backup Archive Integrity</h6>
+      <p class="small text-muted">
+        Upload any previously downloaded Acquiral <code>.zip</code> backup to verify its SHA-256 checksums and confirm no file has been modified or corrupted.
+      </p>
+      <form method="post" action="{{ url_for('governance.verify_backup') }}" enctype="multipart/form-data">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="backup_file">Select Backup ZIP</label>
+          <input type="file" name="backup_file" id="backup_file" class="form-control" accept=".zip" required>
+        </div>
+        <button class="btn btn-outline-primary">
+          <i class="bi bi-shield-check me-1"></i> Verify SHA-256 Checksums
+        </button>
+      </form>
+      {% if verify_result %}
+      <div class="alert {{ 'alert-success' if verify_result.ok else 'alert-danger' }} small mt-3 mb-0">
+        <strong>{{ 'Valid Backup Archive:' if verify_result.ok else 'Verification Failed:' }}</strong>
+        {{ verify_result.message }}
+        {% if verify_result.manifest %}
+        <div class="mt-1 text-muted">
+          Exported: {{ verify_result.manifest.exported_at }} by {{ verify_result.manifest.exported_by }}
+          &middot; Attachments: {{ verify_result.manifest.attachments_included }}
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <!-- 3. Accounting Period Lock (Closing Date) -->
+  <div class="col-lg-6">
+    <div class="card card-metric p-4 h-100">
+      <h6 class="mb-2"><i class="bi bi-lock me-1"></i> Accounting Period Lock (Closing Date)</h6>
+      <p class="small text-muted">
+        Prevent anyone from posting, editing, or deleting journals, bills, invoices, payroll, or assets dated on or before your closed financial period.
+      </p>
+      {% if org.books_locked_until %}
+      <div class="alert alert-warning py-2 small mb-3">
+        <i class="bi bi-lock-fill me-1"></i> Books are currently <strong>locked through {{ org.books_locked_until.strftime('%d %b %Y') }}</strong>.
+      </div>
+      {% else %}
+      <div class="alert alert-light border py-2 small mb-3 text-muted">
+        <i class="bi bi-unlock me-1"></i> Books are currently <strong>unlocked</strong> (all dates open).
+      </div>
+      {% endif %}
+      <form method="post" action="{{ url_for('governance.update_period_lock') }}" class="d-flex flex-wrap gap-2 align-items-end">
+        <div class="flex-grow-1">
+          <label class="form-label small mb-1">Lock books through date</label>
+          <input type="date" name="books_locked_until" class="form-control form-control-sm" value="{{ org.books_locked_until.isoformat() if org.books_locked_until else '' }}">
+        </div>
+        <button class="btn btn-sm btn-primary" name="action" value="set">Lock Period</button>
+        {% if org.books_locked_until %}
+        <button class="btn btn-sm btn-outline-danger" name="action" value="clear" formnovalidate onclick="return confirm('Unlock closed accounting periods?');">Unlock</button>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. Workspace Mode (NGO vs SME) -->
+  <div class="col-lg-6">
+    <div class="card card-metric p-4 h-100">
+      <h6 class="mb-2"><i class="bi bi-sliders me-1"></i> Workspace Mode (NGO / Charity vs SME / Business)</h6>
+      <p class="small text-muted">
+        Adapts navigation, report labels (<em>Income Statement / Surplus</em> vs <em>Profit &amp; Loss / Net Profit</em>), and Purchase Order rules for your organisation type.
+      </p>
+      <form method="post" action="{{ url_for('governance.update_org_mode') }}">
+        <div class="row g-2 mb-3">
+          {% for key, info in org_types.items() %}
+          <div class="col-6">
+            <input type="radio" class="btn-check" name="org_type" id="mode-{{ key }}" value="{{ key }}"
+                   {% if (org.org_type or 'ngo') == key %}checked{% endif %}>
+            <label class="btn btn-outline-primary w-100 text-start py-2 px-3" for="mode-{{ key }}">
+              <div class="fw-bold small">{{ info.label }}</div>
+              <div class="text-muted" style="font-size:0.72rem;">{{ info.description }}</div>
+            </label>
+          </div>
+          {% endfor %}
+        </div>
+        <button class="btn btn-sm btn-primary">Save Workspace Mode</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 5. Backup Download History -->
+<div class="card card-metric p-3">
+  <h6 class="mb-2"><i class="bi bi-clock-history me-1"></i> Backup History</h6>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Timestamp (UTC)</th>
+          <th>Administrator</th>
+          <th>IP Address</th>
+          <th>Details</th>
+          <th>Audit Hash</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in backup_history %}
+        <tr>
+          <td class="small text-nowrap">{{ b.timestamp.strftime('%Y-%m-%d %H:%M:%S') if b.timestamp else '—' }}</td>
+          <td class="small fw-semibold">{{ b.username }}</td>
+          <td class="small text-muted">{{ b.ip_address or '—' }}</td>
+          <td class="small">{{ b.details }}</td>
+          <td class="font-monospace small text-muted">{{ b.current_hash[:10] }}&hellip;</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-muted small">No backups have been downloaded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

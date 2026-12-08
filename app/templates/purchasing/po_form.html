@@ -4,7 +4,7 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
   <div>
     <h3 class="mb-0">New Purchase Order</h3>
-    <p class="text-muted small mb-0">Create a requisition to encumber funds against a project budget.</p>
+    <p class="text-muted small mb-0">{{ 'Create a supplier purchase order with optional job or department budget tracking.' if is_sme_org else 'Create a requisition to encumber funds against a project budget.' }}</p>
   </div>
   <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('purchasing.purchase_orders_list') }}">
     <i class="bi bi-arrow-left me-1"></i> Back to PO List
@@ -28,9 +28,9 @@
             </select>
           </div>
           <div class="col-md-6 mb-2">
-            <label class="form-label small fw-semibold">Charge to Project / Grant *</label>
-            <select name="project_id" id="projectSelect" class="form-select" required onchange="updateProjectBudgetCard()">
-              <option value="">Select project...</option>
+            <label class="form-label small fw-semibold">{{ 'Job / Cost Centre (optional)' if is_sme_org else 'Charge to Project / Grant *' }}</label>
+            <select name="project_id" id="projectSelect" class="form-select" {% if not is_sme_org %}required{% endif %} onchange="updateProjectBudgetCard()">
+              <option value="">{{ 'None (General Business Purchase)' if is_sme_org else 'Select project...' }}</option>
               {% for p in projects %}
               <option value="{{ p.id }}" 
                       data-budget="{{ p.budget or 0 }}" 
@@ -56,7 +56,7 @@
           </div>
           <div class="col-12 mb-2">
             <label class="form-label small fw-semibold">Notes / Procurement Purpose</label>
-            <textarea name="notes" class="form-control" rows="2" placeholder="Describe the purpose of this procurement, donor activity code, or deliverables..."></textarea>
+            <textarea name="notes" class="form-control" rows="2" placeholder="{{ 'Describe delivery instructions, item specifications, or internal reference...' if is_sme_org else 'Describe the purpose of this procurement, donor activity code, or deliverables...' }}"></textarea>
           </div>
         </div>
       </div>
@@ -139,9 +139,9 @@
     <div class="col-lg-4">
       <!-- Live Budget Gauge Card -->
       <div class="card card-metric p-3 mb-3 border-primary" id="budgetInsightCard">
-        <h6 class="border-bottom pb-2 mb-2"><i class="bi bi-pie-chart me-1"></i> Project Budget Insight</h6>
+        <h6 class="border-bottom pb-2 mb-2"><i class="bi bi-pie-chart me-1"></i> {{ 'Job / Cost Centre Budget' if is_sme_org else 'Project Budget Insight' }}</h6>
         <div id="noProjectAlert" class="text-muted small">
-          Select a project on the left to review its real-time budget and available reservation capacity.
+          {{ 'Optionally select a job / cost centre on the left to review its live budget.' if is_sme_org else 'Select a project on the left to review its real-time budget and available reservation capacity.' }}
         </div>
         <div id="projectDataArea" style="display:none;">
           <div class="d-flex justify-content-between small text-muted mb-1">
@@ -171,7 +171,7 @@
       <div class="card card-metric p-3">
         <h6 class="border-bottom pb-2 mb-3"><i class="bi bi-send me-1"></i> Submission</h6>
         <p class="small text-muted mb-3">
-          Submitting for review initiates the maker-checker segregation workflow and reserves grant funds.
+          {{ 'Submitting for review initiates maker-checker approval before issuing to the vendor.' if is_sme_org else 'Submitting for review initiates the maker-checker segregation workflow and reserves grant funds.' }}
         </p>
         <div class="d-grid gap-2">
           <button type="submit" name="action" value="submit" class="btn btn-primary" id="submitBtn">

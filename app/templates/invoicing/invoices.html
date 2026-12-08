@@ -1,41 +1,67 @@
 {% extends "base.html" %}
+{% from "_hints.html" import hint_banner %}
 {% block title %}Invoices{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
   <h3 class="mb-0">Invoices</h3>
-  <a href="{{ url_for('invoicing.invoice_new') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> New Invoice</a>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('invoicing.report_ar_aging') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-clock-history me-1"></i> AR Aging</a>
+    <a href="{{ url_for('invoicing.invoice_new') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> New Invoice</a>
+  </div>
 </div>
 
+{{ hint_banner(
+  'invoices',
+  'Get paid faster with branded invoices & partial payment tracking',
+  [
+    'Draft invoices freely, then click Send & Post to record Accounts Receivable and VAT in your journal.',
+    'Accept full or partial installment payments and issue Customer Credit Notes right from the invoice page.',
+    'Download branded PDFs or share a public online payment link with your client.'
+  ],
+  illustration='invoices',
+  actions=[
+    {'label': 'New Invoice', 'href': url_for('invoicing.invoice_new'), 'icon': 'bi-plus-lg', 'btn_class': 'btn-primary'},
+    {'label': 'AR Aging Report', 'href': url_for('invoicing.report_ar_aging'), 'icon': 'bi-clock-history', 'btn_class': 'btn-outline-secondary'}
+  ],
+  is_empty=(invoices|length == 0)
+) }}
+
 <div class="card card-metric p-3">
-  <table class="table table-sm mb-0">
-    <thead>
-      <tr>
-        <th>Number</th><th>Customer</th><th>Issued</th><th>Due</th>
-        <th class="text-end">Total</th><th>Status</th><th></th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for inv in invoices %}
-      <tr>
-        <td>{{ inv.invoice_number }}</td>
-        <td>{{ inv.customer.name }}</td>
-        <td>{{ inv.issue_date }}</td>
-        <td>{{ inv.due_date or '—' }}</td>
-        <td class="text-end">{{ currency_sym }}{{ "{:,.2f}".format(inv.total) }}</td>
-        <td>
-          {% if inv.status == 'paid' %}<span class="badge bg-success">Paid</span>
-          {% elif inv.status == 'void' %}<span class="badge bg-secondary">Void</span>
-          {% elif inv.is_overdue %}<span class="badge bg-danger">Overdue</span>
-          {% elif inv.status == 'sent' %}<span class="badge" style="background: var(--gold-400); color: var(--navy-900);">Sent</span>
-          {% else %}<span class="badge bg-secondary">Draft</span>
-          {% endif %}
-        </td>
-        <td class="text-end"><a href="{{ url_for('invoicing.invoice_detail', invoice_id=inv.id) }}" class="btn btn-sm btn-outline-secondary">View</a></td>
-      </tr>
-      {% else %}
-      <tr><td colspan="7" class="text-muted">No invoices yet. <a href="{{ url_for('invoicing.invoice_new') }}">Create one</a>.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Number</th><th>Customer</th><th>Issued</th><th>Due</th>
+          <th class="text-end">Total</th><th class="text-end">Balance Due</th><th>Status</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in invoices %}
+        <tr>
+          <td class="fw-semibold">{{ inv.invoice_number }}</td>
+          <td>{{ inv.customer.name }}</td>
+          <td>{{ inv.issue_date }}</td>
+          <td>{{ inv.due_date or '—' }}</td>
+          <td class="text-end">{{ currency_sym }}{{ "{:,.2f}".format(inv.total) }}</td>
+          <td class="text-end {{ 'fw-semibold text-danger' if inv.balance_due > 0 and inv.is_overdue else '' }}">
+            {% if inv.status in ('draft', 'void') %}—{% else %}{{ currency_sym }}{{ "{:,.2f}".format(inv.balance_due) }}{% endif %}
+          </td>
+          <td>
+            {% if inv.status == 'paid' %}<span class="badge bg-success">Paid</span>
+            {% elif inv.status == 'void' %}<span class="badge bg-secondary">Void</span>
+            {% elif inv.is_overdue %}<span class="badge bg-danger">Overdue{% if inv.status == 'partial' %} (Partial){% endif %}</span>
+            {% elif inv.status == 'partial' %}<span class="badge bg-info text-dark">Partial</span>
+            {% elif inv.status == 'sent' %}<span class="badge" style="background: var(--gold-400); color: var(--navy-900);">Sent</span>
+            {% else %}<span class="badge bg-secondary">Draft</span>
+            {% endif %}
+          </td>
+          <td class="text-end"><a href="{{ url_for('invoicing.invoice_detail', invoice_id=inv.id) }}" class="btn btn-sm btn-outline-secondary">View</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-muted">No invoices yet. <a href="{{ url_for('invoicing.invoice_new') }}">Create one</a>.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% endblock %}

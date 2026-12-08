@@ -57,7 +57,15 @@ BEGIN
         'invoice_payments',
         'reconciliation_differences',
         'project_expenses',
-        'project_budget_lines'
+        'project_budget_lines',
+        'audit_logs',
+        'catalog_items',
+        'quotes',
+        'quote_lines',
+        'invoice_settlements',
+        'credit_notes',
+        'bill_settlements',
+        'recurring_templates'
     ]
     LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', tbl);

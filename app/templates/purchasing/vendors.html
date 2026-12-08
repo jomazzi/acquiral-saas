@@ -1,7 +1,24 @@
 {% extends "base.html" %}
+{% from "_hints.html" import hint_banner %}
 {% block title %}Vendors{% endblock %}
 {% block content %}
 <h3 class="mb-3">Vendors</h3>
+
+{{ hint_banner(
+  'vendors',
+  'Keep track of who you pay',
+  [
+    'Find all your suppliers, contractors, and service providers in one place.',
+    'Track bills, partial payments, and total spending per vendor automatically.',
+    'Download a branded Vendor Account Statement PDF anytime to reconcile balances.'
+  ],
+  illustration='vendors',
+  actions=[
+    {'label': 'Add Vendor', 'focus': 'input[name="name"]', 'icon': 'bi-plus-lg', 'btn_class': 'btn-primary'},
+    {'label': 'View AP Aging', 'href': url_for('purchasing.report_ap_aging'), 'icon': 'bi-clock-history', 'btn_class': 'btn-outline-secondary'}
+  ],
+  is_empty=(vendors|length == 0)
+) }}
 
 <div class="row g-3">
   <div class="col-md-5">
@@ -37,7 +54,10 @@
             <td>{{ v.name }} {% if not v.active %}<span class="badge bg-secondary">Inactive</span>{% endif %}</td>
             <td>{{ v.email or '—' }}</td>
             <td>{{ v.bills|length }}</td>
-            <td class="text-end">{% if current_user.is_admin %}<a href="{{ url_for('purchasing.vendor_edit', vendor_id=v.id) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>{% endif %}</td>
+            <td class="text-end text-nowrap">
+              <a href="{{ url_for('purchasing.vendor_statement', vendor_id=v.id) }}" class="btn btn-sm btn-outline-primary me-1" title="Vendor Statement"><i class="bi bi-file-earmark-spreadsheet"></i> Statement</a>
+              {% if current_user.is_admin %}<a href="{{ url_for('purchasing.vendor_edit', vendor_id=v.id) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>{% endif %}
+            </td>
           </tr>
           {% else %}
           <tr><td colspan="4" class="text-muted">No vendors yet.</td></tr>

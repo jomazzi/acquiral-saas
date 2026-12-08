@@ -41,7 +41,7 @@
     </form>
   </div>
   <table class="table table-sm mt-2 mb-0">
-    <thead><tr><th>Account</th><th>Project</th><th>Description</th><th class="text-right">Debit</th><th class="text-right">Credit</th><th class="text-right">{{ currency_sym }} Equiv. (Dr/Cr)</th></tr></thead>
+    <thead><tr><th>Account</th><th>{{ 'Job / Cost Centre' if is_sme_org else 'Project' }}</th><th>Description</th><th class="text-right">Debit</th><th class="text-right">Credit</th><th class="text-right">{{ currency_sym }} Equiv. (Dr/Cr)</th></tr></thead>
     <tbody>
       {% for l in e.lines %}
       <tr>

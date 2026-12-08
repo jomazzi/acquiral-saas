@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% from "_hints.html" import hint_banner %}
+{% block title %}Products &amp; Services Catalog{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h3 class="mb-0">Products &amp; Services Catalog</h3>
+    <div class="small text-muted">Standard items and services you sell or buy — reuse them across Quotes, Invoices, Bills, and Purchase Orders.</div>
+  </div>
+</div>
+
+{{ hint_banner(
+  'catalog',
+  'Set up your products & services once, reuse everywhere',
+  [
+    'Save standard sale prices, cost prices, units, SKUs, and default VAT rates.',
+    'Quick-pick any item inside Quotes, Invoices, and Recurring schedules to auto-fill line details.',
+    'Keep inactive items archived without affecting past invoices or audit records.'
+  ],
+  illustration='catalog',
+  actions=[
+    {'label': 'Add First Item', 'focus': 'input[name="name"]', 'icon': 'bi-plus-lg', 'btn_class': 'btn-primary'},
+    {'label': 'Create a Quote', 'href': url_for('invoicing.quote_new'), 'icon': 'bi-file-earmark-ruled', 'btn_class': 'btn-outline-secondary'}
+  ],
+  is_empty=(items|length == 0)
+) }}
+
+<div class="card card-metric p-3 mb-4">
+  <h6 class="mb-3"><i class="bi bi-plus-circle me-1"></i> Add Product or Service</h6>
+  <form method="post" class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small mb-1">Name *</label>
+      <input type="text" name="name" class="form-control form-control-sm" placeholder="e.g. Monthly Retainer / Laptop" required>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">SKU / Code</label>
+      <input type="text" name="sku" class="form-control form-control-sm" placeholder="Optional">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">Type</label>
+      <select name="item_type" class="form-select form-select-sm">
+        <option value="service">Service</option>
+        <option value="product">Product</option>
+      </select>
+    </div>
+    <div class="col-md-1">
+      <label class="form-label small mb-1">Unit</label>
+      <input type="text" name="unit" class="form-control form-control-sm" placeholder="hrs / pcs">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">Sale Price ({{ currency_sym }})</label>
+      <input type="number" step="0.01" min="0" name="sale_price" class="form-control form-control-sm" value="0">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">Cost Price ({{ currency_sym }})</label>
+      <input type="number" step="0.01" min="0" name="cost_price" class="form-control form-control-sm" value="0">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small mb-1">Description</label>
+      <input type="text" name="description" class="form-control form-control-sm" placeholder="Optional default line description">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">Default VAT %</label>
+      <input type="number" step="0.1" min="0" name="default_vat_rate" class="form-control form-control-sm" value="{{ default_vat_rate }}">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">Income Account</label>
+      <select name="income_account_id" class="form-select form-select-sm">
+        <option value="">Default (4200)</option>
+        {% for a in income_accounts %}<option value="{{ a.id }}">{{ a.code }} {{ a.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">Expense Account</label>
+      <select name="expense_account_id" class="form-select form-select-sm">
+        <option value="">None</option>
+        {% for a in expense_accounts %}<option value="{{ a.id }}">{{ a.code }} {{ a.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <button class="btn btn-primary btn-sm w-100"><i class="bi bi-plus-lg"></i> Add Item</button>
+    </div>
+  </form>
+</div>
+
+<div class="card card-metric p-3">
+  <div class="table-responsive">
+    <table class="table table-sm mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>SKU</th>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Unit</th>
+          <th class="text-end">Sale Price</th>
+          <th class="text-end">Cost Price</th>
+          <th class="text-end">VAT %</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr class="{{ '' if item.active else 'text-muted' }}">
+          <td class="small">{{ item.sku or '—' }}</td>
+          <td>
+            <div class="fw-semibold">{{ item.name }}</div>
+            {% if item.description %}<div class="small text-muted">{{ item.description }}</div>{% endif %}
+          </td>
+          <td>
+            {% if item.item_type == 'product' %}
+              <span class="badge bg-info text-dark">Product</span>
+            {% else %}
+              <span class="badge bg-light text-dark border">Service</span>
+            {% endif %}
+          </td>
+          <td class="small">{{ item.unit or '—' }}</td>
+          <td class="text-end">{{ currency_sym }}{{ "{:,.2f}".format(item.sale_price or 0) }}</td>
+          <td class="text-end">{{ currency_sym }}{{ "{:,.2f}".format(item.cost_price or 0) }}</td>
+          <td class="text-end">{{ "{:.1f}%".format(item.default_vat_rate) if item.default_vat_rate is not none else '—' }}</td>
+          <td>
+            {% if item.active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('invoicing.catalog_edit', item_id=item.id) }}" class="btn btn-sm btn-outline-secondary">Edit</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="text-muted">No catalog items yet. Add your products and services above to speed up quoting and invoicing.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

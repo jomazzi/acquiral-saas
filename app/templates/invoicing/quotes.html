@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "_hints.html" import hint_banner %}
+{% block title %}Quotes &amp; Estimates{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h3 class="mb-0">Quotes &amp; Estimates</h3>
+    <div class="small text-muted">Prepare customer proposals and convert accepted quotes into invoices in one click.</div>
+  </div>
+  <a href="{{ url_for('invoicing.quote_new') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> New Quote</a>
+</div>
+
+{{ hint_banner(
+  'quotes',
+  'Win clients with branded quotes — convert to invoices in 1 click',
+  [
+    'Download clean PDF quotes featuring your uploaded logo and brand colors.',
+    'Track proposal progress from Draft to Sent, Accepted, or Declined without cluttering your ledger.',
+    'Convert any approved quote into a ready-to-send Invoice with all line items and VAT copied over.'
+  ],
+  illustration='quotes',
+  actions=[
+    {'label': 'New Quote', 'href': url_for('invoicing.quote_new'), 'icon': 'bi-plus-lg', 'btn_class': 'btn-primary'},
+    {'label': 'Products & Services', 'href': url_for('invoicing.catalog_list'), 'icon': 'bi-tags', 'btn_class': 'btn-outline-secondary'}
+  ],
+  is_empty=(quotes|length == 0)
+) }}
+
+<div class="card card-metric p-3">
+  <div class="table-responsive">
+    <table class="table table-sm mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Number</th>
+          <th>Customer</th>
+          <th>Date</th>
+          <th>Valid Until</th>
+          <th class="text-end">Total</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for q in quotes %}
+        <tr>
+          <td class="fw-semibold">{{ q.quote_number }}</td>
+          <td>{{ q.customer.name }}</td>
+          <td>{{ q.quote_date }}</td>
+          <td>{{ q.valid_until or '—' }}</td>
+          <td class="text-end">{{ currency_sym }}{{ "{:,.2f}".format(q.total) }}</td>
+          <td>
+            {% if q.status == 'invoiced' %}<span class="badge bg-success">Invoiced</span>
+            {% elif q.status == 'accepted' %}<span class="badge bg-primary">Accepted</span>
+            {% elif q.status == 'declined' %}<span class="badge bg-danger">Declined</span>
+            {% elif q.status == 'sent' %}<span class="badge" style="background: var(--gold-400); color: var(--navy-900);">Sent</span>
+            {% else %}<span class="badge bg-secondary">Draft</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('invoicing.quote_detail', quote_id=q.id) }}" class="btn btn-sm btn-outline-secondary">View</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-muted">No quotes yet. <a href="{{ url_for('invoicing.quote_new') }}">Create your first quote</a>.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

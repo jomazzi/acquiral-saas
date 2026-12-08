@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Quote {{ quote.quote_number }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <h3 class="mb-0">Quote {{ quote.quote_number }}</h3>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('invoicing.quote_pdf', quote_id=quote.id) }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-download"></i> Download PDF</a>
+    <a href="{{ url_for('invoicing.quotes_list') }}" class="btn btn-outline-secondary btn-sm">Back to Quotes</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card card-metric p-4">
+      <div class="d-flex justify-content-between mb-3">
+        <div>
+          <div class="small text-muted">PREPARED FOR</div>
+          <div class="fw-bold">{{ quote.customer.name }}</div>
+          {% if quote.customer.email %}<div class="small text-muted">{{ quote.customer.email }}</div>{% endif %}
+        </div>
+        <div class="text-end">
+          <div class="small text-muted">Date: {{ quote.quote_date }}</div>
+          <div class="small text-muted">Valid Until: {{ quote.valid_until or 'Open' }}</div>
+          <div class="mt-1">
+            {% if quote.status == 'invoiced' %}<span class="badge bg-success">Invoiced</span>
+            {% elif quote.status == 'accepted' %}<span class="badge bg-primary">Accepted</span>
+            {% elif quote.status == 'declined' %}<span class="badge bg-danger">Declined</span>
+            {% elif quote.status == 'sent' %}<span class="badge" style="background: var(--gold-400); color: var(--navy-900);">Sent</span>
+            {% else %}<span class="badge bg-secondary">Draft</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <table class="table table-sm">
+        <thead><tr><th>Description</th><th>Unit</th><th class="text-end">Qty</th><th class="text-end">Unit Price</th><th class="text-end">Amount</th></tr></thead>
+        <tbody>
+          {% for line in quote.lines %}
+          <tr>
+            <td>{{ line.description }}</td>
+            <td class="small text-muted">{{ line.unit or '—' }}</td>
+            <td class="text-end">{{ line.quantity }}</td>
+            <td class="text-end">{{ currency_sym }}{{ "{:,.2f}".format(line.unit_price) }}</td>
+            <td class="text-end">{{ currency_sym }}{{ "{:,.2f}".format(line.amount) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      <div class="d-flex justify-content-end">
+        <table class="table table-sm" style="max-width: 320px;">
+          <tr><td>Subtotal</td><td class="text-end">{{ currency_sym }}{{ "{:,.2f}".format(quote.subtotal) }}</td></tr>
+          {% if quote.vat_rate %}<tr><td>VAT ({{ quote.vat_rate }}%)</td><td class="text-end">{{ currency_sym }}{{ "{:,.2f}".format(quote.vat_amount) }}</td></tr>{% endif %}
+          <tr class="fw-bold fs-6"><td>Total</td><td class="text-end">{{ currency_sym }}{{ "{:,.2f}".format(quote.total) }}</td></tr>
+        </table>
+      </div>
+
+      {% if quote.notes %}
+      <div class="small text-muted mt-2"><strong>Notes / Terms:</strong> {{ quote.notes }}</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card card-metric p-3">
+      <h6>Quote Actions</h6>
+      {% if quote.status == 'invoiced' and quote.converted_invoice_id %}
+        <div class="alert alert-success small mb-2">
+          <i class="bi bi-check-circle me-1"></i> Converted to an invoice.
+        </div>
+        <a href="{{ url_for('invoicing.invoice_detail', invoice_id=quote.converted_invoice_id) }}" class="btn btn-primary btn-sm w-100">
+          <i class="bi bi-receipt me-1"></i> Open Linked Invoice &rarr;
+        </a>
+      {% elif quote.status == 'declined' %}
+        <p class="small text-muted mb-2">This quote was marked as declined.</p>
+        <form method="post" action="{{ url_for('invoicing.quote_status', quote_id=quote.id, new_status='sent') }}">
+          <button class="btn btn-outline-secondary btn-sm w-100">Re-open as Sent</button>
+        </form>
+      {% else %}
+        <form method="post" action="{{ url_for('invoicing.quote_convert_to_invoice', quote_id=quote.id) }}" class="mb-2">
+          <button class="btn btn-primary btn-sm w-100"><i class="bi bi-arrow-right-circle me-1"></i> Convert to Invoice</button>
+        </form>
+        <div class="d-flex flex-column gap-1 mt-2 pt-2 border-top">
+          {% if quote.status == 'draft' %}
+          <form method="post" action="{{ url_for('invoicing.quote_status', quote_id=quote.id, new_status='sent') }}">
+            <button class="btn btn-outline-secondary btn-sm w-100">Mark as Sent</button>
+          </form>
+          {% endif %}
+          {% if quote.status in ('draft', 'sent') %}
+          <form method="post" action="{{ url_for('invoicing.quote_status', quote_id=quote.id, new_status='accepted') }}">
+            <button class="btn btn-outline-success btn-sm w-100">Mark as Accepted</button>
+          </form>
+          {% endif %}
+          <form method="post" action="{{ url_for('invoicing.quote_status', quote_id=quote.id, new_status='declined') }}" onsubmit="return confirm('Mark this quote as declined?');">
+            <button class="btn btn-outline-danger btn-sm w-100">Mark as Declined</button>
+          </form>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

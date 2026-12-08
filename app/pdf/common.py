@@ -82,3 +82,110 @@ def footer(app_name, company_name):
         )
         canvas.restoreState()
     return _draw
+
+
+def current_org_pdf_branding():
+    """Returns active subscriber PDF branding (logo path, primary/accent colors, tagline).
+    Safe to call outside a Flask request context (falls back to Acquiral Classic)."""
+    default = {
+        "logo_path": None,
+        "primary": NAVY_900,
+        "primary_hex": "#081B34",
+        "accent": GOLD_400,
+        "accent_hex": "#D4A017",
+        "tagline": None,
+    }
+    try:
+        import os
+        from flask import current_app
+        from flask_login import current_user
+        from app.branding import logo_path as resolve_logo_path
+
+        if not current_user or not current_user.is_authenticated or not current_user.organization:
+            return default
+        org = current_user.organization
+        c = org.effective_brand_colors
+        lp = resolve_logo_path(current_app._get_current_object(), org.id, org.brand_logo_filename)
+        if lp and not os.path.isfile(lp):
+            lp = None
+        return {
+            "logo_path": lp,
+            "primary": colors.HexColor(c["primary"]),
+            "primary_hex": c["primary"],
+            "accent": colors.HexColor(c["accent"]),
+            "accent_hex": c["accent"],
+            "tagline": org.brand_tagline or None,
+        }
+    except Exception:
+        return default
+
+
+def build_brand_header(heading_brand, title_text, doc_width=None, branding=None):
+    """Builds a branded PDF header Table with optional uploaded logo, org name, tagline, and document title."""
+    from xml.sax.saxutils import escape
+    from reportlab.platypus import Image, Paragraph, Table, TableStyle
+    from reportlab.lib.utils import ImageReader
+
+    b = branding or current_org_pdf_branding()
+    brand_style = ParagraphStyle(
+        "DynBrand", parent=STYLE_BRAND, textColor=b["primary"],
+    )
+    title_style = ParagraphStyle(
+        "DynTitle", parent=STYLE_TITLE, textColor=b["primary"],
+    )
+
+    name_html = f'<font color="{b["accent_hex"]}">●</font> {escape(str(heading_brand))}'
+    if b.get("logo_path"):
+        name_html = f'{escape(str(heading_brand))}'
+    if b.get("tagline"):
+        name_html += f'<br/><font size="8.5" color="#5B6B85">{escape(str(b["tagline"]))}</font>'
+
+    left_flowable = Paragraph(name_html, brand_style)
+    if b.get("logo_path"):
+        try:
+            import io
+            from PIL import Image as PILImage
+            with PILImage.open(b["logo_path"]) as pil_im:
+                pil_im.load()
+                # Flatten transparency onto white & encode clean PNG for ReportLab compatibility (incl. WEBP)
+                if pil_im.mode in ("RGBA", "LA", "P"):
+                    bg = PILImage.new("RGBA", pil_im.size, (255, 255, 255, 255))
+                    rgba = pil_im.convert("RGBA")
+                    bg.paste(rgba, mask=rgba.split()[3])
+                    clean_im = bg.convert("RGB")
+                else:
+                    clean_im = pil_im.convert("RGB")
+                iw, ih = clean_im.size
+                img_buf = io.BytesIO()
+                clean_im.save(img_buf, format="PNG")
+                img_buf.seek(0)
+            max_h = 13 * mm
+            max_w = 34 * mm
+            scale = min(max_w / max(iw, 1), max_h / max(ih, 1))
+            img = Image(img_buf, width=iw * scale, height=ih * scale)
+            left_flowable = Table(
+                [[img, Paragraph(name_html, brand_style)]],
+                colWidths=[iw * scale + 3 * mm, None],
+            )
+            left_flowable.setStyle(TableStyle([
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+                ("TOPPADDING", (0, 0), (-1, -1), 0),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+            ]))
+        except Exception:
+            pass
+
+    col_w = [doc_width * 0.56, doc_width * 0.44] if doc_width else [None, None]
+    tbl = Table(
+        [[left_flowable, Paragraph(escape(str(title_text)), title_style)]],
+        colWidths=col_w,
+    )
+    tbl.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("ALIGN", (1, 0), (1, 0), "RIGHT"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+    ]))
+    return tbl

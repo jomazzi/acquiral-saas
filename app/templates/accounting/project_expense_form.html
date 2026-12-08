@@ -1,14 +1,18 @@
 {% extends "base.html" %}
-{% block title %}New Project Expense{% endblock %}
+{% block title %}{{ 'New Direct Expense' if is_sme_org else 'New Project Expense' }}{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
-  <h3 class="mb-0">New Project Expense</h3>
+  <h3 class="mb-0">{{ 'New Direct Expense' if is_sme_org else 'New Project Expense' }}</h3>
   <a href="{{ url_for('accounting.project_expenses_list') }}" class="btn btn-outline-secondary btn-sm">Back to Expenses</a>
 </div>
 
 <div class="card card-metric p-4" style="max-width: 680px;">
   <p class="small text-muted mb-3">
-    <strong>Pre-Posting Controls (Requirements B-01 &amp; C-02):</strong> Restricted funds are validated against the project's approved purpose, and available project/line budgets are checked <em>before</em> posting. Non-compliant or over-budget charges are blocked or escalated for independent override approval.
+    {% if is_sme_org %}
+      <strong>Budget Control:</strong> Direct cash/bank expenses charged to a Job or Cost Centre are checked against available budgets <em>before</em> posting to the General Ledger.
+    {% else %}
+      <strong>Pre-Posting Controls (Requirements B-01 &amp; C-02):</strong> Restricted funds are validated against the project's approved purpose, and available project/line budgets are checked <em>before</em> posting. Non-compliant or over-budget charges are blocked or escalated for independent override approval.
+    {% endif %}
   </p>
 
   {% if violation_warning %}
@@ -19,6 +23,7 @@
 
   <form method="post">
     <div class="row g-3 mb-3">
+      {% if not is_sme_org %}
       <div class="col-md-6">
         <label class="form-label small fw-bold">Fund / Grant <span class="text-muted">(source of funds)</span></label>
         <select name="funder_id" class="form-select" id="funderSelect">
@@ -33,17 +38,20 @@
           {% endfor %}
         </select>
       </div>
-      <div class="col-md-6">
-        <label class="form-label small fw-bold">Project <span class="text-danger">*</span></label>
+      {% else %}
+      <input type="hidden" name="funder_id" value="">
+      {% endif %}
+      <div class="{{ 'col-md-12' if is_sme_org else 'col-md-6' }}">
+        <label class="form-label small fw-bold">{{ 'Job / Cost Centre' if is_sme_org else 'Project' }} <span class="text-danger">*</span></label>
         <select name="project_id" class="form-select" id="projectSelect" required>
-          <option value="">Choose project…</option>
+          <option value="">{{ 'Choose job / cost centre…' if is_sme_org else 'Choose project…' }}</option>
           {% for p in projects %}
           <option value="{{ p.id }}"
                   data-funder-id="{{ p.funder_id or '' }}"
                   data-restricted="{{ '1' if p.is_restricted else '0' }}"
                   data-purpose="{{ p.purpose or '' }}"
                   {% if selected_project_id == (p.id|string) %}selected{% endif %}>
-            {{ p.name }}{% if p.purpose %} ({{ p.purpose }}){% endif %}{% if not p.is_restricted %} [Unrestricted]{% endif %}{% if p.budget %} — Rem: {{ currency_sym }}{{ "{:,.2f}".format(p.available_budget) }}{% endif %}
+            {{ p.name }}{% if p.purpose %} ({{ p.purpose }}){% endif %}{% if not is_sme_org and not p.is_restricted %} [Unrestricted]{% endif %}{% if p.budget %} — Rem: {{ currency_sym }}{{ "{:,.2f}".format(p.available_budget) }}{% endif %}
           </option>
           {% endfor %}
         </select>

@@ -16,9 +16,9 @@
         </select>
       </div>
       <div class="col-md-6 mb-3">
-        <label class="form-label">Project (if grant-funded)</label>
+        <label class="form-label">{{ 'Department / Cost Centre (optional)' if is_sme_org else 'Project (if grant-funded)' }}</label>
         <select name="project_id" class="form-select">
-          <option value="">— Organisation asset —</option>
+          <option value="">{{ '— Company asset —' if is_sme_org else '— Organisation asset —' }}</option>
           {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
         </select>
       </div>

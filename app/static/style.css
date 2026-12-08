@@ -341,6 +341,152 @@ footer.app-footer a:hover { text-decoration: underline; }
   object-fit: contain;
 }
 
+/* ---- Illustrated UX Hints & Onboarding Hero Cards ---- */
+.ux-hint-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  background: linear-gradient(135deg, #F3F6FA 0%, #FFFFFF 100%);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.35rem 1.75rem;
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+}
+.ux-hint-card.ux-hint-hero {
+  padding: 1.85rem 2.1rem;
+  background: linear-gradient(135deg, #EEF3F9 0%, #FAFBFD 100%);
+}
+.ux-hint-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ux-hint-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--navy-800);
+  background: var(--gold-100);
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+}
+.ux-hint-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.32rem;
+  color: var(--ink) !important;
+  margin: 0.3rem 0 0.65rem;
+  line-height: 1.25;
+}
+.ux-hint-hero .ux-hint-title {
+  font-size: 1.65rem;
+}
+.ux-hint-bullets {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.ux-hint-bullets li {
+  position: relative;
+  padding-left: 1.15rem;
+  font-size: 0.9rem;
+  color: #334155;
+  line-height: 1.4;
+}
+.ux-hint-bullets li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.52em;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold-500);
+}
+.ux-hint-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+.ux-hint-art {
+  flex: 0 0 190px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.ux-hint-hero .ux-hint-art {
+  flex: 0 0 225px;
+}
+.ux-hint-svg {
+  width: 100%;
+  max-width: 220px;
+  height: auto;
+  display: block;
+}
+.ux-hint-dismiss {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 0.78rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.ux-hint-dismiss:hover {
+  background: rgba(15, 45, 82, 0.06);
+  color: var(--ink);
+}
+.ux-hint-reopen {
+  background: #FFFFFF;
+  border: 1px dashed var(--border);
+  color: var(--muted);
+  font-size: 0.82rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.ux-hint-reopen:hover {
+  border-color: var(--gold-500);
+  color: var(--navy-900);
+  background: var(--gold-100);
+}
+.ux-info-tip {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+  cursor: help;
+  margin-left: 0.25rem;
+  vertical-align: middle;
+}
+.ux-info-tip:hover { color: var(--navy-800); }
+@media (max-width: 767.98px) {
+  .ux-hint-card {
+    flex-direction: column-reverse;
+    text-align: left;
+    padding: 1.2rem;
+  }
+  .ux-hint-art, .ux-hint-hero .ux-hint-art {
+    flex: 0 0 auto;
+    width: 155px;
+  }
+}
+
 /* ---- Print layout ---- */
 @media print {
   .acquiral-sidebar,

@@ -6,7 +6,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from app.extensions import db
 from app.models.tenant import TenantScopedMixin
 
-BILL_STATUSES = ["draft", "open", "paid", "void"]
+BILL_STATUSES = ["draft", "open", "partial", "paid", "void"]
 
 PO_STATUSES = [
     "draft",
@@ -88,6 +88,10 @@ class Bill(TenantScopedMixin, db.Model):
     paid_date = db.Column(db.Date)
 
     lines = db.relationship("BillLine", backref="bill", cascade="all, delete-orphan", lazy=True)
+    settlements = db.relationship(
+        "BillSettlement", backref="bill", cascade="all, delete-orphan",
+        order_by="BillSettlement.payment_date.asc(), BillSettlement.created_at.asc()", lazy=True,
+    )
 
     __table_args__ = (db.UniqueConstraint("organization_id", "bill_number", name="uq_bill_org_number"),)
 
@@ -96,8 +100,38 @@ class Bill(TenantScopedMixin, db.Model):
         return round(sum(l.amount for l in self.lines), 2)
 
     @property
+    def amount_paid(self):
+        if self.settlements:
+            return round(sum((s.amount or 0.0) for s in self.settlements), 2)
+        return self.total if self.status == "paid" else 0.0
+
+    @property
+    def balance_due(self):
+        if self.status == "void":
+            return 0.0
+        return max(0.0, round(self.total - self.amount_paid, 2))
+
+    @property
     def is_overdue(self):
-        return self.status == "open" and self.due_date and self.due_date < date.today()
+        return self.status in ("open", "partial") and self.balance_due > 0 and self.due_date and self.due_date < date.today()
+
+
+class BillSettlement(TenantScopedMixin, db.Model):
+    """Records a partial or full payment made against an approved Vendor Bill."""
+    __tablename__ = "bill_settlements"
+    id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    bill_id = db.Column(UUID(as_uuid=True), db.ForeignKey("bills.id"), nullable=False)
+    payment_date = db.Column(db.Date, nullable=False, default=date.today)
+    amount = db.Column(db.Float, nullable=False)
+    bank_account_id = db.Column(UUID(as_uuid=True), db.ForeignKey("accounts.id"), nullable=False)
+    exchange_rate = db.Column(db.Float, default=1.0, nullable=False)
+    reference = db.Column(db.String(100))
+    notes = db.Column(db.String(300))
+    journal_entry_id = db.Column(UUID(as_uuid=True), db.ForeignKey("journal_entries.id"), nullable=True)
+    created_by = db.Column(UUID(as_uuid=True), db.ForeignKey("users.id"), nullable=True)
+    created_at = db.Column(db.DateTime, server_default=db.func.now())
+
+    bank_account = db.relationship("Account")
 
 
 class BillLine(TenantScopedMixin, db.Model):
@@ -138,7 +172,7 @@ class PurchaseOrder(TenantScopedMixin, db.Model):
     id = db.Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     po_number = db.Column(db.String(30), nullable=False)
     vendor_id = db.Column(UUID(as_uuid=True), db.ForeignKey("vendors.id"), nullable=False)
-    project_id = db.Column(UUID(as_uuid=True), db.ForeignKey("projects.id"), nullable=False)
+    project_id = db.Column(UUID(as_uuid=True), db.ForeignKey("projects.id"), nullable=True)
     po_date = db.Column(db.Date, nullable=False, default=date.today)
     delivery_date = db.Column(db.Date)
     reference = db.Column(db.String(100))

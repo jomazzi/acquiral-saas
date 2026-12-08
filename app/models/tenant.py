@@ -1,3 +1,4 @@
+import re
 import uuid
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.declarative import declared_attr
@@ -27,6 +28,77 @@ JURISDICTIONS = {
 }
 
 
+ORG_TYPES = {
+    "ngo": {
+        "label": "NGO / Charity",
+        "short": "NGO",
+        "description": "Fund & grant accounting, restricted funds, donor reporting, and NGO payroll",
+    },
+    "sme": {
+        "label": "SME / Business",
+        "short": "SME",
+        "description": "Commercial P&L, invoicing, supplier bills, VAT, payroll, and cost centres",
+    },
+}
+
+
+BRAND_THEMES = {
+    "navy_gold": {
+        "label": "Acquiral Classic (Navy & Gold)",
+        "primary": "#081B34",
+        "accent": "#D4A017",
+    },
+    "emerald_slate": {
+        "label": "Emerald Trust (Forest & Emerald)",
+        "primary": "#0F3D3E",
+        "accent": "#10B981",
+    },
+    "royal_indigo": {
+        "label": "Royal Indigo (Indigo & Amber)",
+        "primary": "#1E1B4B",
+        "accent": "#F59E0B",
+    },
+    "burgundy_gold": {
+        "label": "Executive Burgundy (Burgundy & Gold)",
+        "primary": "#4C1D24",
+        "accent": "#D97706",
+    },
+    "charcoal_teal": {
+        "label": "Modern Charcoal (Charcoal & Teal)",
+        "primary": "#18181B",
+        "accent": "#14B8A6",
+    },
+    "ocean_sky": {
+        "label": "Ocean Corporate (Deep Blue & Sky)",
+        "primary": "#0C4A6E",
+        "accent": "#0EA5E9",
+    },
+}
+
+_HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+
+def sanitize_hex_color(value, fallback):
+    if value and _HEX_RE.match(value.strip()):
+        return value.strip().upper()
+    return fallback
+
+
+def _shift_hex(hex_color, factor):
+    """Lighten (factor > 1) or darken (factor < 1) a #RRGGBB hex color safely."""
+    h = sanitize_hex_color(hex_color, "#081B34").lstrip("#")
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    if factor >= 1.0:
+        r = min(255, int(r + (255 - r) * (factor - 1.0)))
+        g = min(255, int(g + (255 - g) * (factor - 1.0)))
+        b = min(255, int(b + (255 - b) * (factor - 1.0)))
+    else:
+        r = max(0, int(r * factor))
+        g = max(0, int(g * factor))
+        b = max(0, int(b * factor))
+    return f"#{r:02X}{g:02X}{b:02X}"
+
+
 class Organization(db.Model):
     """A tenant. Every customer of Acquiral gets one; everything else
     (accounts, employees, journal entries, ...) belongs to exactly one
@@ -37,10 +109,14 @@ class Organization(db.Model):
     slug = db.Column(db.String(100), unique=True, nullable=False)
     created_at = db.Column(db.DateTime, server_default=db.func.now())
     active = db.Column(db.Boolean, default=True)
-    # Jurisdiction & reporting currency ('NG'/'NGN' for Nigerian NGOs,
-    # 'GB'/'GBP' for UK NGOs/charities). Existing orgs default to NG/NGN.
+    # Jurisdiction & reporting currency ('NG'/'NGN' for Nigerian orgs,
+    # 'GB'/'GBP' for UK orgs). Existing orgs default to NG/NGN.
     country = db.Column(db.String(2), nullable=False, default="NG", server_default="NG")
     base_currency = db.Column(db.String(3), nullable=False, default="NGN", server_default="NGN")
+    # Organisation mode: 'ngo' (NGO / Charity, default) or 'sme' (SME / Commercial Business)
+    org_type = db.Column(db.String(10), nullable=False, default="ngo", server_default="ngo")
+    # Accounting period lock (closing date): prevents posting/editing/deleting transactions on or before this date
+    books_locked_until = db.Column(db.Date, nullable=True)
     # Optional statutory / HMRC employer details (used on UK P32/FPS exports & payslips)
     paye_reference = db.Column(db.String(30), nullable=True)
     accounts_office_reference = db.Column(db.String(30), nullable=True)
@@ -74,6 +150,13 @@ class Organization(db.Model):
     paddle_customer_id = db.Column(db.String(80), index=True)
     paddle_subscription_id = db.Column(db.String(80), index=True)
 
+    # ---- Subscriber Branding & Theme Customization ----
+    brand_logo_filename = db.Column(db.String(255), nullable=True)
+    brand_theme = db.Column(db.String(30), nullable=False, default="navy_gold", server_default="navy_gold")
+    brand_primary_color = db.Column(db.String(7), nullable=True)
+    brand_accent_color = db.Column(db.String(7), nullable=True)
+    brand_tagline = db.Column(db.String(160), nullable=True)
+
     @property
     def is_uk(self):
         return (self.country or "NG").upper() == "GB"
@@ -103,6 +186,62 @@ class Organization(db.Model):
     @property
     def default_vat_rate(self):
         return self.jurisdiction["vat_rate"]
+
+    @property
+    def is_sme(self):
+        return (self.org_type or "ngo").lower() == "sme"
+
+    @property
+    def is_ngo(self):
+        return not self.is_sme
+
+    @property
+    def org_type_label(self):
+        return ORG_TYPES.get((self.org_type or "ngo").lower(), ORG_TYPES["ngo"])["label"]
+
+    @property
+    def org_type_short(self):
+        return ORG_TYPES.get((self.org_type or "ngo").lower(), ORG_TYPES["ngo"])["short"]
+
+    def is_date_locked(self, txn_date):
+        """True if books_locked_until is set and txn_date falls on or before the closing date."""
+        if not self.books_locked_until or not txn_date:
+            return False
+        return txn_date <= self.books_locked_until
+
+    def period_lock_error(self, txn_date):
+        """Returns a user-facing error message if txn_date is in a locked period, else None."""
+        if self.is_date_locked(txn_date):
+            return (
+                f"Accounting period locked: books are closed through "
+                f"{self.books_locked_until.strftime('%d %b %Y')}. "
+                f"Entries dated {txn_date.strftime('%d %b %Y')} cannot be posted or modified "
+                f"unless an Administrator unlocks the period under Governance & Backup."
+            )
+        return None
+
+    @property
+    def effective_brand_colors(self):
+        """Returns strictly validated #RRGGBB CSS palette tokens for this org."""
+        theme_key = (self.brand_theme or "navy_gold").lower()
+        if theme_key == "custom":
+            primary = sanitize_hex_color(self.brand_primary_color, "#081B34")
+            accent = sanitize_hex_color(self.brand_accent_color, "#D4A017")
+        else:
+            preset = BRAND_THEMES.get(theme_key, BRAND_THEMES["navy_gold"])
+            primary = preset["primary"]
+            accent = preset["accent"]
+        is_default = (theme_key == "navy_gold")
+        return {
+            "theme": theme_key,
+            "is_default": is_default,
+            "primary": primary,
+            "primary_800": _shift_hex(primary, 1.12),
+            "primary_700": _shift_hex(primary, 1.24),
+            "accent": accent,
+            "accent_dark": _shift_hex(accent, 0.84),
+            "accent_soft": _shift_hex(accent, 1.85),
+        }
 
 
 USER_ROLES = {

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_hints.html" import hint_banner %}
 {% block title %}Employees{% endblock %}
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -11,11 +12,27 @@
   </div>
 </div>
 
+{{ hint_banner(
+  'employees',
+  'Set up your team once for compliant statutory payroll',
+  [
+    'Store salary, tax code, NI category, workplace pension, and student loan plans for HMRC 2026/27 RTI payroll.' if is_uk_org else 'Store basic salary, allowances, Pension, and NHF details for Nigeria Tax Act 2025 payroll.',
+    'Generate individual PDF payslips and balanced payroll journal postings in a single click.',
+    'Export HMRC P32 / RTI FPS schedules and Payroll Summaries anytime for statutory filing.' if is_uk_org else 'Export Payroll Summaries and statutory remittance schedules anytime for compliance.'
+  ],
+  illustration='payroll',
+  actions=[
+    {'label': 'Add Employee', 'href': url_for('payroll.employee_new'), 'icon': 'bi-person-plus', 'btn_class': 'btn-primary'},
+    {'label': 'Go to Payroll Runs', 'href': url_for('payroll.payroll_runs'), 'icon': 'bi-cash-stack', 'btn_class': 'btn-outline-secondary'}
+  ],
+  is_empty=(employees|length == 0)
+) }}
+
 <div class="card card-metric p-3">
   <table class="table table-sm align-middle">
     <thead>
       <tr>
-        <th>Staff ID</th><th>Name</th><th>Role</th><th>Project</th>
+        <th>Staff ID</th><th>Name</th><th>Role</th><th>{{ 'Department / Job' if is_sme_org else 'Project' }}</th>
         <th class="text-right">Monthly Gross ({{ currency_sym }})</th>
         {% if is_uk_org %}
         <th>Tax Code</th><th>NI Cat</th><th>Pension</th><th>Student Loan</th>

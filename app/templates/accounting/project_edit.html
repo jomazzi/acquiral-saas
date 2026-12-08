@@ -1,13 +1,14 @@
 {% extends "base.html" %}
-{% block title %}Edit Project{% endblock %}
+{% block title %}{{ 'Edit Job / Cost Centre' if is_sme_org else 'Edit Project' }}{% endblock %}
 {% block content %}
-<h3 class="mb-3">Edit Project</h3>
+<h3 class="mb-3">{{ 'Edit Job / Cost Centre' if is_sme_org else 'Edit Project' }}</h3>
 <div class="card card-metric p-4" style="max-width: 560px;">
   <form method="post">
     <div class="mb-3">
-      <label class="form-label">Project name</label>
+      <label class="form-label">{{ 'Job / Cost Centre name' if is_sme_org else 'Project name' }}</label>
       <input type="text" name="name" class="form-control" value="{{ project.name }}" required>
     </div>
+    {% if not is_sme_org %}
     <div class="mb-3">
       <label class="form-label">Funder</label>
       <select name="funder_id" class="form-select">
@@ -17,14 +18,17 @@
         {% endfor %}
       </select>
     </div>
+    {% endif %}
     <div class="mb-3">
-      <label class="form-label">Program Purpose / Sector</label>
-      <input type="text" name="purpose" class="form-control" value="{{ project.purpose or '' }}" placeholder="e.g. Education, Water &amp; Sanitation">
+      <label class="form-label">{{ 'Department / Client / Category' if is_sme_org else 'Program Purpose / Sector' }}</label>
+      <input type="text" name="purpose" class="form-control" value="{{ project.purpose or '' }}" placeholder="{{ 'e.g. Consulting, Retail Branch, Marketing' if is_sme_org else 'e.g. Education, Water &amp; Sanitation' }}">
     </div>
+    {% if not is_sme_org %}
     <div class="mb-3 form-check">
       <input type="checkbox" name="is_restricted" class="form-check-input" id="projRestricted" {% if project.is_restricted %}checked{% endif %}>
       <label class="form-check-label" for="projRestricted">Restricted to Funder's Approved Purpose</label>
     </div>
+    {% endif %}
     <div class="mb-3">
       <label class="form-label small">Budget ({{ currency_sym }})</label>
       <input type="number" step="0.01" name="budget" class="form-control" value="{{ project.budget or 0 }}">

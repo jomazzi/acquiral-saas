@@ -19,7 +19,7 @@ from reportlab.platypus import Paragraph, Spacer, Table, TableStyle
 from app.pdf.common import (
     NAVY_900, GOLD_400, BORDER, MUTED,
     STYLE_TITLE, STYLE_BRAND, STYLE_MUTED, STYLE_BODY,
-    new_document, footer,
+    new_document, footer, current_org_pdf_branding, build_brand_header,
 )
 
 
@@ -59,17 +59,11 @@ def generate_report_pdf(title, subtitle, headers, rows, totals_row=None,
     doc = new_document(buf, title=f"{title} — {heading_brand}", landscape_mode=landscape_mode)
 
     story = []
+    branding = current_org_pdf_branding()
+    brand_primary = branding["primary"]
+    brand_accent = branding["accent"]
 
-    header_table = Table(
-        [[Paragraph(f'<font color="#D4A017">●</font> {escape(str(heading_brand))}', STYLE_BRAND),
-          Paragraph(escape(str(title).upper()), STYLE_TITLE)]],
-        colWidths=[doc.width * 0.52, doc.width * 0.48],
-    )
-    header_table.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("ALIGN", (1, 0), (1, 0), "RIGHT"),
-    ]))
-    story.append(header_table)
+    story.append(build_brand_header(heading_brand, str(title).upper(), doc_width=doc.width, branding=branding))
     if subtitle:
         story.append(Paragraph(escape(str(subtitle)), STYLE_MUTED))
     story.append(Spacer(1, 12))
@@ -114,18 +108,18 @@ def generate_report_pdf(title, subtitle, headers, rows, totals_row=None,
 
     table = Table(body_rows, colWidths=col_widths, repeatRows=1, hAlign="LEFT")
     style = [
-        ("BACKGROUND", (0, 0), (-1, 0), NAVY_900),
+        ("BACKGROUND", (0, 0), (-1, 0), brand_primary),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("LEFTPADDING", (0, 0), (-1, -1), 4),
         ("RIGHTPADDING", (0, 0), (-1, -1), 4),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
         ("TOPPADDING", (0, 0), (-1, -1), 5),
-        ("LINEBELOW", (0, 0), (-1, 0), 0.5, NAVY_900),
+        ("LINEBELOW", (0, 0), (-1, 0), 0.5, brand_primary),
         ("LINEBELOW", (0, 1), (-1, -2 if totals_row else -1), 0.4, BORDER),
     ]
     if totals_row:
         style += [
-            ("LINEABOVE", (0, -1), (-1, -1), 1, GOLD_400),
+            ("LINEABOVE", (0, -1), (-1, -1), 1, brand_accent),
             ("TOPPADDING", (0, -1), (-1, -1), 7),
         ]
     table.setStyle(TableStyle(style))

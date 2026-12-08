@@ -1,51 +1,77 @@
 {% extends "base.html" %}
+{% from "_hints.html" import hint_banner %}
 {% block title %}Bills{% endblock %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
   <h3 class="mb-0">Bills</h3>
-  <a href="{{ url_for('purchasing.bill_new') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> New Bill</a>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('purchasing.report_ap_aging') }}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-clock-history me-1"></i> AP Aging</a>
+    <a href="{{ url_for('purchasing.bill_new') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> New Bill</a>
+  </div>
 </div>
+
+{{ hint_banner(
+  'bills',
+  'Stay on top of supplier bills & due dates',
+  [
+    'Save bills as Draft first, then Approve to post Expense and Accounts Payable to the journal.',
+    'Record full or multi-tranche partial payments against any open bill with automatic balance tracking.',
+    'Monitor overdue payables by 30 / 60 / 90+ day buckets in your AP Aging report.'
+  ],
+  illustration='bills',
+  actions=[
+    {'label': 'Enter New Bill', 'href': url_for('purchasing.bill_new'), 'icon': 'bi-plus-lg', 'btn_class': 'btn-primary'},
+    {'label': 'AP Aging Report', 'href': url_for('purchasing.report_ap_aging'), 'icon': 'bi-clock-history', 'btn_class': 'btn-outline-secondary'}
+  ],
+  is_empty=(bills|length == 0)
+) }}
 
 {% if outstanding_total %}
 <div class="card card-metric p-3 mb-3 d-inline-flex flex-row align-items-center gap-3">
   <div class="icon-badge"><i class="bi bi-exclamation-circle"></i></div>
   <div>
-    <div class="text-muted small">Total Outstanding (unpaid bills)</div>
+    <div class="text-muted small">Total Outstanding (unpaid balance)</div>
     <div class="fs-5 fw-bold">{{ currency_sym }}{{ "{:,.2f}".format(outstanding_total) }}</div>
   </div>
 </div>
 {% endif %}
 
 <div class="card card-metric p-3">
-  <table class="table table-sm mb-0">
-    <thead>
-      <tr>
-        <th>Number</th><th>Vendor</th><th>Bill Date</th><th>Due</th>
-        <th class="text-end">Total</th><th>Status</th><th></th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for b in bills %}
-      <tr>
-        <td>{{ b.bill_number }}</td>
-        <td>{{ b.vendor.name }}</td>
-        <td>{{ b.bill_date }}</td>
-        <td>{{ b.due_date or '—' }}</td>
-        <td class="text-end">{{ currency_sym }}{{ "{:,.2f}".format(b.total) }}</td>
-        <td>
-          {% if b.status == 'paid' %}<span class="badge bg-success">Paid</span>
-          {% elif b.status == 'void' %}<span class="badge bg-secondary">Void</span>
-          {% elif b.is_overdue %}<span class="badge bg-danger">Overdue</span>
-          {% elif b.status == 'open' %}<span class="badge" style="background: var(--gold-400); color: var(--navy-900);">Open</span>
-          {% else %}<span class="badge bg-secondary">Draft</span>
-          {% endif %}
-        </td>
-        <td class="text-end"><a href="{{ url_for('purchasing.bill_detail', bill_id=b.id) }}" class="btn btn-sm btn-outline-secondary">View</a></td>
-      </tr>
-      {% else %}
-      <tr><td colspan="7" class="text-muted">No bills yet. <a href="{{ url_for('purchasing.bill_new') }}">Enter one</a>.</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Number</th><th>Vendor</th><th>Bill Date</th><th>Due</th>
+          <th class="text-end">Total</th><th class="text-end">Balance Due</th><th>Status</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in bills %}
+        <tr>
+          <td class="fw-semibold">{{ b.bill_number }}</td>
+          <td>{{ b.vendor.name }}</td>
+          <td>{{ b.bill_date }}</td>
+          <td>{{ b.due_date or '—' }}</td>
+          <td class="text-end">{{ currency_sym }}{{ "{:,.2f}".format(b.total) }}</td>
+          <td class="text-end {{ 'fw-semibold text-danger' if b.balance_due > 0 and b.is_overdue else '' }}">
+            {% if b.status in ('draft', 'void') %}—{% else %}{{ currency_sym }}{{ "{:,.2f}".format(b.balance_due) }}{% endif %}
+          </td>
+          <td>
+            {% if b.status == 'paid' %}<span class="badge bg-success">Paid</span>
+            {% elif b.status == 'void' %}<span class="badge bg-secondary">Void</span>
+            {% elif b.is_overdue %}<span class="badge bg-danger">Overdue{% if b.status == 'partial' %} (Partial){% endif %}</span>
+            {% elif b.status == 'partial' %}<span class="badge bg-info text-dark">Partial</span>
+            {% elif b.status == 'open' %}<span class="badge" style="background: var(--gold-400); color: var(--navy-900);">Open</span>
+            {% else %}<span class="badge bg-secondary">Draft</span>
+            {% endif %}
+          </td>
+          <td class="text-end"><a href="{{ url_for('purchasing.bill_detail', bill_id=b.id) }}" class="btn btn-sm btn-outline-secondary">View</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-muted">No bills yet. <a href="{{ url_for('purchasing.bill_new') }}">Enter one</a>.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% endblock %}

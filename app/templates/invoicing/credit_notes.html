@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_hints.html" import hint_banner %}
+{% block title %}Customer Credit Notes{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h3 class="mb-0">Customer Credit Notes</h3>
+    <div class="small text-muted">Sales returns, discounts, and billing adjustments issued against posted invoices. To issue a new credit note, open the relevant invoice.</div>
+  </div>
+  <a href="{{ url_for('invoicing.invoices_list') }}" class="btn btn-outline-secondary btn-sm">Go to Invoices</a>
+</div>
+
+{{ hint_banner(
+  'credit_notes',
+  'Correct posted invoices cleanly without deleting history',
+  [
+    'Open any Sent, Partially Paid, or Paid invoice and click Issue Credit Note to apply a discount or refund credit.',
+    'Acquiral automatically posts the reversing Income, VAT, and Accounts Receivable journal entry.',
+    'Every credit note flows directly into your VAT Return, AR Aging, and Customer Statements.'
+  ],
+  illustration='credit_notes',
+  actions=[
+    {'label': 'Open Invoices to Issue Credit Note', 'href': url_for('invoicing.invoices_list'), 'icon': 'bi-receipt', 'btn_class': 'btn-primary'}
+  ],
+  is_empty=(credit_notes|length == 0)
+) }}
+
+<div class="card card-metric p-3">
+  <div class="table-responsive">
+    <table class="table table-sm mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Credit Note #</th>
+          <th>Date</th>
+          <th>Customer</th>
+          <th>Invoice</th>
+          <th>Reason</th>
+          <th class="text-end">Subtotal</th>
+          <th class="text-end">VAT</th>
+          <th class="text-end">Total Credit</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for cn in credit_notes %}
+        <tr>
+          <td class="fw-semibold text-nowrap">{{ cn.credit_note_number }}</td>
+          <td class="text-nowrap">{{ cn.issue_date }}</td>
+          <td>{{ cn.customer.name }}</td>
+          <td>
+            <a href="{{ url_for('invoicing.invoice_detail', invoice_id=cn.invoice_id) }}">{{ cn.invoice.invoice_number }}</a>
+          </td>
+          <td class="small">{{ cn.reason }}</td>
+          <td class="text-end">{{ currency_sym }}{{ "{:,.2f}".format(cn.subtotal) }}</td>
+          <td class="text-end">{{ currency_sym }}{{ "{:,.2f}".format(cn.vat_amount) }}</td>
+          <td class="text-end fw-semibold text-danger">-{{ currency_sym }}{{ "{:,.2f}".format(cn.total) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-muted">No credit notes issued yet. Open any sent, partially paid, or paid invoice to issue a credit note.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

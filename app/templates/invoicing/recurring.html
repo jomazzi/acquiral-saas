@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% from "_hints.html" import hint_banner %}
+{% block title %}Recurring Invoices &amp; Bills{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h3 class="mb-0">Recurring Invoices &amp; Bills</h3>
+    <div class="small text-muted">Automate monthly retainers, subscriptions, rent, and recurring supplier bills.</div>
+  </div>
+  <div class="d-flex gap-2">
+    {% if due_count > 0 %}
+    <form method="post" action="{{ url_for('invoicing.recurring_run_due') }}">
+      <button class="btn btn-warning btn-sm"><i class="bi bi-play-fill me-1"></i> Run {{ due_count }} Due Schedule{{ '' if due_count == 1 else 's' }}</button>
+    </form>
+    {% endif %}
+    <a href="{{ url_for('invoicing.recurring_new') }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i> New Recurring Schedule</a>
+  </div>
+</div>
+
+{{ hint_banner(
+  'recurring',
+  'Put monthly retainers, subscriptions & rent on autopilot',
+  [
+    'Schedule weekly, monthly, quarterly, or annual Customer Invoices and Vendor Bills in seconds.',
+    'Choose Draft review or Auto-Post to Journal so entries land in your ledger automatically.',
+    'Pause, resume, or generate all due documents in one click while advancing the next scheduled date.'
+  ],
+  illustration='recurring',
+  actions=[
+    {'label': 'New Recurring Schedule', 'href': url_for('invoicing.recurring_new'), 'icon': 'bi-plus-lg', 'btn_class': 'btn-primary'}
+  ],
+  is_empty=(templates|length == 0)
+) }}
+
+<div class="card card-metric p-3">
+  <div class="table-responsive">
+    <table class="table table-sm mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Schedule</th>
+          <th>Customer / Vendor</th>
+          <th>Cadence</th>
+          <th>Next Run</th>
+          <th class="text-end">Amount</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in templates %}
+        <tr class="{{ '' if t.active else 'text-muted' }}">
+          <td>
+            <div class="fw-semibold">{{ t.name }}</div>
+            <div class="d-flex gap-1 mt-1">
+              {% if t.template_type == 'bill' %}
+                <span class="badge bg-secondary">Vendor Bill</span>
+              {% else %}
+                <span class="badge bg-primary">Invoice</span>
+              {% endif %}
+              <span class="badge bg-light text-dark border">{{ 'Auto-Post' if t.auto_post else 'Draft' }}</span>
+            </div>
+          </td>
+          <td>{{ t.vendor.name if t.template_type == 'bill' and t.vendor else (t.customer.name if t.customer else '—') }}</td>
+          <td class="small text-nowrap">
+            <span class="text-capitalize fw-medium">{{ t.frequency }}</span>
+            <div class="text-muted">{{ t.runs_count }} run{{ '' if t.runs_count == 1 else 's' }}</div>
+          </td>
+          <td class="text-nowrap">
+            {{ t.next_run_date }}
+            {% if t.is_due %}<span class="badge bg-danger ms-1">Due</span>{% endif %}
+          </td>
+          <td class="text-end text-nowrap fw-semibold">{{ currency_sym }}{{ "{:,.2f}".format(t.estimated_total) }}</td>
+          <td>
+            {% if t.active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Paused</span>{% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            <form method="post" action="{{ url_for('invoicing.recurring_run_one', template_id=t.id) }}" class="d-inline">
+              <button class="btn btn-sm btn-outline-primary" title="Generate document now"><i class="bi bi-play-circle"></i> Run</button>
+            </form>
+            <form method="post" action="{{ url_for('invoicing.recurring_toggle', template_id=t.id) }}" class="d-inline">
+              <button class="btn btn-sm btn-outline-secondary">{{ 'Pause' if t.active else 'Resume' }}</button>
+            </form>
+            {% if current_user.is_admin %}
+            <form method="post" action="{{ url_for('invoicing.recurring_delete', template_id=t.id) }}" class="d-inline" onsubmit="return confirm('Delete this recurring schedule?');">
+              <button class="btn btn-sm btn-outline-danger" title="Delete"><i class="bi bi-trash"></i></button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-muted">No recurring schedules yet. <a href="{{ url_for('invoicing.recurring_new') }}">Create your first recurring invoice or bill</a>.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

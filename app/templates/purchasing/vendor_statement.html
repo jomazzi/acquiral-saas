@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Vendor Statement — {{ vendor.name }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap mb-3 gap-2">
+  <div>
+    <div class="small text-uppercase fw-bold text-muted">{{ org_name }}</div>
+    <h3 class="mb-0">Vendor Statement — {{ vendor.name }}</h3>
+  </div>
+  <div class="d-flex gap-2 flex-wrap d-print-none">
+    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="printReport('portrait')">
+      <i class="bi bi-printer me-1"></i> Print
+    </button>
+    <a href="{{ url_for('purchasing.vendor_statement_pdf', vendor_id=vendor.id, start=start.isoformat(), end=end.isoformat()) }}" class="btn btn-primary btn-sm">
+      <i class="bi bi-file-earmark-pdf me-1"></i> Download Statement PDF
+    </a>
+    <a href="{{ url_for('purchasing.vendors_list') }}" class="btn btn-outline-secondary btn-sm">Back to Vendors</a>
+  </div>
+</div>
+
+<form method="get" class="d-flex align-items-end gap-2 mb-3 flex-wrap d-print-none">
+  <div>
+    <label class="form-label small mb-0">From</label>
+    <input type="date" name="start" value="{{ start.isoformat() }}" class="form-control form-control-sm">
+  </div>
+  <div>
+    <label class="form-label small mb-0">To</label>
+    <input type="date" name="end" value="{{ end.isoformat() }}" class="form-control form-control-sm">
+  </div>
+  <button class="btn btn-sm btn-primary">Apply</button>
+</form>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-3">
+    <div class="card card-metric p-3">
+      <div class="small text-muted">Opening Balance</div>
+      <div class="fs-5 fw-bold">{{ currency_sym }}{{ "{:,.2f}".format(opening_balance) }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card card-metric p-3">
+      <div class="small text-muted">Bills in Period</div>
+      <div class="fs-5 fw-bold">{{ currency_sym }}{{ "{:,.2f}".format(total_charges) }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card card-metric p-3">
+      <div class="small text-muted">Payments Made</div>
+      <div class="fs-5 fw-bold text-success">-{{ currency_sym }}{{ "{:,.2f}".format(total_credits) }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card card-metric p-3">
+      <div class="small text-muted">Closing Balance Payable</div>
+      <div class="fs-5 fw-bold {{ 'text-danger' if closing_balance > 0 else 'text-success' }}">{{ currency_sym }}{{ "{:,.2f}".format(closing_balance) }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="card card-metric p-3">
+  <div class="table-responsive">
+    <table class="table table-sm mb-0 align-middle">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Reference</th>
+          <th>Description</th>
+          <th class="text-end">Bills</th>
+          <th class="text-end">Payments</th>
+          <th class="text-end">Running Balance</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="table-light fw-semibold">
+          <td class="text-nowrap">{{ start }}</td>
+          <td>—</td>
+          <td>Opening Balance</td>
+          <td class="text-end"></td>
+          <td class="text-end"></td>
+          <td class="text-end">{{ currency_sym }}{{ "{:,.2f}".format(opening_balance) }}</td>
+        </tr>
+        {% for tx in transactions %}
+        <tr>
+          <td class="text-nowrap">{{ tx.date }}</td>
+          <td class="text-nowrap fw-semibold">{{ tx.ref }}</td>
+          <td>{{ tx.description }}</td>
+          <td class="text-end">{{ "{:,.2f}".format(tx.charge) if tx.charge else '—' }}</td>
+          <td class="text-end text-success">{{ "{:,.2f}".format(tx.credit) if tx.credit else '—' }}</td>
+          <td class="text-end fw-semibold">{{ currency_sym }}{{ "{:,.2f}".format(tx.balance) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="text-muted">No posted bills or payments in this date range.</td></tr>
+        {% endfor %}
+        <tr class="fw-bold border-top table-warning">
+          <td class="text-nowrap">{{ end }}</td>
+          <td>—</td>
+          <td>Closing Balance Payable</td>
+          <td class="text-end">{{ "{:,.2f}".format(total_charges) }}</td>
+          <td class="text-end">{{ "{:,.2f}".format(total_credits) }}</td>
+          <td class="text-end">{{ currency_sym }}{{ "{:,.2f}".format(closing_balance) }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -20,7 +20,7 @@
         <input type="text" name="role_title" class="form-control" value="{{ employee.role_title if employee else '' }}">
       </div>
       <div class="col-md-6 mb-3">
-        <label class="form-label">Project (cost allocation)</label>
+        <label class="form-label">{{ 'Department / Cost Centre' if is_sme_org else 'Project (cost allocation)' }}</label>
         <select name="project_id" class="form-select">
           <option value="">— General / unallocated —</option>
           {% for p in projects %}

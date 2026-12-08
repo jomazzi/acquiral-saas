@@ -10,7 +10,7 @@
       <span class="badge bg-warning text-dark"><i class="bi bi-lock-fill me-1"></i> Funds Encumbered</span>
       {% endif %}
     </div>
-    <p class="text-muted small mb-0">Project: <strong>{{ po.project.name if po.project else '—' }}</strong> &bull; Vendor: <strong>{{ po.vendor.name if po.vendor else '—' }}</strong></p>
+    <p class="text-muted small mb-0">{{ 'Job / Cost Centre' if is_sme_org else 'Project' }}: <strong>{{ po.project.name if po.project else 'General' }}</strong> &bull; Vendor: <strong>{{ po.vendor.name if po.vendor else '—' }}</strong></p>
   </div>
   <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('purchasing.purchase_orders_list') }}">
     <i class="bi bi-arrow-left me-1"></i> Back to PO List
@@ -64,9 +64,9 @@
           {% if po.vendor and po.vendor.phone %}<div class="text-muted small">{{ po.vendor.phone }}</div>{% endif %}
         </div>
         <div class="col-sm-6">
-          <div class="text-muted small">Project / Grant Allocation</div>
-          <div class="fw-bold fs-6 text-primary">{{ po.project.name if po.project else '—' }}</div>
-          {% if po.project and po.project.funder %}
+          <div class="text-muted small">{{ 'Job / Cost Centre' if is_sme_org else 'Project / Grant Allocation' }}</div>
+          <div class="fw-bold fs-6 text-primary">{{ po.project.name if po.project else ('General Business' if is_sme_org else '—') }}</div>
+          {% if not is_sme_org and po.project and po.project.funder %}
           <div class="text-muted small">Funder: {{ po.project.funder.name }}</div>
           {% endif %}
         </div>

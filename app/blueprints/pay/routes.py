@@ -17,6 +17,7 @@ from app import set_tenant
 from app.extensions import db
 from app.decorators import admin_required
 from app.models.accounting import Account
+from app.models.audit import record_audit
 from app.models.invoicing import Invoice
 from app.models.payments import InvoicePayment, PaymentSettings
 from app.models.tenant import Organization
@@ -205,6 +206,11 @@ def settings_page():
                 return redirect(url_for("pay.settings_page"))
             settings.paystack_secret_enc = crypto.encrypt(new_key)
             settings.paystack_key_hint = f"{new_key[:8]}…{new_key[-4:]}"
+        record_audit(
+            "Settings", "payment_settings_updated",
+            entity_type="PaymentSettings", entity_id=org.id, entity_label=org.name,
+            details=f"Updated Pay Now payment settings (bank={bank.code if bank else 'none'}, show_bank={settings.show_bank_details}).",
+        )
         db.session.commit()
         flash("Payment settings saved.", "success")
         return redirect(url_for("pay.settings_page"))

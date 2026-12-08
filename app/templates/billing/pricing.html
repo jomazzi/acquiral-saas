@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pricing — {{ app_name }}</title>
-  <meta name="description" content="Simple pricing for {{ app_name }}: fund accounting, fixed assets and NGO payroll (Nigeria &amp; UK). Start with a {{ trial_days }}-day free trial.">
+  <meta name="description" content="Simple pricing for {{ app_name }}: cloud accounting, invoicing, statutory payroll &amp; governance for SMEs and NGOs (Nigeria &amp; UK). Start with a {{ trial_days }}-day free trial.">
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -35,7 +35,7 @@
     .plan-features i { color: var(--success); margin-top: .15rem; }
     .pricing-cards { margin-top: -5rem; }
     .saving-note { color: var(--success); font-size: .85rem; font-weight: 600; min-height: 1.3rem; }
-    #currency-toggle button, #interval-toggle button { cursor: pointer; }
+    #currency-toggle button, #interval-toggle button, #package-toggle button { cursor: pointer; }
   </style>
 </head>
 <body>
@@ -60,8 +60,12 @@
         <p class="lead mb-4">Start with a {{ trial_days }}-day free trial — no card needed. Choose the plan that fits your team and the features you need.</p>
                 {% if campaign %}        {% if bonus %}<div class="alert alert-success d-inline-block mb-4 ms-2"><strong>{{ bonus.name }}:</strong> {{ bonus.headline }} — new subscribers, until {{ bonus.ends }}</div>{% endif %}<div class="alert alert-warning d-inline-block mb-4"><strong>{{ campaign.name }}:</strong> {{ campaign.percent }}% off{% if campaign.ends %} until {{ campaign.ends }}{% endif %}</div>{% endif %}
         <div class="d-flex flex-wrap justify-content-center gap-3">
+          <div class="interval-toggle" role="group" aria-label="Package mode" id="package-toggle">
+            <button type="button" data-package="sme" class="{{ 'active' if default_package == 'sme' else '' }}"><i class="bi bi-briefcase me-1"></i> SME / Business</button>
+            <button type="button" data-package="ngo" class="{{ 'active' if default_package == 'ngo' else '' }}"><i class="bi bi-heart me-1"></i> NGO / Charity</button>
+          </div>
           <div class="interval-toggle" role="group" aria-label="Currency" id="currency-toggle">
-            {% for cur in currencies %}<button type="button" data-currency="{{ cur }}" class="{{ 'active' if loop.first else '' }}">{{ cur }} ({{ '₦' if cur == 'NGN' else ('$' if cur == 'USD' else ('£' if cur == 'GBP' else cur)) }})</button>{% endfor %}
+            {% for cur in currencies %}<button type="button" data-currency="{{ cur }}" class="{{ 'active' if cur == default_currency else '' }}">{{ cur }} ({{ '₦' if cur == 'NGN' else ('$' if cur == 'USD' else ('£' if cur == 'GBP' else cur)) }})</button>{% endfor %}
           </div>
           <div class="interval-toggle" role="group" aria-label="Billing period" id="interval-toggle">
             <button type="button" data-interval="monthly" class="active">Monthly</button>
@@ -78,7 +82,8 @@
       <div class="col-md-6 col-lg-5">
         <div class="plan-card">
           <h4 class="mb-1">{{ c.name }}</h4>
-          <p class="text-muted mb-3">{{ c.tagline }}</p>
+          <p class="text-muted mb-3" data-pkg-only="sme">{{ c.sme_tagline }}</p>
+          <p class="text-muted mb-3" data-pkg-only="ngo" style="display:none">{{ c.ngo_tagline }}</p>
           <div class="plan-price">
             {% for cur in currencies %}{% for i in ['monthly', 'annual'] %}
             <span data-price data-cur="{{ cur }}" data-int="{{ i }}" style="display:none">{% if c.was[cur][i] %}<s class="text-muted" style="font-size:1rem">{{ c.was[cur][i] }}</s> {% endif %}{{ c.prices[cur][i] }}{% if c.off[cur][i] %} <span class="badge bg-success align-middle" style="font-size:.7rem">-{{ c.off[cur][i] }}%</span>{% endif %}</span>
@@ -97,8 +102,11 @@
           {% else %}
             <a href="{{ url_for('auth.signup') }}" class="btn btn-primary w-100">Start {{ trial_days }}-day free trial</a>
           {% endif %}
-          <ul class="plan-features">
-            {% for f in c.feature_list %}<li><i class="bi bi-check-circle-fill"></i> <span>{{ f }}</span></li>{% endfor %}
+          <ul class="plan-features" data-pkg-only="sme">
+            {% for f in c.sme_feature_list %}<li><i class="bi bi-check-circle-fill"></i> <span>{{ f }}</span></li>{% endfor %}
+          </ul>
+          <ul class="plan-features" data-pkg-only="ngo" style="display:none">
+            {% for f in c.ngo_feature_list %}<li><i class="bi bi-check-circle-fill"></i> <span>{{ f }}</span></li>{% endfor %}
           </ul>
         </div>
       </div>
@@ -117,15 +125,18 @@
 
   <script>
     (function () {
-      var state = { cur: '{{ currencies[0] }}', int: 'monthly' };
+      var state = { cur: '{{ default_currency or currencies[0] }}', int: 'monthly', pkg: '{{ default_package or "sme" }}' };
       function render() {
+        document.querySelectorAll('#package-toggle button').forEach(function (b) { b.classList.toggle('active', b.dataset.package === state.pkg); });
         document.querySelectorAll('#currency-toggle button').forEach(function (b) { b.classList.toggle('active', b.dataset.currency === state.cur); });
         document.querySelectorAll('#interval-toggle button').forEach(function (b) { b.classList.toggle('active', b.dataset.interval === state.int); });
+        document.querySelectorAll('[data-pkg-only]').forEach(function (el) { el.style.display = (el.dataset.pkgOnly === state.pkg) ? '' : 'none'; });
         document.querySelectorAll('[data-price]').forEach(function (el) { el.style.display = (el.dataset.cur === state.cur && el.dataset.int === state.int) ? '' : 'none'; });
         document.querySelectorAll('[data-per]').forEach(function (el) { el.style.display = (el.dataset.int === state.int) ? '' : 'none'; });
         document.querySelectorAll('[data-saving]').forEach(function (el) { el.style.display = (el.dataset.cur === state.cur && state.int === 'annual') ? '' : 'none'; });
         document.querySelectorAll('[data-bonus]').forEach(function (el) { el.style.display = (el.dataset.cur === state.cur && el.dataset.int === state.int) ? '' : 'none'; });
       }
+      document.querySelectorAll('#package-toggle button').forEach(function (b) { b.addEventListener('click', function () { state.pkg = b.dataset.package; render(); }); });
       document.querySelectorAll('#currency-toggle button').forEach(function (b) { b.addEventListener('click', function () { state.cur = b.dataset.currency; render(); }); });
       document.querySelectorAll('#interval-toggle button').forEach(function (b) { b.addEventListener('click', function () { state.int = b.dataset.interval; render(); }); });
       render();

@@ -1,0 +1,350 @@
+{# ============================================================================
+   Reusable UX Hint Banners & Lightweight Flat-Vector Illustrations
+   Theme-aware inline SVGs (~2 KB each, zero external network requests) that
+   automatically inherit the subscriber's chosen brand theme (--navy-900 / --gold-400).
+   ============================================================================ #}
+
+{% macro info_tip(text) %}
+<span class="ux-info-tip" tabindex="0" data-bs-toggle="tooltip" data-bs-placement="top" title="{{ text }}" aria-label="{{ text }}">
+  <i class="bi bi-question-circle-fill"></i>
+</span>
+{% endmacro %}
+
+{% macro _hint_svg(name) %}
+{% if name == 'vendors' %}
+{# Contractor / supplier character with supplies & toolbox #}
+<svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg" class="ux-hint-svg" aria-hidden="true">
+  <ellipse cx="115" cy="156" rx="76" ry="9" fill="#DCE4EE"/>
+  {# Legs / stride #}
+  <path d="M98 106 L82 146 L94 148 L110 112 Z" fill="var(--navy-900)"/>
+  <path d="M114 106 L136 144 L147 139 L126 102 Z" fill="var(--navy-800)"/>
+  <ellipse cx="83" cy="150" rx="11" ry="5" fill="#1F2937"/>
+  <ellipse cx="144" cy="145" rx="11" ry="5" fill="#1F2937"/>
+  {# Torso + high-vis vest #}
+  <rect x="88" y="54" width="46" height="54" rx="16" fill="#E5E9F0"/>
+  <path d="M92 56 H105 V104 H92 C89 104 88 101 88 97 V62 C88 58 90 56 92 56 Z" fill="#16A34A"/>
+  <path d="M117 56 H130 C133 56 134 58 134 62 V97 C134 101 132 104 129 104 H117 V56 Z" fill="#16A34A"/>
+  <rect x="94" y="64" width="5" height="34" rx="2.5" fill="#BBF7D0" opacity="0.85"/>
+  <rect x="123" y="64" width="5" height="34" rx="2.5" fill="#BBF7D0" opacity="0.85"/>
+  {# Belt #}
+  <rect x="88" y="96" width="46" height="9" rx="3" fill="#B45309"/>
+  <rect x="95" y="93" width="12" height="14" rx="4" fill="#F97316"/>
+  {# Left arm holding timber beam #}
+  <path d="M89 65 C71 65 63 54 67 42" stroke="#F6C6A5" stroke-width="14" stroke-linecap="round"/>
+  <rect x="44" y="30" width="60" height="13" rx="4" transform="rotate(14 44 30)" fill="#9A5B32"/>
+  {# Right arm carrying golden toolbox #}
+  <path d="M132 68 C148 76 154 90 154 104" stroke="#E5E9F0" stroke-width="15" stroke-linecap="round"/>
+  <circle cx="155" cy="107" r="7" fill="#F6C6A5"/>
+  <g transform="translate(142, 108) rotate(-10)">
+    <path d="M12 4 V0 C12 -3 15 -5 18 -5 H28 C31 -5 34 -3 34 0 V4" stroke="var(--navy-900)" stroke-width="3.5" fill="none"/>
+    <rect x="2" y="4" width="42" height="29" rx="6" fill="var(--gold-400)"/>
+    <rect x="19" y="14" width="8" height="8" rx="2" fill="var(--navy-900)"/>
+  </g>
+  {# Head + beard + safety helmet #}
+  <circle cx="111" cy="39" r="14" fill="#F6C6A5"/>
+  <path d="M100 41 C100 50 105 53 111 53 C117 53 122 50 122 41 C119 45 103 45 100 41 Z" fill="#7C4A2D"/>
+  <path d="M96 36 C96 24 103 18 112 18 C121 18 127 24 127 36 Z" fill="var(--gold-400)"/>
+  <rect x="93" y="33" width="38" height="5" rx="2.5" fill="var(--gold-600)"/>
+</svg>
+
+{% elif name == 'customers' %}
+{# Customer cards & handshake badge #}
+<svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg" class="ux-hint-svg" aria-hidden="true">
+  <ellipse cx="112" cy="154" rx="74" ry="9" fill="#DCE4EE"/>
+  <rect x="34" y="28" width="128" height="98" rx="14" fill="#FFFFFF" stroke="#CFD9E6" stroke-width="2"/>
+  <rect x="34" y="28" width="128" height="26" rx="14" fill="var(--navy-900)"/>
+  <rect x="34" y="42" width="128" height="12" fill="var(--navy-900)"/>
+  <circle cx="52" cy="41" r="4" fill="var(--gold-400)"/>
+  <rect x="64" y="38" width="54" height="6" rx="3" fill="#FFFFFF" opacity="0.85"/>
+  {# Avatar inside card #}
+  <circle cx="64" cy="82" r="16" fill="var(--gold-100)"/>
+  <circle cx="64" cy="77" r="6" fill="var(--navy-800)"/>
+  <path d="M53 93 C55 86 73 86 75 93" fill="var(--navy-800)"/>
+  {# Info lines #}
+  <rect x="90" y="70" width="56" height="7" rx="3.5" fill="var(--navy-900)"/>
+  <rect x="90" y="83" width="44" height="5" rx="2.5" fill="#94A3B8"/>
+  <rect x="90" y="94" width="36" height="5" rx="2.5" fill="#CBD5E1"/>
+  {# Floating verified balance badge #}
+  <rect x="128" y="86" width="66" height="50" rx="12" fill="var(--gold-400)"/>
+  <circle cx="161" cy="105" r="11" fill="#FFFFFF"/>
+  <path d="M156 105 L160 109 L167 101" stroke="#16A34A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="142" y="122" width="38" height="5" rx="2.5" fill="var(--navy-900)"/>
+</svg>
+
+{% elif name == 'catalog' %}
+{# Products & Services price tag and packages #}
+<svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg" class="ux-hint-svg" aria-hidden="true">
+  <ellipse cx="110" cy="154" rx="76" ry="9" fill="#DCE4EE"/>
+  {# Package box #}
+  <rect x="44" y="68" width="76" height="72" rx="10" fill="var(--navy-800)"/>
+  <path d="M44 88 H120" stroke="#FFFFFF" stroke-width="2" opacity="0.25"/>
+  <rect x="74" y="68" width="16" height="24" rx="2" fill="var(--gold-400)"/>
+  {# Price tag #}
+  <g transform="translate(106, 30) rotate(14)">
+    <path d="M8 0 H54 L76 26 L54 52 H8 C3.6 52 0 48.4 0 44 V8 C0 3.6 3.6 0 8 0 Z" fill="#FFFFFF" stroke="var(--navy-900)" stroke-width="2.5"/>
+    <circle cx="58" cy="26" r="5" fill="var(--gold-400)"/>
+    <rect x="12" y="16" width="30" height="6" rx="3" fill="var(--navy-900)"/>
+    <rect x="12" y="28" width="22" height="5" rx="2.5" fill="#94A3B8"/>
+  </g>
+  {# Floating service star badge #}
+  <circle cx="154" cy="122" r="22" fill="var(--gold-400)"/>
+  <path d="M154 110 L157.5 117.5 L166 118.5 L160 124.2 L161.5 132.5 L154 128.4 L146.5 132.5 L148 124.2 L142 118.5 L150.5 117.5 Z" fill="var(--navy-900)"/>
+</svg>
+
+{% elif name == 'quotes' %}
+{# Quote turning into Invoice in 1 click #}
+<svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg" class="ux-hint-svg" aria-hidden="true">
+  <ellipse cx="110" cy="154" rx="78" ry="9" fill="#DCE4EE"/>
+  {# Quote doc (left) #}
+  <rect x="28" y="34" width="70" height="96" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <rect x="38" y="48" width="34" height="6" rx="3" fill="#94A3B8"/>
+  <rect x="38" y="64" width="50" height="5" rx="2.5" fill="#CBD5E1"/>
+  <rect x="38" y="76" width="42" height="5" rx="2.5" fill="#CBD5E1"/>
+  <rect x="38" y="96" width="38" height="14" rx="5" fill="var(--gold-100)"/>
+  {# Arrow #}
+  <path d="M104 82 H122 M116 74 L124 82 L116 90" stroke="var(--gold-600)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  {# Converted Invoice doc (right) #}
+  <rect x="130" y="24" width="70" height="106" rx="10" fill="var(--navy-900)"/>
+  <rect x="142" y="40" width="38" height="6" rx="3" fill="var(--gold-400)"/>
+  <rect x="142" y="56" width="46" height="5" rx="2.5" fill="#FFFFFF" opacity="0.7"/>
+  <rect x="142" y="68" width="38" height="5" rx="2.5" fill="#FFFFFF" opacity="0.45"/>
+  <circle cx="165" cy="102" r="14" fill="#16A34A"/>
+  <path d="M159 102 L163 106 L172 97" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+
+{% elif name == 'invoices' %}
+{# Invoice with partial/full payment coin #}
+<svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg" class="ux-hint-svg" aria-hidden="true">
+  <ellipse cx="110" cy="154" rx="74" ry="9" fill="#DCE4EE"/>
+  <rect x="46" y="22" width="96" height="120" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <rect x="46" y="22" width="96" height="24" rx="12" fill="var(--navy-900)"/>
+  <rect x="46" y="36" width="96" height="10" fill="var(--navy-900)"/>
+  <rect x="58" y="31" width="44" height="6" rx="3" fill="var(--gold-400)"/>
+  <rect x="58" y="60" width="72" height="6" rx="3" fill="#CBD5E1"/>
+  <rect x="58" y="74" width="58" height="6" rx="3" fill="#E2E8F0"/>
+  <rect x="58" y="88" width="66" height="6" rx="3" fill="#E2E8F0"/>
+  <rect x="58" y="110" width="42" height="14" rx="6" fill="#DCFCE7"/>
+  <rect x="65" y="115" width="28" height="4" rx="2" fill="#16A34A"/>
+  {# Floating payment badge #}
+  <circle cx="154" cy="104" r="30" fill="var(--gold-400)"/>
+  <circle cx="154" cy="104" r="22" fill="var(--navy-900)"/>
+  <path d="M145 104 L151 110 L164 97" stroke="var(--gold-400)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+
+{% elif name == 'credit_notes' %}
+{# Credit adjustment document with balanced reverse arrows #}
+<svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg" class="ux-hint-svg" aria-hidden="true">
+  <ellipse cx="110" cy="154" rx="72" ry="9" fill="#DCE4EE"/>
+  <rect x="50" y="26" width="96" height="114" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <rect x="64" y="44" width="48" height="7" rx="3.5" fill="var(--navy-900)"/>
+  <rect x="64" y="60" width="66" height="5" rx="2.5" fill="#CBD5E1"/>
+  <rect x="64" y="74" width="54" height="5" rx="2.5" fill="#E2E8F0"/>
+  <rect x="64" y="96" width="66" height="22" rx="6" fill="#FEE2E2"/>
+  <rect x="76" y="105" width="42" height="5" rx="2.5" fill="#DC2626"/>
+  {# Reverse arrow badge #}
+  <circle cx="156" cy="64" r="24" fill="var(--navy-800)"/>
+  <path d="M146 60 H164 M160 55 L166 60 L160 65" stroke="var(--gold-400)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M166 70 H148 M152 65 L146 70 L152 75" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+
+{% elif name == 'recurring' %}
+{# Calendar with circular automation arrows #}
+<svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg" class="ux-hint-svg" aria-hidden="true">
+  <ellipse cx="110" cy="154" rx="76" ry="9" fill="#DCE4EE"/>
+  <rect x="44" y="34" width="110" height="102" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <rect x="44" y="34" width="110" height="28" rx="14" fill="var(--navy-900)"/>
+  <rect x="44" y="50" width="110" height="12" fill="var(--navy-900)"/>
+  <rect x="66" y="24" width="8" height="18" rx="4" fill="var(--gold-400)"/>
+  <rect x="124" y="24" width="8" height="18" rx="4" fill="var(--gold-400)"/>
+  {# Calendar dots #}
+  <rect x="60" y="76" width="18" height="14" rx="4" fill="#E2E8F0"/>
+  <rect x="88" y="76" width="18" height="14" rx="4" fill="var(--gold-400)"/>
+  <rect x="116" y="76" width="18" height="14" rx="4" fill="#E2E8F0"/>
+  <rect x="60" y="100" width="18" height="14" rx="4" fill="#E2E8F0"/>
+  <rect x="88" y="100" width="18" height="14" rx="4" fill="#E2E8F0"/>
+  {# Repeat wheel #}
+  <circle cx="158" cy="112" r="26" fill="var(--navy-800)"/>
+  <path d="M148 108 A11 11 0 0 1 168 106" stroke="var(--gold-400)" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M164 102 L169 107 L163 110" stroke="var(--gold-400)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M168 116 A11 11 0 0 1 148 118" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M152 122 L147 117 L153 114" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+
+{% elif name == 'bills' %}
+{# Vendor bill stack & approval stamp #}
+<svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg" class="ux-hint-svg" aria-hidden="true">
+  <ellipse cx="110" cy="154" rx="76" ry="9" fill="#DCE4EE"/>
+  <rect x="52" y="32" width="96" height="106" rx="12" fill="#E2E8F0" transform="rotate(-5 52 32)"/>
+  <rect x="50" y="26" width="96" height="110" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <rect x="64" y="42" width="46" height="7" rx="3.5" fill="var(--navy-900)"/>
+  <rect x="64" y="58" width="68" height="5" rx="2.5" fill="#CBD5E1"/>
+  <rect x="64" y="70" width="52" height="5" rx="2.5" fill="#E2E8F0"/>
+  <rect x="64" y="88" width="68" height="24" rx="6" fill="var(--gold-100)"/>
+  <rect x="74" y="97" width="46" height="6" rx="3" fill="var(--navy-800)"/>
+  {# Paid / Partial coin #}
+  <circle cx="158" cy="112" r="24" fill="#16A34A"/>
+  <path d="M148 112 L155 119 L169 104" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+
+{% elif name == 'purchase_orders' %}
+{# Purchase order approval shield & budget meter #}
+<svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg" class="ux-hint-svg" aria-hidden="true">
+  <ellipse cx="110" cy="154" rx="76" ry="9" fill="#DCE4EE"/>
+  <rect x="38" y="30" width="110" height="106" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <rect x="52" y="46" width="54" height="7" rx="3.5" fill="var(--navy-900)"/>
+  {# Budget bar #}
+  <rect x="52" y="64" width="82" height="12" rx="6" fill="#E2E8F0"/>
+  <rect x="52" y="64" width="54" height="12" rx="6" fill="var(--gold-400)"/>
+  {# Stepper dots #}
+  <circle cx="60" cy="102" r="7" fill="#16A34A"/>
+  <line x1="67" y1="102" x2="86" y2="102" stroke="#16A34A" stroke-width="3"/>
+  <circle cx="93" cy="102" r="7" fill="var(--gold-400)"/>
+  <line x1="100" y1="102" x2="119" y2="102" stroke="#CBD5E1" stroke-width="3"/>
+  <circle cx="126" cy="102" r="7" fill="#CBD5E1"/>
+  {# Approval shield #}
+  <path d="M162 42 L188 52 V76 C188 94 176 106 162 112 C148 106 136 94 136 76 V52 Z" fill="var(--navy-900)"/>
+  <path d="M153 76 L159 82 L172 68" stroke="var(--gold-400)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+
+{% elif name == 'banking' %}
+{# Bank pillars & reconciled statement lines #}
+<svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg" class="ux-hint-svg" aria-hidden="true">
+  <ellipse cx="110" cy="154" rx="78" ry="9" fill="#DCE4EE"/>
+  {# Bank building #}
+  <polygon points="94,24 40,52 148,52" fill="var(--navy-900)"/>
+  <rect x="46" y="52" width="96" height="8" fill="var(--gold-400)"/>
+  <rect x="54" y="60" width="12" height="54" fill="#CBD5E1"/>
+  <rect x="78" y="60" width="12" height="54" fill="#CBD5E1"/>
+  <rect x="102" y="60" width="12" height="54" fill="#CBD5E1"/>
+  <rect x="126" y="60" width="12" height="54" fill="#CBD5E1"/>
+  <rect x="42" y="114" width="104" height="12" rx="3" fill="var(--navy-800)"/>
+  {# Matched statement badge #}
+  <rect x="132" y="78" width="60" height="62" rx="10" fill="#FFFFFF" stroke="var(--navy-900)" stroke-width="2.5"/>
+  <circle cx="146" cy="96" r="5" fill="#16A34A"/>
+  <rect x="156" y="93" width="26" height="5" rx="2.5" fill="#94A3B8"/>
+  <circle cx="146" cy="112" r="5" fill="#16A34A"/>
+  <rect x="156" y="109" width="22" height="5" rx="2.5" fill="#94A3B8"/>
+  <circle cx="146" cy="126" r="5" fill="var(--gold-400)"/>
+  <rect x="156" y="123" width="18" height="5" rx="2.5" fill="#CBD5E1"/>
+</svg>
+
+{% elif name == 'assets' %}
+{# Office laptop & depreciation trend #}
+<svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg" class="ux-hint-svg" aria-hidden="true">
+  <ellipse cx="110" cy="154" rx="76" ry="9" fill="#DCE4EE"/>
+  {# Laptop screen #}
+  <rect x="42" y="34" width="116" height="78" rx="10" fill="var(--navy-900)"/>
+  <rect x="50" y="42" width="100" height="62" rx="6" fill="#FFFFFF"/>
+  {# Depreciation bars #}
+  <rect x="64" y="62" width="14" height="34" rx="3" fill="var(--navy-800)"/>
+  <rect x="86" y="70" width="14" height="26" rx="3" fill="var(--navy-800)" opacity="0.8"/>
+  <rect x="108" y="78" width="14" height="18" rx="3" fill="var(--gold-400)"/>
+  <rect x="130" y="84" width="14" height="12" rx="3" fill="var(--gold-400)" opacity="0.7"/>
+  {# Laptop base #}
+  <path d="M28 114 H172 L164 126 H36 Z" fill="#94A3B8"/>
+  <circle cx="164" cy="48" r="20" fill="var(--gold-400)"/>
+  <path d="M156 48 H172 M164 40 V56" stroke="var(--navy-900)" stroke-width="3.5" stroke-linecap="round"/>
+</svg>
+
+{% elif name == 'payroll' %}
+{# Team avatars + payslip check #}
+<svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg" class="ux-hint-svg" aria-hidden="true">
+  <ellipse cx="110" cy="154" rx="76" ry="9" fill="#DCE4EE"/>
+  {# Person 1 #}
+  <circle cx="72" cy="56" r="16" fill="#F6C6A5"/>
+  <path d="M56 52 C56 38 88 38 88 52 C82 47 62 47 56 52 Z" fill="var(--navy-900)"/>
+  <path d="M44 126 C44 92 56 80 72 80 C88 80 100 92 100 126 Z" fill="var(--navy-800)"/>
+  {# Person 2 #}
+  <circle cx="122" cy="64" r="14" fill="#D99B78"/>
+  <path d="M98 128 C98 98 108 88 122 88 C136 88 146 98 146 128 Z" fill="var(--gold-400)"/>
+  {# Payslip card #}
+  <rect x="132" y="34" width="60" height="72" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <rect x="142" y="48" width="38" height="6" rx="3" fill="var(--navy-900)"/>
+  <rect x="142" y="62" width="32" height="5" rx="2.5" fill="#CBD5E1"/>
+  <rect x="142" y="74" width="26" height="5" rx="2.5" fill="#E2E8F0"/>
+  <circle cx="162" cy="92" r="9" fill="#16A34A"/>
+  <path d="M158 92 L161 95 L167 89" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+
+{% elif name == 'projects' %}
+{# Projects / Jobs milestone board #}
+<svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg" class="ux-hint-svg" aria-hidden="true">
+  <ellipse cx="110" cy="154" rx="76" ry="9" fill="#DCE4EE"/>
+  <rect x="34" y="28" width="152" height="106" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <rect x="46" y="42" width="40" height="78" rx="8" fill="#F1F5F9"/>
+  <rect x="92" y="42" width="40" height="78" rx="8" fill="#F1F5F9"/>
+  <rect x="138" y="42" width="36" height="78" rx="8" fill="var(--gold-100)"/>
+  <rect x="52" y="50" width="28" height="16" rx="4" fill="var(--navy-900)"/>
+  <rect x="52" y="72" width="28" height="16" rx="4" fill="#94A3B8"/>
+  <rect x="98" y="50" width="28" height="20" rx="4" fill="var(--gold-400)"/>
+  <rect x="98" y="76" width="28" height="16" rx="4" fill="var(--navy-800)"/>
+  <circle cx="156" cy="78" r="12" fill="#16A34A"/>
+  <path d="M151 78 L155 82 L162 74" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+
+{% else %}
+{# Governance / Audit shield & backup cloud #}
+<svg viewBox="0 0 220 170" fill="none" xmlns="http://www.w3.org/2000/svg" class="ux-hint-svg" aria-hidden="true">
+  <ellipse cx="110" cy="154" rx="76" ry="9" fill="#DCE4EE"/>
+  <path d="M110 22 L162 42 V84 C162 114 140 134 110 144 C80 134 58 114 58 84 V42 Z" fill="var(--navy-900)"/>
+  <path d="M110 34 L150 50 V84 C150 107 133 123 110 132 C87 123 70 107 70 84 V50 Z" fill="var(--navy-800)"/>
+  <circle cx="110" cy="82" r="22" fill="var(--gold-400)"/>
+  <path d="M101 82 L107 88 L120 75" stroke="var(--navy-900)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+{% endif %}
+{% endmacro %}
+
+
+{% macro hint_banner(key, title, bullets, illustration='vendors', actions=None, is_empty=False, badge=None) %}
+<div class="ux-hint-wrapper d-print-none mb-3" data-hint-key="{{ key }}" data-hint-empty="{{ '1' if is_empty else '0' }}">
+  <div class="ux-hint-card {{ 'ux-hint-hero' if is_empty else '' }}" id="hint-card-{{ key }}">
+    <div class="ux-hint-body">
+      <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+        {% if badge %}
+        <span class="ux-hint-eyebrow">{{ badge }}</span>
+        {% else %}
+        <span class="ux-hint-eyebrow"><i class="bi bi-lightbulb-fill me-1"></i> {{ 'Getting Started' if is_empty else 'Quick Guide' }}</span>
+        {% endif %}
+        {% if not is_empty %}
+        <button type="button" class="ux-hint-dismiss" onclick="toggleHintBanner('{{ key }}', false)" title="Hide this guide">
+          <i class="bi bi-x-lg"></i> <span>Hide tips</span>
+        </button>
+        {% endif %}
+      </div>
+      <h4 class="ux-hint-title">{{ title }}</h4>
+      <ul class="ux-hint-bullets">
+        {% for b in bullets %}
+        <li>{{ b }}</li>
+        {% endfor %}
+      </ul>
+      {% if actions %}
+      <div class="ux-hint-actions">
+        {% for act in actions %}
+          {% if act.href %}
+            <a href="{{ act.href }}" class="btn btn-sm {{ act.btn_class or ('btn-primary' if loop.first else 'btn-outline-secondary') }}">
+              {% if act.icon %}<i class="bi {{ act.icon }} me-1"></i>{% endif %}{{ act.label }}
+            </a>
+          {% elif act.focus %}
+            <button type="button" class="btn btn-sm {{ act.btn_class or ('btn-primary' if loop.first else 'btn-outline-secondary') }}"
+                    onclick="const el=document.querySelector('{{ act.focus }}'); if(el){el.scrollIntoView({behavior:'smooth',block:'center'}); el.focus();}">
+              {% if act.icon %}<i class="bi {{ act.icon }} me-1"></i>{% endif %}{{ act.label }}
+            </button>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    <div class="ux-hint-art">
+      {{ _hint_svg(illustration) }}
+    </div>
+  </div>
+
+  {% if not is_empty %}
+  <div class="ux-hint-collapsed d-none" id="hint-pill-{{ key }}">
+    <button type="button" class="ux-hint-reopen" onclick="toggleHintBanner('{{ key }}', true)">
+      <i class="bi bi-lightbulb"></i> <span>Show quick guide: <strong>{{ title }}</strong></span>
+    </button>
+  </div>
+  {% endif %}
+</div>
+{% endmacro %}

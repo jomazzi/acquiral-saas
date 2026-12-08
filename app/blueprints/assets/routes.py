@@ -7,6 +7,7 @@ from flask_login import login_required, current_user
 from app.extensions import db
 from app.decorators import admin_required
 from app.models.accounting import Account, Project, JournalEntry, JournalLine, bank_overdraft_warning
+from app.models.audit import record_audit
 from app.models.assets import FixedAsset, ASSET_CATEGORIES, ASSET_STATUSES
 from app.reports.pdf_export import generate_report_pdf
 from app.reports.excel_export import generate_report_excel
@@ -94,6 +95,12 @@ def asset_new():
         db.session.flush()
 
         if credit_account and cost > 0:
+            lock_err = current_user.organization.period_lock_error(acquisition_date)
+            if lock_err:
+                db.session.rollback()
+                flash(lock_err, "error")
+                return render_template("assets/asset_form.html", categories=ASSET_CATEGORIES.keys(), projects=all_projects,
+                                       bank_accounts=bank_accounts, today=date.today().isoformat())
             # FixedAsset.cost is always recorded in Naira, so if paid from a
             # foreign-currency account, the native amount actually debited
             # is cost / rate. Not rounded here -- rounding this
@@ -124,6 +131,11 @@ def asset_new():
             db.session.flush()
             asset.acquisition_entry_id = entry.id
 
+        record_audit(
+            "Assets", "asset_created",
+            entity_type="FixedAsset", entity_id=asset.id, entity_label=asset.name,
+            details=f"Added fixed asset '{asset.name}' ({category}, cost {cost:,.2f}).",
+        )
         db.session.commit()
         flash("Fixed asset added.", "success")
         od_warn = bank_overdraft_warning(credit_account)
@@ -145,6 +157,11 @@ def asset_dispose(asset_id):
     asset.status = "Disposed"
     asset.disposal_date = disposal_date
     asset.disposal_value = disposal_value
+    record_audit(
+        "Assets", "asset_disposed",
+        entity_type="FixedAsset", entity_id=asset.id, entity_label=asset.name,
+        details=f"Marked '{asset.name}' as disposed on {disposal_date.isoformat()} (value {disposal_value:,.2f}).",
+    )
     db.session.commit()
     flash(f"{asset.name} marked as disposed.", "success")
     return redirect(url_for("assets.assets_list"))
@@ -154,6 +171,10 @@ def asset_dispose(asset_id):
 @login_required
 def run_depreciation():
     as_of = datetime.strptime(request.form["as_of"], "%Y-%m-%d").date()
+    lock_err = current_user.organization.period_lock_error(as_of)
+    if lock_err:
+        flash(lock_err, "error")
+        return redirect(url_for("assets.assets_list"))
     assets = FixedAsset.query.filter(FixedAsset.status != "Disposed").all()
 
     lines = []
@@ -193,6 +214,11 @@ def run_depreciation():
                           entry_date=as_of, memo=f"Depreciation run to {as_of}", source="depreciation",
                           created_by=current_user.id, lines=journal_lines)
     db.session.add(entry)
+    record_audit(
+        "Assets", "depreciation_posted",
+        entity_type="JournalEntry", entity_label=f"Depreciation to {as_of.isoformat()}",
+        details=f"Posted depreciation of {total:,.2f} across {len(lines)} asset(s).",
+    )
     db.session.commit()
     sym = current_user.organization.currency_symbol
     flash(f"Posted depreciation of {sym}{total:,.2f} across {len(lines)} asset(s).", "success")

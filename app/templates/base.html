@@ -10,6 +10,19 @@
   <link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
   <link href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {% if org_brand_colors and not org_brand_colors.is_default %}
+  <style id="org-custom-theme">
+    :root {
+      --navy-900: {{ org_brand_colors.primary }};
+      --navy-800: {{ org_brand_colors.primary_800 }};
+      --navy-700: {{ org_brand_colors.primary_700 }};
+      --gold-600: {{ org_brand_colors.accent_dark }};
+      --gold-500: {{ org_brand_colors.accent }};
+      --gold-400: {{ org_brand_colors.accent }};
+      --gold-100: {{ org_brand_colors.accent_soft }};
+    }
+  </style>
+  {% endif %}
 </head>
 <body>
 
@@ -32,8 +45,13 @@
     <i class="bi bi-list"></i>
   </button>
   <a class="mobile-brand" href="{{ url_for('accounting.dashboard') }}">
+    {% if org_logo_url %}
+    <img src="{{ org_logo_url }}" class="brand-mark bg-white rounded p-1" style="max-height:30px;max-width:80px;object-fit:contain;" alt="{{ org_name }}">
+    <span class="text-truncate" style="max-width:190px;">{{ org_name }}</span>
+    {% else %}
     <img src="{{ url_for('static', filename='logo-mark.png') }}" class="brand-mark" alt="Acquiral">
     {{ app_name }}
+    {% endif %}
   </a>
 </header>
 
@@ -43,30 +61,46 @@
   <div class="offcanvas-lg offcanvas-start acquiral-sidebar" tabindex="-1" id="sidebar" aria-labelledby="sidebarLabel">
     <div class="offcanvas-header d-lg-none">
       <a class="mobile-brand" id="sidebarLabel" href="{{ url_for('accounting.dashboard') }}">
+        {% if org_logo_url %}
+        <img src="{{ org_logo_url }}" class="brand-mark bg-white rounded p-1" style="max-height:30px;max-width:80px;object-fit:contain;" alt="{{ org_name }}">
+        <span class="text-truncate" style="max-width:170px;">{{ org_name }}</span>
+        {% else %}
         <img src="{{ url_for('static', filename='logo-mark.png') }}" class="brand-mark" alt="Acquiral">
         {{ app_name }}
+        {% endif %}
       </a>
       <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Close"></button>
     </div>
 
     <div class="offcanvas-body sidebar-body">
       <a class="sidebar-brand d-none d-lg-flex" href="{{ url_for('accounting.dashboard') }}">
+        {% if org_logo_url %}
+        <img src="{{ org_logo_url }}" class="bg-white rounded p-1" style="max-height:36px;max-width:76px;object-fit:contain;" alt="{{ org_name }}">
+        <span class="text-truncate" style="font-size:1.0rem;line-height:1.2;" title="{{ org_name }}">{{ org_name }}</span>
+        {% else %}
         <img src="{{ url_for('static', filename='logo-mark.png') }}" class="brand-mark" alt="Acquiral">
         {{ app_name }}
+        {% endif %}
       </a>
 
       <ul class="nav-list flex-grow-1">
         {{ navlink('accounting.dashboard', 'bi-grid-1x2', 'Dashboard') }}
         {{ navlink('accounting.journal_list', 'bi-journal-text', 'Journal') }}
         {{ navlink('accounting.accounts_list', 'bi-diagram-3', 'Accounts') }}
-        {{ navlink('accounting.projects', 'bi-kanban', 'Projects') }}
-        {{ navlink('accounting.project_expenses_list', 'bi-cash-coin', 'Project Expenses') }}
+        {{ navlink('accounting.projects', 'bi-kanban', 'Jobs / Cost Centres' if is_sme_org else 'Projects') }}
+        {{ navlink('accounting.project_expenses_list', 'bi-cash-coin', 'Direct Expenses' if is_sme_org else 'Project Expenses') }}
+        {% if not is_sme_org %}
         {{ navlink('accounting.funders', 'bi-building', 'Funders') }}
+        {% endif %}
         {{ navlink('assets.assets_list', 'bi-box-seam', 'Assets') }}
         {{ navlink('payroll.employees_list', 'bi-people', 'Employees') }}
         {{ navlink('payroll.payroll_runs', 'bi-cash-stack', 'Payroll') }}
         {{ navlink('invoicing.customers_list', 'bi-person-vcard', 'Customers') }}
+        {{ navlink('invoicing.catalog_list', 'bi-tags', 'Products & Services') }}
+        {{ navlink('invoicing.quotes_list', 'bi-file-earmark-ruled', 'Quotes') }}
         {{ navlink('invoicing.invoices_list', 'bi-receipt', 'Invoices') }}
+        {{ navlink('invoicing.credit_notes_list', 'bi-file-earmark-minus', 'Credit Notes') }}
+        {{ navlink('invoicing.recurring_list', 'bi-arrow-repeat', 'Recurring') }}
         {{ navlink('purchasing.vendors_list', 'bi-truck', 'Vendors') }}
         {{ navlink('purchasing.purchase_orders_list', 'bi-file-earmark-check', 'Purchase Orders') }}
         {{ navlink('purchasing.bills_list', 'bi-file-earmark-text', 'Bills') }}
@@ -79,7 +113,9 @@
 
         {% set report_endpoints = ['accounting.report_trial_balance', 'accounting.report_income_statement',
                                     'accounting.report_by_project', 'accounting.report_balance_sheet',
-                                    'assets.report_asset_register', 'payroll.report_payroll_summary'] %}
+                                    'accounting.report_cash_flow', 'accounting.report_vat_return',
+                                    'assets.report_asset_register', 'payroll.report_payroll_summary',
+                                    'invoicing.report_ar_aging', 'purchasing.report_ap_aging'] %}
         <li class="nav-item">
           <a class="side-link {{ 'active' if request.endpoint in report_endpoints else '' }}" href="#reportsSubmenu"
              data-bs-toggle="collapse" role="button" aria-expanded="{{ 'true' if request.endpoint in report_endpoints else 'false' }}">
@@ -88,17 +124,26 @@
           <div class="collapse {{ 'show' if request.endpoint in report_endpoints else '' }}" id="reportsSubmenu">
             <ul class="nav-sublist">
               <li><a class="side-sublink {{ 'active' if request.endpoint == 'accounting.report_trial_balance' else '' }}" href="{{ url_for('accounting.report_trial_balance') }}">Trial Balance</a></li>
-              <li><a class="side-sublink {{ 'active' if request.endpoint == 'accounting.report_income_statement' else '' }}" href="{{ url_for('accounting.report_income_statement') }}">Income Statement</a></li>
-              <li><a class="side-sublink {{ 'active' if request.endpoint == 'accounting.report_by_project' else '' }}" href="{{ url_for('accounting.report_by_project') }}">By Project / Funder</a></li>
-              <li><a class="side-sublink {{ 'active' if request.endpoint == 'accounting.report_balance_sheet' else '' }}" href="{{ url_for('accounting.report_balance_sheet') }}">Balance Sheet</a></li>
+              <li><a class="side-sublink {{ 'active' if request.endpoint == 'accounting.report_income_statement' else '' }}" href="{{ url_for('accounting.report_income_statement') }}">{{ 'Profit & Loss (P&L)' if is_sme_org else 'Income Statement' }}</a></li>
+              <li><a class="side-sublink {{ 'active' if request.endpoint == 'accounting.report_by_project' else '' }}" href="{{ url_for('accounting.report_by_project') }}">{{ 'By Job / Cost Centre' if is_sme_org else 'By Project / Funder' }}</a></li>
+              <li><a class="side-sublink {{ 'active' if request.endpoint == 'accounting.report_balance_sheet' else '' }}" href="{{ url_for('accounting.report_balance_sheet') }}">Statement of Financial Position</a></li>
+              <li><a class="side-sublink {{ 'active' if request.endpoint == 'accounting.report_cash_flow' else '' }}" href="{{ url_for('accounting.report_cash_flow') }}">Statement of Cash Flows</a></li>
+              <li><a class="side-sublink {{ 'active' if request.endpoint == 'accounting.report_vat_return' else '' }}" href="{{ url_for('accounting.report_vat_return') }}">{{ 'UK VAT Return (MTD)' if is_uk_org else 'VAT Return (FIRS)' }}</a></li>
+              <li><a class="side-sublink {{ 'active' if request.endpoint == 'invoicing.report_ar_aging' else '' }}" href="{{ url_for('invoicing.report_ar_aging') }}">AR Aging (Receivables)</a></li>
+              <li><a class="side-sublink {{ 'active' if request.endpoint == 'purchasing.report_ap_aging' else '' }}" href="{{ url_for('purchasing.report_ap_aging') }}">AP Aging (Payables)</a></li>
               <li><a class="side-sublink {{ 'active' if request.endpoint == 'assets.report_asset_register' else '' }}" href="{{ url_for('assets.report_asset_register') }}">Asset Register</a></li>
               <li><a class="side-sublink {{ 'active' if request.endpoint == 'payroll.report_payroll_summary' else '' }}" href="{{ url_for('payroll.report_payroll_summary') }}">Payroll Summary</a></li>
             </ul>
           </div>
         </li>
 
+        {% if current_user.is_authenticated and (current_user.is_admin or current_user.is_auditor) %}
+        {{ navlink('governance.audit_trail', 'bi-shield-check', 'Audit Trail') }}
+        {% endif %}
         {% if current_user.is_authenticated and current_user.is_admin %}
         {{ navlink('auth.users_list', 'bi-shield-lock', 'Users') }}
+        {{ navlink('governance.branding_settings', 'bi-palette', 'Branding & Theme') }}
+        {{ navlink('governance.governance_settings', 'bi-cloud-arrow-down', 'Governance & Backup') }}
         {% if not is_demo_org %}{{ navlink('pay.settings_page', 'bi-wallet2', 'Get paid') }}{{ navlink('billing.billing_page', 'bi-credit-card', 'Billing') }}{% endif %}
         {% endif %}
         <li class="nav-item">
@@ -109,10 +154,15 @@
       </ul>
 
       {% if current_user.is_authenticated %}
-      <div class="px-3 mb-2">
+      <div class="px-3 mb-2 d-flex flex-wrap gap-1">
         <span class="badge bg-light text-dark border small" style="font-size:0.72rem;">
-          <i class="bi bi-globe2 me-1"></i>{{ 'United Kingdom' if is_uk_org else 'Nigeria' }} &middot; {{ base_currency }}
+          <i class="bi bi-globe2 me-1"></i>{{ 'United Kingdom' if is_uk_org else 'Nigeria' }} &middot; {{ org_type_short }} &middot; {{ base_currency }}
         </span>
+        {% if books_locked_until %}
+        <span class="badge bg-warning text-dark small" style="font-size:0.70rem;" title="Accounting period locked">
+          <i class="bi bi-lock-fill me-1"></i>Closed ≤ {{ books_locked_until.strftime('%d %b %Y') }}
+        </span>
+        {% endif %}
       </div>
       <div class="sidebar-user dropdown">
         <a class="side-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
@@ -193,6 +243,37 @@ function printReport(orientation) {
   window.addEventListener('afterprint', cleanup);
   window.print();
 }
+
+function toggleHintBanner(key, show) {
+  const card = document.getElementById('hint-card-' + key);
+  const pill = document.getElementById('hint-pill-' + key);
+  if (!card || !pill) return;
+  if (show) {
+    card.classList.remove('d-none');
+    pill.classList.add('d-none');
+    try { localStorage.removeItem('acquiral_hint_hidden_' + key); } catch (e) {}
+  } else {
+    card.classList.add('d-none');
+    pill.classList.remove('d-none');
+    try { localStorage.setItem('acquiral_hint_hidden_' + key, '1'); } catch (e) {}
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  // Restore collapsed/expanded state for non-empty page guides
+  document.querySelectorAll('.ux-hint-wrapper[data-hint-empty="0"]').forEach(function(w) {
+    const key = w.getAttribute('data-hint-key');
+    try {
+      if (localStorage.getItem('acquiral_hint_hidden_' + key) === '1') {
+        toggleHintBanner(key, false);
+      }
+    } catch (e) {}
+  });
+  // Activate Bootstrap contextual tooltips
+  document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(function(el) {
+    new bootstrap.Tooltip(el);
+  });
+});
 </script>
 {% block scripts %}{% endblock %}
 </body>

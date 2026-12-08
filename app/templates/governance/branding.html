@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}Branding &amp; Theme{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+  <div>
+    <h3 class="mb-0">Branding &amp; Theme Customization</h3>
+    <div class="small text-muted">Customize your organisation's logo, workspace color theme, and document headers across Invoices, Quotes, Statements, and PDF reports.</div>
+  </div>
+</div>
+
+<!-- Live Preview Bar -->
+<div class="card card-metric p-3 mb-4" id="live-preview-card">
+  <div class="small text-uppercase fw-semibold text-muted mb-2"><i class="bi bi-eye me-1"></i> Live Theme Preview</div>
+  <div class="rounded p-3 d-flex align-items-center justify-content-between flex-wrap gap-3" id="preview-bar"
+       style="background: {{ colors.primary }}; color: #fff;">
+    <div class="d-flex align-items-center gap-3">
+      {% if org_logo_url %}
+        <img src="{{ org_logo_url }}" class="bg-white rounded p-1" style="max-height:42px;max-width:110px;object-fit:contain;" alt="{{ org.name }}">
+      {% else %}
+        <img src="{{ url_for('static', filename='logo-mark.png') }}" style="height:34px;" alt="Default Logo">
+      {% endif %}
+      <div>
+        <div class="fw-bold fs-6" id="preview-org-name">{{ org.name }}</div>
+        <div class="small opacity-75" id="preview-tagline">{{ org.brand_tagline or 'Invoices · Quotes · Statements · Financial Reports' }}</div>
+      </div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge px-3 py-2" id="preview-accent-badge" style="background: {{ colors.accent }}; color: {{ colors.primary }};">Active Sidebar Item</span>
+      <span class="badge bg-light text-dark px-3 py-2">PDF Header Style</span>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Left: Logo Upload -->
+  <div class="col-lg-5">
+    <div class="card card-metric p-4 h-100">
+      <h6 class="mb-3"><i class="bi bi-image me-1"></i> Organisation Logo</h6>
+      <p class="small text-muted">
+        Upload your organisation's logo to replace the default icon in the sidebar, mobile bar, and every generated PDF (Invoices, Quotes, Statements, and Financial Reports).
+      </p>
+
+      <div class="border rounded p-3 bg-light text-center mb-3">
+        {% if org_logo_url %}
+          <img src="{{ org_logo_url }}" style="max-height:80px;max-width:220px;object-fit:contain;" alt="{{ org.name }}">
+          <div class="small text-success mt-2"><i class="bi bi-check-circle me-1"></i> Custom logo active</div>
+        {% else %}
+          <img src="{{ url_for('static', filename='logo-mark.png') }}" style="max-height:56px;opacity:0.7;" alt="Default Acquiral Logo">
+          <div class="small text-muted mt-2">Using default Acquiral mark</div>
+        {% endif %}
+      </div>
+
+      <form method="post" action="{{ url_for('governance.branding_upload_logo') }}" enctype="multipart/form-data" class="mb-2">
+        <div class="mb-2">
+          <label class="form-label small mb-1">Upload New Logo (PNG, JPG, or WEBP — max 2 MB)</label>
+          <input type="file" name="logo_file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp" class="form-control form-control-sm" required>
+        </div>
+        <button class="btn btn-primary btn-sm w-100"><i class="bi bi-upload me-1"></i> Upload Logo</button>
+      </form>
+
+      {% if org_logo_url %}
+      <form method="post" action="{{ url_for('governance.branding_remove_logo') }}" onsubmit="return confirm('Remove custom logo and revert to the default mark?');">
+        <button class="btn btn-outline-danger btn-sm w-100 mt-1"><i class="bi bi-trash me-1"></i> Remove Custom Logo</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Right: Color Theme & Identity -->
+  <div class="col-lg-7">
+    <div class="card card-metric p-4 h-100">
+      <h6 class="mb-3"><i class="bi bi-palette me-1"></i> Workspace Color Theme &amp; Document Identity</h6>
+      <form method="post" action="{{ url_for('governance.branding_update') }}">
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label class="form-label small mb-1">Organisation Display Name *</label>
+            <input type="text" name="org_name" id="input-org-name" class="form-control form-control-sm" value="{{ org.name }}" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small mb-1">Document Header Subtitle / Reg. No. (Optional)</label>
+            <input type="text" name="brand_tagline" id="input-tagline" class="form-control form-control-sm"
+                   value="{{ org.brand_tagline or '' }}" placeholder="e.g. RC 123456 · VAT GB123456789 · London">
+          </div>
+        </div>
+
+        <label class="form-label small mb-2">Choose a Theme Preset</label>
+        <div class="row g-2 mb-3">
+          {% for key, preset in brand_themes.items() %}
+          <div class="col-sm-6">
+            <label class="border rounded p-2 d-flex align-items-center gap-2 w-100 theme-swatch-card" style="cursor:pointer;">
+              <input class="form-check-input mt-0 theme-radio" type="radio" name="brand_theme" value="{{ key }}"
+                     data-primary="{{ preset.primary }}" data-accent="{{ preset.accent }}"
+                     {{ 'checked' if (org.brand_theme or 'navy_gold') == key else '' }}>
+              <span class="d-inline-flex rounded overflow-hidden border" style="width:36px;height:22px;flex-shrink:0;">
+                <span style="width:65%;background:{{ preset.primary }};"></span>
+                <span style="width:35%;background:{{ preset.accent }};"></span>
+              </span>
+              <span class="small fw-medium">{{ preset.label }}</span>
+            </label>
+          </div>
+          {% endfor %}
+          <div class="col-sm-6">
+            <label class="border rounded p-2 d-flex align-items-center gap-2 w-100 theme-swatch-card" style="cursor:pointer;">
+              <input class="form-check-input mt-0 theme-radio" type="radio" name="brand_theme" value="custom"
+                     id="radio-custom"
+                     data-primary="{{ org.brand_primary_color or colors.primary }}"
+                     data-accent="{{ org.brand_accent_color or colors.accent }}"
+                     {{ 'checked' if org.brand_theme == 'custom' else '' }}>
+              <span class="badge bg-dark">Custom</span>
+              <span class="small fw-medium">Pick Your Own Brand Colors</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="row g-3 mb-3 p-3 rounded bg-light border" id="custom-colors-box"
+             style="{{ '' if org.brand_theme == 'custom' else 'display:none;' }}">
+          <div class="col-sm-6">
+            <label class="form-label small mb-1">Primary / Sidebar Color</label>
+            <div class="d-flex align-items-center gap-2">
+              <input type="color" name="brand_primary_color" id="picker-primary"
+                     class="form-control form-control-color form-control-sm"
+                     value="{{ org.brand_primary_color or colors.primary }}">
+              <code class="small" id="hex-primary">{{ org.brand_primary_color or colors.primary }}</code>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label small mb-1">Accent / Highlight Color</label>
+            <div class="d-flex align-items-center gap-2">
+              <input type="color" name="brand_accent_color" id="picker-accent"
+                     class="form-control form-control-color form-control-sm"
+                     value="{{ org.brand_accent_color or colors.accent }}">
+              <code class="small" id="hex-accent">{{ org.brand_accent_color or colors.accent }}</code>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <button class="btn btn-primary btn-sm"><i class="bi bi-check2-circle me-1"></i> Save Branding &amp; Theme</button>
+        </div>
+      </form>
+
+      {% if not colors.is_default %}
+      <form method="post" action="{{ url_for('governance.branding_reset') }}" class="mt-2">
+        <button class="btn btn-outline-secondary btn-sm">Reset Theme to Acquiral Classic</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script>
+const previewBar = document.getElementById('preview-bar');
+const previewBadge = document.getElementById('preview-accent-badge');
+const customBox = document.getElementById('custom-colors-box');
+const pickerPrimary = document.getElementById('picker-primary');
+const pickerAccent = document.getElementById('picker-accent');
+
+function applyPreview(primary, accent) {
+  previewBar.style.background = primary;
+  previewBadge.style.background = accent;
+  previewBadge.style.color = primary;
+}
+
+document.querySelectorAll('.theme-radio').forEach(r => {
+  r.addEventListener('change', function() {
+    if (this.value === 'custom') {
+      customBox.style.display = '';
+      applyPreview(pickerPrimary.value, pickerAccent.value);
+    } else {
+      customBox.style.display = 'none';
+      applyPreview(this.dataset.primary, this.dataset.accent);
+    }
+  });
+});
+
+pickerPrimary.addEventListener('input', function() {
+  document.getElementById('hex-primary').textContent = this.value.toUpperCase();
+  applyPreview(this.value, pickerAccent.value);
+});
+pickerAccent.addEventListener('input', function() {
+  document.getElementById('hex-accent').textContent = this.value.toUpperCase();
+  applyPreview(pickerPrimary.value, this.value);
+});
+document.getElementById('input-org-name').addEventListener('input', function() {
+  document.getElementById('preview-org-name').textContent = this.value || 'Organisation Name';
+});
+document.getElementById('input-tagline').addEventListener('input', function() {
+  document.getElementById('preview-tagline').textContent = this.value || 'Invoices · Quotes · Statements · Financial Reports';
+});
+</script>
+{% endblock %}

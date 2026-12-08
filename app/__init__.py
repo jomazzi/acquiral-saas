@@ -1,9 +1,12 @@
+import hmac
 import os
+import re
+import secrets
 import subprocess
 import sys
 import uuid
 
-from flask import Flask, g, has_request_context, render_template, redirect, url_for, request, flash
+from flask import Flask, abort, g, has_request_context, render_template, redirect, session, url_for, request, flash
 from flask_login import current_user, login_user
 from sqlalchemy import event
 from sqlalchemy.orm import Session, with_loader_criteria
@@ -95,6 +98,7 @@ def create_app():
     migrate.init_app(app, db)
 
     from app.models.tenant import User
+    from app.models.audit import AuditLog  # noqa: F401 — ensure table registered in metadata
 
     @login_manager.user_loader
     def load_user(user_id):
@@ -120,6 +124,7 @@ def create_app():
     from app.blueprints.legal.routes import legal_bp
     from app.blueprints.ops.routes import ops_bp
     from app.blueprints.ops.cli import ops_admin_create, ops_admin_reset
+    from app.blueprints.governance.routes import governance_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(accounting_bp)
@@ -132,40 +137,64 @@ def create_app():
     app.register_blueprint(pay_bp)
     app.register_blueprint(legal_bp)
     app.register_blueprint(ops_bp)
+    app.register_blueprint(governance_bp)
     app.cli.add_command(ops_admin_create)
     app.cli.add_command(ops_admin_reset)
         
     APP_NAME = "Acquiral"
-    APP_TAGLINE = "Fund accounting, fixed assets and NGO payroll (Nigeria & UK) — in one place."
+    APP_TAGLINE = "Cloud accounting, invoicing, statutory payroll & audit governance for SMEs and NGOs (Nigeria & UK)."
     COMPANY_NAME = "Admiral Sentinel"
     COMPANY_URL = "https://www.admiralsentinel.com"
 
     @app.context_processor
     def inject_branding():
         return dict(app_name=APP_NAME, app_tagline=APP_TAGLINE,
-                    company_name=COMPANY_NAME, company_url=COMPANY_URL)
+                    company_name=COMPANY_NAME, company_url=COMPANY_URL,
+                    csrf_token=_get_csrf_token)
 
     @app.context_processor
     def inject_jurisdiction():
         if current_user.is_authenticated and current_user.organization:
             org = current_user.organization
+            has_logo = bool(org.brand_logo_filename)
+            logo_url = url_for("governance.org_logo", v=org.brand_logo_filename[:16]) if has_logo else None
             return dict(
                 org_name=org.name,
                 org_country=org.country or "NG",
+                org_type=org.org_type or "ngo",
                 is_uk_org=org.is_uk,
                 is_ng_org=org.is_nigeria,
+                is_sme_org=org.is_sme,
+                is_ngo_org=org.is_ngo,
+                org_type_label=org.org_type_label,
+                org_type_short=org.org_type_short,
+                books_locked_until=org.books_locked_until,
                 base_currency=org.currency_code,
                 currency_sym=org.currency_symbol,
                 currency_name=org.currency_name,
+                org_brand_colors=org.effective_brand_colors,
+                org_has_logo=has_logo,
+                org_logo_url=logo_url,
+                org_tagline=org.brand_tagline or "",
             )
         return dict(
             org_name=APP_NAME,
             org_country="NG",
+            org_type="ngo",
             is_uk_org=False,
             is_ng_org=True,
+            is_sme_org=False,
+            is_ngo_org=True,
+            org_type_label="NGO / Charity",
+            org_type_short="NGO",
+            books_locked_until=None,
             base_currency="NGN",
             currency_sym="₦",
             currency_name="Nigerian Naira",
+            org_brand_colors={"theme": "navy_gold", "is_default": True, "primary": "#081B34", "primary_800": "#0F2D52", "primary_700": "#163B66", "accent": "#D4A017", "accent_dark": "#B8860B", "accent_soft": "#FBF1DA"},
+            org_has_logo=False,
+            org_logo_url=None,
+            org_tagline="",
         )
 
     @app.context_processor
@@ -271,6 +300,74 @@ def create_app():
         log.append(f"--- seed_demo.py (exit {seed_result.returncode}) ---\n"
                     f"{seed_result.stdout}\n{seed_result.stderr}")
         return "\n\n".join(log), 200, {"Content-Type": "text/plain"}
+
+    CSRF_EXEMPT_ENDPOINTS = {
+        "billing.webhook",
+        "billing.paddle_webhook",
+        "pay.org_webhook",
+        "internal_seed_demo",
+    }
+    _POST_FORM_RE = re.compile(
+        r"(<form\b[^>]*\bmethod\s*=\s*[\"']?post[\"']?[^>]*>)",
+        re.IGNORECASE,
+    )
+
+    def _get_csrf_token():
+        tok = session.get("_csrf_token")
+        if not tok:
+            tok = secrets.token_urlsafe(32)
+            session["_csrf_token"] = tok
+        return tok
+
+    @app.before_request
+    def enforce_csrf():
+        if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
+            return None
+        csrf_enabled = app.config.get("WTF_CSRF_ENABLED", not app.config.get("TESTING", False))
+        if not csrf_enabled:
+            return None
+        if (request.endpoint or "") in CSRF_EXEMPT_ENDPOINTS:
+            return None
+        expected = session.get("_csrf_token")
+        provided = (
+            request.form.get("csrf_token")
+            or request.headers.get("X-CSRF-Token")
+            or ""
+        )
+        if not expected or not provided or not hmac.compare_digest(str(expected), str(provided)):
+            abort(403)
+        return None
+
+    @app.after_request
+    def apply_security_headers_and_csrf_fields(response):
+        # OWASP core HTTP security headers
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+
+        # Auto-inject hidden csrf_token input into every HTML POST form
+        if (
+            response.mimetype == "text/html"
+            and not response.direct_passthrough
+            and response.status_code < 500
+        ):
+            try:
+                body = response.get_data(as_text=True)
+                if "<form" in body.lower():
+                    tok = _get_csrf_token()
+                    hidden = f'<input type="hidden" name="csrf_token" value="{tok}">'
+
+                    def _inject(match):
+                        return match.group(1) + hidden
+
+                    if 'name="csrf_token"' not in body:
+                        new_body = _POST_FORM_RE.sub(_inject, body)
+                        if new_body != body:
+                            response.set_data(new_body)
+            except Exception:
+                pass
+        return response
 
     @app.before_request
     def apply_tenant_context():

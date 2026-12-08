@@ -1,7 +1,24 @@
 {% extends "base.html" %}
+{% from "_hints.html" import hint_banner %}
 {% block title %}Customers{% endblock %}
 {% block content %}
 <h3 class="mb-3">Customers</h3>
+
+{{ hint_banner(
+  'customers',
+  'Know every customer & balance at a glance',
+  [
+    'Store all client billing details, emails, and addresses in one directory.',
+    'Send quotes, invoices, and credit notes linked directly to each customer account.',
+    'Generate a branded Customer Statement PDF with running balance in one click.'
+  ],
+  illustration='customers',
+  actions=[
+    {'label': 'Add Customer', 'focus': 'input[name="name"]', 'icon': 'bi-plus-lg', 'btn_class': 'btn-primary'},
+    {'label': 'View AR Aging', 'href': url_for('invoicing.report_ar_aging'), 'icon': 'bi-clock-history', 'btn_class': 'btn-outline-secondary'}
+  ],
+  is_empty=(customers|length == 0)
+) }}
 
 <div class="row g-3">
   <div class="col-md-5">
@@ -37,7 +54,10 @@
             <td>{{ c.name }} {% if not c.active %}<span class="badge bg-secondary">Inactive</span>{% endif %}</td>
             <td>{{ c.email or '—' }}</td>
             <td>{{ c.invoices|length }}</td>
-            <td class="text-end">{% if current_user.is_admin %}<a href="{{ url_for('invoicing.customer_edit', customer_id=c.id) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>{% endif %}</td>
+            <td class="text-end text-nowrap">
+              <a href="{{ url_for('invoicing.customer_statement', customer_id=c.id) }}" class="btn btn-sm btn-outline-primary me-1" title="Account Statement"><i class="bi bi-file-earmark-spreadsheet"></i> Statement</a>
+              {% if current_user.is_admin %}<a href="{{ url_for('invoicing.customer_edit', customer_id=c.id) }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i></a>{% endif %}
+            </td>
           </tr>
           {% else %}
           <tr><td colspan="4" class="text-muted">No customers yet.</td></tr>

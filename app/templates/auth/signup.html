@@ -31,6 +31,11 @@
             {% endif %}
           {% endwith %}
           <form method="post">
+            <input type="hidden" name="form_ts" value="{{ form_ts or '' }}">
+            <div style="position:absolute; left:-9999px; opacity:0;" aria-hidden="true">
+              <label for="website">Website</label>
+              <input type="text" name="website" id="website" tabindex="-1" autocomplete="off">
+            </div>
             <div class="mb-3">
               <label class="form-label fw-semibold">Country &amp; Tax Jurisdiction</label>
               <div class="row g-2">
@@ -54,6 +59,28 @@
               <div class="form-text">Sets your default currency, Chart of Accounts, VAT rate, and statutory payroll engine.</div>
             </div>
             <div class="mb-3">
+              <label class="form-label fw-semibold">Organisation Type</label>
+              <div class="row g-2">
+                <div class="col-6">
+                  <input type="radio" class="btn-check" name="org_type" id="type-ngo" value="ngo"
+                         {% if (selected_org_type or 'ngo') == 'ngo' %}checked{% endif %} required>
+                  <label class="btn btn-outline-primary w-100 text-start py-2 px-3" for="type-ngo">
+                    <div class="fw-bold small">NGO / Charity</div>
+                    <div class="text-muted" style="font-size:0.72rem;">Grants, restricted funds &amp; donor reports</div>
+                  </label>
+                </div>
+                <div class="col-6">
+                  <input type="radio" class="btn-check" name="org_type" id="type-sme" value="sme"
+                         {% if selected_org_type == 'sme' %}checked{% endif %} required>
+                  <label class="btn btn-outline-primary w-100 text-start py-2 px-3" for="type-sme">
+                    <div class="fw-bold small">SME / Business</div>
+                    <div class="text-muted" style="font-size:0.72rem;">Commercial P&amp;L, sales, COGS &amp; bills</div>
+                  </label>
+                </div>
+              </div>
+              <div class="form-text">You can switch between NGO and SME views later under Governance settings.</div>
+            </div>
+            <div class="mb-3">
               <label class="form-label">Organisation name</label>
               <input type="text" name="org_name" class="form-control" required autofocus placeholder="e.g. Friends Support Action">
             </div>
@@ -72,9 +99,15 @@
             </div>
             <div class="mb-3">
               <label class="form-label">Password</label>
-              <input type="password" name="password" class="form-control" required minlength="6">
-              <div class="form-text">At least 6 characters. You'll be the admin for this organisation.</div>
+              <input type="password" name="password" class="form-control" required minlength="8">
+              <div class="form-text">At least 8 characters with letters and numbers. You'll be the admin for this organisation.</div>
             </div>
+            {% if turnstile_site_key %}
+            <div class="mb-3">
+              <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}"></div>
+              <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+            </div>
+            {% endif %}
             <div class="form-check mb-3">
               <input class="form-check-input" type="checkbox" name="accept_terms" id="accept_terms" required>
               <label class="form-check-label small" for="accept_terms">
