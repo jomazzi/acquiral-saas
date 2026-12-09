@@ -17,7 +17,7 @@
       {% if org_logo_url %}
         <img src="{{ org_logo_url }}" class="bg-white rounded p-1" style="max-height:42px;max-width:110px;object-fit:contain;" alt="{{ org.name }}">
       {% else %}
-        <img src="{{ url_for('static', filename='logo-mark.png') }}" style="height:34px;" alt="Default Logo">
+        <img src="{{ url_for('static', filename='logo-full-white.png', v=3) }}" style="height:36px;width:auto;" alt="Default Acquiral Logo">
       {% endif %}
       <div>
         <div class="fw-bold fs-6" id="preview-org-name">{{ org.name }}</div>
@@ -45,8 +45,8 @@
           <img src="{{ org_logo_url }}" style="max-height:80px;max-width:220px;object-fit:contain;" alt="{{ org.name }}">
           <div class="small text-success mt-2"><i class="bi bi-check-circle me-1"></i> Custom logo active</div>
         {% else %}
-          <img src="{{ url_for('static', filename='logo-mark.png') }}" style="max-height:56px;opacity:0.7;" alt="Default Acquiral Logo">
-          <div class="small text-muted mt-2">Using default Acquiral mark</div>
+          <img src="{{ url_for('static', filename='logo-full.png', v=3) }}" style="max-height:56px;max-width:200px;object-fit:contain;" alt="Default Acquiral Logo">
+          <div class="small text-muted mt-2">Using default Acquiral logo</div>
         {% endif %}
       </div>
 
