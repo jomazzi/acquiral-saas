@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
-  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png', v=2) }}">
+  <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico', v=2) }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
   <link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
@@ -49,8 +50,7 @@
     <img src="{{ org_logo_url }}" class="brand-mark bg-white rounded p-1" style="max-height:30px;max-width:80px;object-fit:contain;" alt="{{ org_name }}">
     <span class="text-truncate" style="max-width:190px;">{{ org_name }}</span>
     {% else %}
-    <img src="{{ url_for('static', filename='logo-mark.png') }}" class="brand-mark" alt="Acquiral">
-    {{ app_name }}
+    <img src="{{ url_for('static', filename='logo-full-white.png', v=2) }}" alt="{{ app_name }}" style="height:30px;width:auto;display:block;">
     {% endif %}
   </a>
 </header>
@@ -65,8 +65,7 @@
         <img src="{{ org_logo_url }}" class="brand-mark bg-white rounded p-1" style="max-height:30px;max-width:80px;object-fit:contain;" alt="{{ org_name }}">
         <span class="text-truncate" style="max-width:170px;">{{ org_name }}</span>
         {% else %}
-        <img src="{{ url_for('static', filename='logo-mark.png') }}" class="brand-mark" alt="Acquiral">
-        {{ app_name }}
+        <img src="{{ url_for('static', filename='logo-full-white.png', v=2) }}" alt="{{ app_name }}" style="height:32px;width:auto;display:block;">
         {% endif %}
       </a>
       <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Close"></button>
@@ -78,8 +77,7 @@
         <img src="{{ org_logo_url }}" class="bg-white rounded p-1" style="max-height:36px;max-width:76px;object-fit:contain;" alt="{{ org_name }}">
         <span class="text-truncate" style="font-size:1.0rem;line-height:1.2;" title="{{ org_name }}">{{ org_name }}</span>
         {% else %}
-        <img src="{{ url_for('static', filename='logo-mark.png') }}" class="brand-mark" alt="Acquiral">
-        {{ app_name }}
+        <img src="{{ url_for('static', filename='logo-full-white.png', v=2) }}" alt="{{ app_name }}" style="height:36px;width:auto;display:block;">
         {% endif %}
       </a>
 
@@ -147,6 +145,11 @@
         {% if not is_demo_org %}{{ navlink('pay.settings_page', 'bi-wallet2', 'Get paid') }}{{ navlink('billing.billing_page', 'bi-credit-card', 'Billing') }}{% endif %}
         {% endif %}
         <li class="nav-item">
+          <a class="side-link {{ 'active' if request.endpoint == 'governance.user_guide' else '' }}" href="{{ url_for('governance.user_guide') }}">
+            <i class="bi bi-book"></i> <span>User Guide</span>
+          </a>
+        </li>
+        <li class="nav-item">
           <a class="side-link {{ 'active' if request.path == '/pricing' else '' }}" href="/pricing">
             <i class="bi bi-tag"></i> <span>Pricing</span>
           </a>
@@ -170,6 +173,15 @@
         </a>
         <ul class="dropdown-menu">
           <li><a class="dropdown-item" href="{{ url_for('auth.change_password') }}">Change Password</a></li>
+          <li>
+            <button type="button" class="dropdown-item d-flex align-items-center justify-content-between gap-2" id="mivon-menu-welcome-toggle">
+              <span>Mivon Welcome Note</span>
+              <span class="badge {{ 'bg-success' if mivon_welcome_enabled else 'bg-secondary' }}" id="mivon-menu-welcome-badge">
+                {{ 'On' if mivon_welcome_enabled else 'Off' }}
+              </span>
+            </button>
+          </li>
+          <li><hr class="dropdown-divider"></li>
           <li><a class="dropdown-item" href="{{ url_for('auth.logout') }}">Log out</a></li>
         </ul>
       </div>
@@ -216,6 +228,7 @@
 
       <footer class="app-footer text-center">
         {{ app_name }} — a product of <a href="{{ company_url }}" target="_blank" rel="noopener">{{ company_name }}</a>
+        &middot; Further Inquiries: <a href="mailto:{{ contact_email }}" class="fw-semibold">{{ contact_email }}</a>
         <div class="mt-1 small">{% include 'legal/_links.html' %}</div>
 
       </footer>
@@ -276,5 +289,6 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 </script>
 {% block scripts %}{% endblock %}
+{% include '_assistant_widget.html' %}
 </body>
 </html>

@@ -15,7 +15,7 @@ from markupsafe import escape
 from app.blueprints.legal.routes import TERMS_VERSION
 
 from app import mailer
-from flask import Blueprint, render_template, request, redirect, url_for, flash
+from flask import Blueprint, render_template, request, redirect, url_for, flash, session
 from flask_login import login_user, logout_user, login_required, current_user
 
 from app.extensions import db
@@ -99,7 +99,9 @@ def _verify_turnstile(token):
         return False
 
 VERIFY_EXEMPT = {"auth.verify_pending", "auth.verify_email", "auth.resend_verification",
-                 "auth.change_email", "auth.logout", "static", "landing", "billing.pricing", "legal.terms", "legal.privacy", "legal.dpa", "legal.sla"}
+                 "auth.change_email", "auth.logout", "static", "landing", "billing.pricing",
+                 "billing.solution_detail", "assistant.chat",
+                 "legal.terms", "legal.privacy", "legal.dpa", "legal.sla"}
 
 
 def _serializer():
@@ -243,6 +245,7 @@ def signup():
             else:
                 flash("We couldn't send the confirmation email. Use Resend below.", "error")
             return redirect(url_for("auth.verify_pending"))
+        session["mivon_welcome_pending"] = True
         flash(f"Welcome to Acquiral, {org_name}! Your {jurisdiction['name']} {org.org_type_short} ({jurisdiction['currency']}) workspace is ready.", "success")
         return redirect(url_for("accounting.dashboard"))
 
@@ -287,6 +290,7 @@ def verify_email(token):
         db.session.commit()
     flash("Email confirmed. Welcome to Acquiral!", "success")
     if current_user.is_authenticated and current_user.id == user.id:
+        session["mivon_welcome_pending"] = True
         return redirect(url_for("accounting.dashboard"))
     return redirect(url_for("auth.login"))
 
@@ -347,6 +351,7 @@ def login():
         user = User.query.filter_by(username=username).first()
         if user and user.active and user.check_password(password):
             login_user(user)
+            session["mivon_welcome_pending"] = True
             from app import set_tenant
             set_tenant(user.organization_id)
             record_audit(

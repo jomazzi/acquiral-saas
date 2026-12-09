@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ sol.menu_label }} — {{ app_name }}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png', v=2) }}">
+  <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico', v=2) }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <style>
+    body { background: #f8fafc; color: #0f172a; font-family: 'IBM Plex Sans', sans-serif; }
+    .sol-hero {
+      background: radial-gradient(circle at 82% 18%, #163b66 0%, #081b34 62%, #050f20 100%);
+      color: #ffffff;
+      padding: 1.5rem 0 4.5rem;
+      border-bottom: 3px solid #D4A017;
+    }
+    .sol-nav a.sol-nav-link {
+      color: rgba(255,255,255,0.82);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      padding: 0.45rem 0.85rem;
+      border-radius: 8px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .sol-nav a.sol-nav-link:hover, .sol-nav .dropdown-toggle:hover {
+      background: rgba(255,255,255,0.1);
+      color: #ffffff;
+    }
+    .sol-dropdown-menu {
+      background: #0d2342;
+      border: 1px solid rgba(212,160,23,0.35);
+      border-radius: 14px;
+      padding: 0.5rem;
+      min-width: 240px;
+      box-shadow: 0 18px 42px rgba(5, 15, 32, 0.45);
+    }
+    .sol-dropdown-menu .dropdown-item {
+      color: #e2e8f0;
+      border-radius: 9px;
+      padding: 0.55rem 0.85rem;
+      font-size: 0.88rem;
+    }
+    .sol-dropdown-menu .dropdown-item:hover, .sol-dropdown-menu .dropdown-item.active {
+      background: rgba(212,160,23,0.18);
+      color: #fde047;
+    }
+    .sol-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      background: rgba(212,160,23,0.16);
+      border: 1px solid rgba(212,160,23,0.45);
+      color: #fde047;
+      padding: 0.35rem 0.95rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+    .sol-hero h1 {
+      font-family: 'Sora', sans-serif;
+      font-weight: 800;
+      font-size: clamp(1.9rem, 3.6vw, 2.85rem);
+      line-height: 1.18;
+      margin: 1rem 0 1rem;
+    }
+    .sol-hero p.lead {
+      color: rgba(226, 232, 240, 0.9);
+      font-size: 1.08rem;
+      max-width: 720px;
+      line-height: 1.65;
+    }
+    .btn-sol-gold {
+      background: linear-gradient(135deg, #eab308, #d4a017);
+      color: #081b34;
+      font-weight: 700;
+      border: none;
+      border-radius: 999px;
+      padding: 0.78rem 1.85rem;
+      font-size: 1rem;
+      box-shadow: 0 10px 24px rgba(212, 160, 23, 0.35);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .btn-sol-gold:hover {
+      transform: translateY(-1px);
+      background: linear-gradient(135deg, #facc15, #eab308);
+      color: #081b34;
+      box-shadow: 0 14px 28px rgba(212, 160, 23, 0.45);
+    }
+    .btn-sol-ghost {
+      border: 1px solid rgba(255,255,255,0.32);
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 0.76rem 1.5rem;
+      font-weight: 600;
+    }
+    .btn-sol-ghost:hover {
+      background: rgba(255,255,255,0.12);
+      color: #ffffff;
+    }
+    .sol-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 1.4rem;
+      height: 100%;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .sol-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(212, 160, 23, 0.6);
+    }
+    .sol-icon-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: rgba(8, 27, 52, 0.08);
+      color: #081b34;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      margin-bottom: 0.85rem;
+    }
+    .sol-plan-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 1.75rem;
+      height: 100%;
+      box-shadow: 0 8px 26px rgba(15, 23, 42, 0.05);
+    }
+    .sol-plan-card.featured {
+      border: 2px solid #D4A017;
+      box-shadow: 0 12px 34px rgba(8, 27, 52, 0.1);
+    }
+    .sol-price {
+      font-family: 'Sora', sans-serif;
+      font-size: 2rem;
+      font-weight: 800;
+      color: #081b34;
+    }
+  </style>
+</head>
+<body data-sol-mode="{{ sol.org_type }}" data-sol-country="{{ 'UK' if sol.country == 'GB' else 'NG' }}">
+
+  <section class="sol-hero">
+    <div class="container">
+      <nav class="sol-nav d-flex justify-content-between align-items-center mb-5 flex-wrap gap-3">
+        <a href="{{ url_for('landing') }}" class="d-flex align-items-center gap-2 text-decoration-none">
+          <img src="{{ url_for('static', filename='logo-full-white.png', v=2) }}" alt="{{ app_name }}" style="height:38px;width:auto;display:block;">
+        </a>
+
+        <div class="d-flex align-items-center gap-1 flex-wrap">
+          <a href="{{ url_for('landing') }}" class="sol-nav-link">Home</a>
+          <div class="dropdown">
+            <a href="#" class="sol-nav-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+              Solutions
+            </a>
+            <ul class="dropdown-menu sol-dropdown-menu">
+              {% for item in all_solutions %}
+              <li>
+                <a class="dropdown-item {{ 'active' if item.slug == sol.slug else '' }}" href="{{ url_for('billing.solution_detail', slug=item.slug) }}">
+                  <div class="fw-semibold">{{ item.menu_label }}</div>
+                  <div style="font-size:0.74rem;opacity:0.78;">{{ item.eyebrow }}</div>
+                </a>
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+          <a href="{{ url_for('billing.pricing', package=sol.org_type) }}" class="sol-nav-link">Pricing</a>
+          <a href="{{ url_for('auth.login') }}" class="btn btn-sm btn-outline-light rounded-pill px-3 ms-2">Log in</a>
+          <a href="{{ url_for('auth.signup', country=sol.country, org_type=sol.org_type) }}" class="btn btn-sm btn-warning rounded-pill px-3 fw-semibold text-dark">Register</a>
+        </div>
+      </nav>
+
+      <div class="row align-items-center g-4">
+        <div class="col-lg-9">
+          <div class="sol-eyebrow"><i class="bi bi-globe2"></i> {{ sol.eyebrow }}</div>
+          <h1>{{ sol.title }}</h1>
+          <p class="lead mb-4">{{ sol.subtitle }}</p>
+          <div class="d-flex flex-wrap align-items-center gap-3">
+            <a href="{{ url_for('auth.signup', country=sol.country, org_type=sol.org_type) }}" class="btn btn-sol-gold">
+              Register for {{ sol.menu_label }} &mdash; Start {{ trial_days }}-Day Free Trial <i class="bi bi-arrow-right ms-1"></i>
+            </a>
+            <a href="{{ url_for('try_demo') }}" class="btn btn-sol-ghost">Explore Live Demo</a>
+          </div>
+          <div class="mt-3 small" style="color:rgba(226,232,240,0.78);">
+            <i class="bi bi-shield-check text-warning me-1"></i> {{ sol.compliance_badge }} &middot; No credit card required
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main class="container py-5">
+    <!-- Core Capabilities -->
+    <div class="mb-5">
+      <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-4">
+        <div>
+          <span class="text-uppercase fw-bold small" style="color:#B8860B;letter-spacing:0.06em;">Included in {{ sol.menu_label }}</span>
+          <h2 class="mt-1 mb-0" style="font-family:'Sora',sans-serif;font-weight:700;color:#081b34;">Everything tailored for your workspace</h2>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+          {% for item in all_solutions %}
+          <a href="{{ url_for('billing.solution_detail', slug=item.slug) }}"
+             class="btn btn-sm rounded-pill {{ 'btn-primary' if item.slug == sol.slug else 'btn-outline-secondary' }}">
+            {{ item.menu_label }}
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="row g-4">
+        {% set icons = ['bi-kanban', 'bi-shield-check', 'bi-cash-stack', 'bi-box-seam', 'bi-bank', 'bi-palette'] %}
+        {% for heading, desc in sol.highlights %}
+        <div class="col-md-6 col-lg-4">
+          <div class="sol-card">
+            <div class="sol-icon-badge"><i class="bi {{ icons[loop.index0 % 6] }}"></i></div>
+            <h5 class="fw-bold mb-2" style="color:#081b34;font-size:1.02rem;">{{ heading }}</h5>
+            <p class="text-muted mb-0" style="font-size:0.9rem;line-height:1.58;">{{ desc }}</p>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Subscription Plans Snapshot -->
+    <div class="mb-5">
+      <div class="text-center mb-4">
+        <span class="text-uppercase fw-bold small" style="color:#B8860B;letter-spacing:0.06em;">Simple, Transparent Subscriptions</span>
+        <h2 class="mt-1" style="font-family:'Sora',sans-serif;font-weight:700;color:#081b34;">{{ sol.menu_label }} Subscription Plans ({{ sol.currency }})</h2>
+        <p class="text-muted mb-0">Start with a full-featured {{ trial_days }}-day free trial. Choose your plan when you're ready.</p>
+      </div>
+
+      <div class="row g-4 justify-content-center">
+        {% for p in plan_summaries %}
+        <div class="col-md-6 col-lg-5">
+          <div class="sol-plan-card {{ 'featured' if p.key == 'organisation' else '' }}">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h4 class="fw-bold mb-0" style="font-family:'Sora',sans-serif;color:#081b34;">{{ p.name }}</h4>
+              <span class="badge {{ 'bg-warning text-dark' if p.key == 'organisation' else 'bg-light text-dark border' }}">
+                Up to {{ p.max_users }} {{ 'user' if p.max_users == 1 else 'users' }}
+              </span>
+            </div>
+            <p class="text-muted small mb-3">{{ p.tagline }}</p>
+            <div class="mb-1">
+              <span class="sol-price">{{ p.monthly }}</span>
+              <span class="text-muted small">/ month</span>
+            </div>
+            <div class="text-muted small mb-3">or <strong>{{ p.annual }}</strong> / year (save 15%)</div>
+            <ul class="list-unstyled small mb-4 d-flex flex-column gap-2">
+              {% for feat in p.features %}
+              <li class="d-flex gap-2 align-items-start">
+                <i class="bi bi-check-circle-fill text-success mt-1"></i>
+                <span>{{ feat }}</span>
+              </li>
+              {% endfor %}
+            </ul>
+            <a href="{{ url_for('auth.signup', country=sol.country, org_type=sol.org_type) }}"
+               class="btn {{ 'btn-primary' if p.key == 'organisation' else 'btn-outline-primary' }} w-100 rounded-pill fw-semibold">
+              Register &mdash; Start {{ trial_days }}-Day Free Trial
+            </a>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <p class="text-center text-muted small mt-4 mb-0">
+        {{ sol.payment_note }} <a href="{{ url_for('billing.pricing', package=sol.org_type) }}" class="fw-semibold">View full plan comparison &rarr;</a>
+      </p>
+    </div>
+
+    <!-- Bottom Registration Band -->
+    <div class="p-4 p-md-5 rounded-4 text-center text-white" style="background:linear-gradient(135deg,#081b34 0%,#163b66 100%);border:1px solid rgba(212,160,23,0.4);">
+      <h3 class="fw-bold mb-2" style="font-family:'Sora',sans-serif;">Ready to launch your {{ sol.menu_label }} workspace?</h3>
+      <p class="mb-4" style="color:rgba(226,232,240,0.86);max-width:600px;margin:0 auto;">
+        Your Chart of Accounts, {{ sol.currency }} currency, and statutory rules are pre-configured automatically the moment you register.
+      </p>
+      <a href="{{ url_for('auth.signup', country=sol.country, org_type=sol.org_type) }}" class="btn btn-sol-gold">
+        Register Now &mdash; Free for {{ trial_days }} Days <i class="bi bi-arrow-right ms-1"></i>
+      </a>
+      <div class="mt-4 small" style="color:rgba(226,232,240,0.88);">
+        <i class="bi bi-envelope-fill text-warning me-1"></i>
+        For further inquiries or custom onboarding, email
+        <a href="mailto:{{ contact_email }}" class="fw-bold text-warning text-decoration-none">{{ contact_email }}</a>
+      </div>
+    </div>
+  </main>
+
+  <footer class="app-footer text-center py-4 bg-white border-top mt-4">
+    <div class="small text-muted">
+      {{ app_name }} &mdash; a product of <a href="{{ company_url }}" target="_blank" rel="noopener" class="fw-semibold text-dark text-decoration-none">{{ company_name }}</a>
+      &middot; Inquiries: <a href="mailto:{{ contact_email }}" class="fw-semibold text-dark text-decoration-none">{{ contact_email }}</a>
+      <div class="mt-1">{% include 'legal/_links.html' %}</div>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+  {% include '_assistant_widget.html' %}
+</body>
+</html>

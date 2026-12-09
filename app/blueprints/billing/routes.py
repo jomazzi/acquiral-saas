@@ -26,6 +26,7 @@ WRITE_ALLOWED_ENDPOINTS = {
     "billing.checkout", "billing.callback", "billing.cancel", "billing.webhook",
     "billing.paddle_webhook", "billing.uk_bank_claim",
     "auth.logout", "auth.change_password",
+    "assistant.chat", "assistant.welcome_pref",
 }
 
 
@@ -126,6 +127,145 @@ def pricing():
                            trial_days=plans.TRIAL_DAYS, currencies=cur_list,
                            default_currency=default_cur, default_package=pkg,
                            campaign=quotes.banner(), bonus=quotes.bonus_banner())
+
+
+SOLUTIONS = {
+    "ngn-ngo": {
+        "slug": "ngn-ngo",
+        "menu_label": "NGN NGO",
+        "eyebrow": "Nigeria · NGO & Charity Edition (NGN)",
+        "title": "Fund Accounting, Grants & NTA 2025 Payroll for Nigerian NGOs",
+        "subtitle": (
+            "Built for Nigerian foundations, charities, and donor-funded programmes. "
+            "Ring-fence restricted grants, track every Funder and Project in NGN, USD, GBP, or EUR, "
+            "automate Fixed Asset depreciation, and run Nigeria Tax Act 2025 payroll in minutes."
+        ),
+        "country": "NG",
+        "org_type": "ngo",
+        "currency": "NGN",
+        "currency_symbol": "₦",
+        "compliance_badge": "Nigeria Tax Act 2025 · FIRS · IFRS / IPSAS Ready",
+        "payment_note": "Pay securely in Naira (NGN) or USD via Paystack (card, bank transfer, or USSD). Cancel anytime.",
+        "highlights": [
+            ("Funders & Restricted Projects", "Assign grants to specific donors, ring-fence restricted funds automatically, and generate 1-click By Project / Funder donor reports."),
+            ("Maker-Checker Purchase Orders", "Reserve project budget automatically when POs are raised and enforce Finance Manager / Director approval limits."),
+            ("Nigeria Tax Act 2025 Payroll", "Calculate statutory PAYE bands, Pension, and NHF automatically with individual branded PDF payslips and GL posting."),
+            ("Fixed Assets & Depreciation", "Track field vehicles, solar systems, and office hardware with 1-click monthly straight-line depreciation and Asset Register exports."),
+            ("Multi-Currency Bank Reconciliation", "Import Nigerian bank CSV, Excel, or PDF statements across NGN, USD, GBP, and EUR domiciliary accounts."),
+            ("Audit Trail & White-Label Branding", "Protect donor trust with a tamper-evident SHA-256 Audit Trail, Period Locks, Full-Org Backup ZIPs, and your custom logo & theme."),
+        ],
+    },
+    "ngn-sme": {
+        "slug": "ngn-sme",
+        "menu_label": "NGN SME",
+        "eyebrow": "Nigeria · SME & Business Edition (NGN)",
+        "title": "Modern Cloud Accounting, Invoicing & Payroll for Nigerian Businesses",
+        "subtitle": (
+            "Designed for growing Nigerian SMEs, agencies, and commercial enterprises. "
+            "Send branded Quotes and Invoices, manage partial payments and vendor bills, file FIRS 7.5% VAT schedules, "
+            "and run Nigeria Tax Act 2025 payroll — all in one clean workspace."
+        ),
+        "country": "NG",
+        "org_type": "sme",
+        "currency": "NGN",
+        "currency_symbol": "₦",
+        "compliance_badge": "Nigeria FIRS 7.5% VAT · NTA 2025 PAYE · IAS 7 Cash Flow",
+        "payment_note": "Pay securely in Naira (NGN) or USD via Paystack (card, bank transfer, or USSD). Cancel anytime.",
+        "highlights": [
+            ("Quotes, Catalog & Branded Invoices", "Store Products & Services, send branded Quotes, convert to Invoices in 1 click, and track partial payments & Credit Notes."),
+            ("FIRS 7.5% VAT Return Summary", "Automatically summarize Output VAT, Input VAT, and Net VAT payable with full invoice and bill transaction breakdowns."),
+            ("Nigeria Tax Act 2025 Payroll", "Compute monthly PAYE, Pension, and NHF cleanly, email/download branded PDF payslips, and post balanced journals automatically."),
+            ("Bills, Purchase Orders & AP/AR Aging", "Track supplier bills, enforce PO approval limits, put retainers on Recurring schedules, and monitor 30/60/90+ day receivables."),
+            ("Jobs / Cost Centres & Cash Flow", "Track profitability by client job or branch, reconcile Nigerian bank statements (CSV/Excel/PDF), and export GL-reconciled IAS 7 Cash Flow."),
+            ("Your Logo, Theme & Security", "White-label every Invoice, Quote, and Statement PDF with your business logo and colours, backed by a SHA-256 Audit Trail."),
+        ],
+    },
+    "uk-ngo": {
+        "slug": "uk-ngo",
+        "menu_label": "UK NGO",
+        "eyebrow": "United Kingdom · NGO & Charity Edition (GBP)",
+        "title": "Restricted Fund Accounting & HMRC Payroll for UK Charities & NGOs",
+        "subtitle": (
+            "Purpose-built for UK charities, CIOs, and international non-profits operating in GBP, USD, and EUR. "
+            "Keep restricted grants ring-fenced by Funder and Project, automate Fixed Assets, and stay fully compliant "
+            "with UK HMRC PAYE 2026/27 RTI and 9-Box MTD VAT."
+        ),
+        "country": "GB",
+        "org_type": "ngo",
+        "currency": "GBP",
+        "currency_symbol": "£",
+        "compliance_badge": "UK HMRC PAYE 2026/27 · P32 & RTI FPS · 9-Box MTD VAT",
+        "payment_note": "Pay in British Pounds (GBP) or USD via Paddle (card / Direct Debit, UK VAT handled automatically) or UK Faster Payments / BACS.",
+        "highlights": [
+            ("Funders & Restricted Fund Control", "Separate restricted and unrestricted income by Funder and Project, prevent fund commingling, and export donor-ready PDF & Excel reports."),
+            ("UK HMRC 2026/27 Statutory Payroll", "Supports UK Tax Codes (1257L / S1257L), National Insurance, Workplace Pension, Student Loans, P32 PDFs, and RTI FPS CSV exports."),
+            ("Fixed Assets & Auto-Depreciation", "Maintain a complete charity asset register with 1-click monthly straight-line depreciation and instant Balance Sheet integration."),
+            ("Grant Budget Encumbrance & POs", "Purchase Orders reserve project budgets automatically with maker-checker approvals to protect trustee governance."),
+            ("UK Bank Import & 9-Box MTD VAT", "Import UK bank statements (Paid Out / Paid In CSV, Excel, or PDF) and generate your HMRC 9-Box MTD VAT summary."),
+            ("Trustee-Ready Audit Governance", "Read-only Auditor access, SHA-256 tamper-evident Audit Trail, Period Locks, Full-Org Backups, and custom charity logo & branding."),
+        ],
+    },
+    "uk-sme": {
+        "slug": "uk-sme",
+        "menu_label": "UK SME",
+        "eyebrow": "United Kingdom · SME & Business Edition (GBP)",
+        "title": "Cloud Accounting, 9-Box MTD VAT & HMRC Payroll for UK SMEs",
+        "subtitle": (
+            "Tailored for UK limited companies, consultancies, and growing SMEs. "
+            "Manage Quotes, Invoices, Partial Payments, Supplier Bills, Jobs / Cost Centres, UK HMRC 2026/27 PAYE Payroll, "
+            "and 9-Box Making Tax Digital (MTD) VAT in one streamlined GBP workspace."
+        ),
+        "country": "GB",
+        "org_type": "sme",
+        "currency": "GBP",
+        "currency_symbol": "£",
+        "compliance_badge": "UK HMRC 9-Box MTD VAT · PAYE 2026/27 RTI · GBP / USD / EUR",
+        "payment_note": "Pay in British Pounds (GBP) or USD via Paddle (card / Direct Debit, UK VAT handled automatically) or UK Faster Payments / BACS.",
+        "highlights": [
+            ("Quote-to-Cash Commercial Suite", "Build a Products & Services Catalog, issue branded Quotes, convert to Invoices in 1 click, record partial payments, and issue Credit Notes."),
+            ("UK HMRC 9-Box MTD VAT Return", "Generate accurate Box 1–9 VAT Return summaries with complete transaction drill-down and Portrait/Landscape PDF & Excel exports."),
+            ("UK HMRC 2026/27 Payroll & RTI", "Run monthly payroll with automatic PAYE, National Insurance, Workplace Pension, P32 Employer Payment Summary PDF, and RTI FPS CSV."),
+            ("Bills, Recurring & AR/AP Aging", "Automate monthly retainers with Recurring schedules, control spend via Maker-Checker POs, and track overdue Customer & Vendor statements."),
+            ("UK Bank Reconciliation & Cash Flow", "Upload UK bank CSV, Excel, or PDF statements, manage GBP/USD/EUR accounts, and review GL-reconciled IAS 7 Cash Flows & P&L."),
+            ("White-Label Branding & Security", "Upload your company logo and brand palette across the entire workspace and every PDF, protected by SHA-256 audit logging."),
+        ],
+    },
+}
+
+
+@billing_bp.route("/solutions/<slug>")
+def solution_detail(slug):
+    sol = SOLUTIONS.get((slug or "").strip().lower())
+    if not sol:
+        abort(404)
+    all_cards = _plan_cards()
+    cur = sol["currency"]
+    pkg = sol["org_type"]
+    plan_summaries = []
+    for c in all_cards:
+        monthly = c["prices"].get(cur, {}).get("monthly")
+        annual = c["prices"].get(cur, {}).get("annual")
+        if not monthly or monthly == "—":
+            raw_m = plans.PLANS[c["key"]]["price"][cur]["monthly"]
+            raw_a = plans.PLANS[c["key"]]["price"][cur]["annual"]
+            monthly = f"{sol['currency_symbol']}{raw_m:,}"
+            annual = f"{sol['currency_symbol']}{raw_a:,}"
+        plan_summaries.append({
+            "key": c["key"],
+            "name": c["name"],
+            "max_users": c["max_users"],
+            "tagline": c["sme_tagline"] if pkg == "sme" else c["ngo_tagline"],
+            "monthly": monthly,
+            "annual": annual,
+            "features": (c["sme_feature_list"] if pkg == "sme" else c["ngo_feature_list"])[:5],
+        })
+    return render_template(
+        "solutions/detail.html",
+        sol=sol,
+        all_solutions=list(SOLUTIONS.values()),
+        plan_summaries=plan_summaries,
+        trial_days=plans.TRIAL_DAYS,
+    )
 
 @billing_bp.app_context_processor
 def _promo_context():

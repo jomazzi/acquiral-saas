@@ -438,3 +438,36 @@ def branding_reset():
     db.session.commit()
     flash("Color theme reset to Acquiral Classic.", "success")
     return redirect(url_for("governance.branding_settings"))
+
+
+# ---------------------------------------------------------------------------
+# Official Illustrated User Guide, PDF Manual & Video Walkthrough
+# ---------------------------------------------------------------------------
+
+@governance_bp.route("/guide")
+def user_guide():
+    """Interactive illustrated User Guide & embedded HD video walkthrough (all users)."""
+    from app.guide_content import GUIDE_CHAPTERS
+
+    video_path = os.path.join(current_app.static_folder, "guide", "acquiral_walkthrough.mp4")
+    has_video = os.path.isfile(video_path)
+    return render_template(
+        "governance/user_guide.html",
+        chapters=GUIDE_CHAPTERS,
+        has_video=has_video,
+    )
+
+
+@governance_bp.route("/guide/pdf")
+def user_guide_pdf_download():
+    """Serves the official illustrated Acquiral User Guide PDF manual."""
+    from app.pdf.user_guide_pdf import generate_user_guide_pdf
+
+    guide_img_dir = os.path.join(current_app.static_folder, "guide")
+    buf = generate_user_guide_pdf(guide_img_dir)
+    return send_file(
+        buf,
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name="Acquiral_User_Guide.pdf",
+    )

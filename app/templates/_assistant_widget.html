@@ -1,0 +1,1018 @@
+{# Floating Mivon — Your Acquiral Guide Widget & Login Welcome Note — self-contained & print-hidden #}
+<style>
+  #acq-ai-root {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    z-index: 1090;
+    font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  #acq-ai-launcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    border: 2px solid var(--gold-500, #D4A017);
+    background: var(--navy-900, #081B34);
+    color: #ffffff;
+    border-radius: 999px;
+    padding: 10px 18px 10px 12px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 12px 28px rgba(8, 27, 52, 0.32), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+  }
+  #acq-ai-launcher:hover {
+    transform: translateY(-2px);
+    background: var(--navy-800, #0F2D52);
+    box-shadow: 0 16px 34px rgba(8, 27, 52, 0.4);
+  }
+  #acq-ai-launcher .acq-ai-dot {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--gold-500, #D4A017), #f5c342);
+    color: var(--navy-900, #081B34);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 0.9rem;
+    flex-shrink: 0;
+  }
+  #mivon-welcome-card {
+    position: fixed;
+    right: 22px;
+    bottom: 84px;
+    width: 380px;
+    max-width: calc(100vw - 24px);
+    background: #ffffff;
+    border: 1px solid rgba(8, 27, 52, 0.16);
+    border-top: 4px solid var(--gold-500, #D4A017);
+    border-radius: 16px;
+    box-shadow: 0 22px 54px rgba(8, 27, 52, 0.28);
+    overflow: hidden;
+    display: none;
+    z-index: 1090;
+  }
+  #mivon-welcome-card.open {
+    display: block;
+    animation: acqAiSlideUp 0.24s ease-out;
+  }
+  .mivon-wc-head {
+    background: linear-gradient(135deg, var(--navy-900, #081B34) 0%, var(--navy-800, #0F2D52) 100%);
+    color: #ffffff;
+    padding: 13px 15px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .mivon-wc-body {
+    padding: 14px 16px 15px;
+    font-size: 0.87rem;
+    line-height: 1.55;
+    color: #1e293b;
+  }
+  .mivon-wc-date {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--gold-100, #FBF1DA);
+    color: var(--navy-900, #081B34);
+    font-weight: 600;
+    font-size: 0.78rem;
+    padding: 4px 10px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+  }
+  .mivon-wc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-top: 12px;
+  }
+  .mivon-wc-btn-primary {
+    background: var(--navy-900, #081B34);
+    color: #ffffff;
+    border: none;
+    border-radius: 999px;
+    padding: 6px 13px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .mivon-wc-btn-primary:hover { background: var(--navy-800, #0F2D52); color: #ffffff; }
+  .mivon-wc-btn-gold {
+    background: var(--gold-100, #FBF1DA);
+    color: var(--navy-900, #081B34);
+    border: 1px solid rgba(212, 160, 23, 0.5);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .mivon-wc-btn-gold:hover { background: var(--gold-500, #D4A017); }
+  .mivon-wc-foot {
+    padding: 9px 16px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.75rem;
+    color: #64748b;
+  }
+  .mivon-wc-off-btn {
+    background: none;
+    border: none;
+    color: #475569;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+    padding: 0;
+  }
+  .mivon-wc-off-btn:hover { color: #0f172a; }
+  #acq-ai-drawer {
+    position: fixed;
+    right: 22px;
+    bottom: 84px;
+    width: 390px;
+    max-width: calc(100vw - 24px);
+    height: 560px;
+    max-height: calc(100vh - 110px);
+    background: #ffffff;
+    border: 1px solid rgba(8, 27, 52, 0.14);
+    border-radius: 18px;
+    box-shadow: 0 24px 60px rgba(8, 27, 52, 0.28);
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 1091;
+  }
+  #acq-ai-drawer.open {
+    display: flex;
+    animation: acqAiSlideUp 0.18s ease-out;
+  }
+  @keyframes acqAiSlideUp {
+    from { opacity: 0; transform: translateY(14px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .acq-ai-header {
+    background: linear-gradient(135deg, var(--navy-900, #081B34) 0%, var(--navy-800, #0F2D52) 100%);
+    color: #ffffff;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 2px solid var(--gold-500, #D4A017);
+  }
+  .acq-ai-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .acq-ai-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--gold-500, #D4A017), #f5c342);
+    color: var(--navy-900, #081B34);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Sora', sans-serif;
+    font-weight: 800;
+    font-size: 1rem;
+    flex-shrink: 0;
+  }
+  .acq-ai-title {
+    font-family: 'Sora', 'IBM Plex Sans', sans-serif;
+    font-size: 0.96rem;
+    font-weight: 700;
+    line-height: 1.2;
+    margin: 0;
+  }
+  .acq-ai-subtitle {
+    font-size: 0.72rem;
+    color: rgba(255, 255, 255, 0.82);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  .acq-ai-online {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #10b981;
+    display: inline-block;
+  }
+  .acq-ai-hdr-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .acq-ai-icon-btn {
+    background: rgba(255, 255, 255, 0.12);
+    border: none;
+    color: #ffffff;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .acq-ai-icon-btn:hover {
+    background: rgba(255, 255, 255, 0.24);
+  }
+  .acq-ai-icon-btn.is-muted {
+    opacity: 0.55;
+  }
+  .acq-ai-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 14px 10px;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .acq-ai-msg {
+    max-width: 88%;
+    padding: 10px 13px;
+    border-radius: 14px;
+    font-size: 0.86rem;
+    line-height: 1.48;
+    word-wrap: break-word;
+  }
+  .acq-ai-msg.bot {
+    align-self: flex-start;
+    background: #ffffff;
+    color: #1e293b;
+    border: 1px solid #e2e8f0;
+    border-bottom-left-radius: 4px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  }
+  .acq-ai-msg.user {
+    align-self: flex-end;
+    background: var(--navy-900, #081B34);
+    color: #ffffff;
+    border-bottom-right-radius: 4px;
+  }
+  .acq-ai-msg p { margin: 0 0 6px; }
+  .acq-ai-msg p:last-child { margin-bottom: 0; }
+  .acq-ai-msg ul, .acq-ai-msg ol { margin: 4px 0 6px; padding-left: 18px; }
+  .acq-ai-msg li { margin-bottom: 3px; }
+  .acq-ai-msg code {
+    background: rgba(15, 23, 42, 0.08);
+    color: #0f172a;
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+  }
+  .acq-ai-msg.user code {
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+  }
+  .acq-ai-msg hr { border: none; border-top: 1px solid #e2e8f0; margin: 8px 0; }
+  .acq-ai-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #f1f5f9;
+  }
+  .acq-ai-link-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.77rem;
+    font-weight: 600;
+    text-decoration: none;
+    color: var(--navy-900, #081B34);
+    background: var(--gold-100, #FBF1DA);
+    border: 1px solid rgba(212, 160, 23, 0.45);
+    padding: 4px 10px;
+    border-radius: 999px;
+    transition: background 0.15s ease;
+  }
+  .acq-ai-link-pill:hover {
+    background: var(--gold-500, #D4A017);
+    color: var(--navy-900, #081B34);
+  }
+  .acq-ai-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 14px 10px;
+    background: #f8fafc;
+    border-top: 1px solid #eef2f6;
+  }
+  .acq-ai-chip {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #1e293b;
+    font-size: 0.76rem;
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+  }
+  .acq-ai-chip:hover {
+    border-color: var(--navy-900, #081B34);
+    background: var(--navy-900, #081B34);
+    color: #ffffff;
+  }
+  .acq-ai-form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    background: #ffffff;
+    border-top: 1px solid #e2e8f0;
+  }
+  .acq-ai-input {
+    flex: 1;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 9px 12px;
+    font-size: 0.86rem;
+    color: #0f172a;
+    outline: none;
+    background: #f8fafc;
+  }
+  .acq-ai-input:focus {
+    border-color: var(--navy-900, #081B34);
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(8, 27, 52, 0.08);
+  }
+  .acq-ai-send {
+    background: var(--navy-900, #081B34);
+    color: #ffffff;
+    border: none;
+    border-radius: 10px;
+    width: 38px;
+    height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.15s ease, opacity 0.15s ease;
+  }
+  .acq-ai-send:hover:not(:disabled) { background: var(--navy-800, #0F2D52); }
+  .acq-ai-send:disabled { opacity: 0.5; cursor: not-allowed; }
+  .acq-ai-typing {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 2px;
+  }
+  .acq-ai-typing span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #94a3b8;
+    animation: acqAiPulse 1.1s infinite ease-in-out;
+  }
+  .acq-ai-typing span:nth-child(2) { animation-delay: 0.18s; }
+  .acq-ai-typing span:nth-child(3) { animation-delay: 0.36s; }
+  @keyframes acqAiPulse {
+    0%, 80%, 100% { transform: scale(0.75); opacity: 0.45; }
+    40% { transform: scale(1.1); opacity: 1; }
+  }
+  @media (max-width: 576px) {
+    #acq-ai-root { right: 14px; bottom: 14px; }
+    #acq-ai-drawer, #mivon-welcome-card { right: 12px; bottom: 74px; width: calc(100vw - 24px); }
+    #acq-ai-drawer { height: 72vh; }
+    #acq-ai-launcher .acq-ai-label { display: none; }
+    #acq-ai-launcher { padding: 9px; }
+  }
+  @media print {
+    #acq-ai-root, #acq-ai-drawer, #mivon-welcome-card { display: none !important; }
+  }
+</style>
+
+<div id="acq-ai-root"
+     data-endpoint="{{ url_for('assistant.chat') }}"
+     data-welcome-pref-endpoint="{{ url_for('assistant.welcome_pref') }}"
+     data-csrf="{{ csrf_token() }}"
+     data-auth="{{ '1' if current_user.is_authenticated else '0' }}"
+     data-mode-badge="{{ assistant_mode_badge }}"
+     data-scope-key="{{ 'u_' ~ current_user.id if current_user.is_authenticated else 'public' }}"
+     data-welcome-show="{{ '1' if mivon_welcome_show else '0' }}"
+     data-welcome-enabled="{{ '1' if mivon_welcome_enabled else '0' }}"
+     data-first-name="{{ mivon_user_first_name or '' }}">
+
+  {% if current_user.is_authenticated %}
+  <div id="mivon-welcome-card" role="status" aria-live="polite" aria-label="Welcome note from Mivon">
+    <div class="mivon-wc-head">
+      <div class="acq-ai-title-wrap">
+        <div class="acq-ai-avatar" aria-hidden="true">M</div>
+        <div>
+          <div class="acq-ai-title">Mivon &middot; Welcome Back!</div>
+          <div class="acq-ai-subtitle">Your Acquiral Guide</div>
+        </div>
+      </div>
+      <button type="button" id="mivon-wc-close" class="acq-ai-icon-btn" title="Dismiss for now" aria-label="Dismiss welcome note">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="mivon-wc-body">
+      <div class="mivon-wc-date" id="mivon-wc-date">Today</div>
+      <p class="mb-2" id="mivon-wc-greeting" style="margin-top:0;"></p>
+      <p class="mb-0" style="color:#475569;font-size:0.83rem;">
+        If you need any guidance around your workspace, check the <strong>User Guide</strong> anytime &mdash; or click <strong>Ask Mivon</strong> for instant answers. You can turn off this welcome note below if you prefer not to keep hearing it.
+      </p>
+      <div class="mivon-wc-actions">
+        <a href="{{ url_for('governance.user_guide') }}" class="mivon-wc-btn-primary">Open User Guide &rarr;</a>
+        <button type="button" id="mivon-wc-ask" class="mivon-wc-btn-gold">Ask Mivon</button>
+        <button type="button" id="mivon-wc-speak" class="mivon-wc-btn-gold" title="Hear Mivon read this welcome note">
+          <span id="mivon-wc-speak-label">&#128266; Listen</span>
+        </button>
+      </div>
+    </div>
+    <div class="mivon-wc-foot">
+      <span>Shown on sign-in</span>
+      <button type="button" id="mivon-wc-turn-off" class="mivon-wc-off-btn">Turn off welcome note</button>
+    </div>
+  </div>
+  {% endif %}
+
+  <div id="acq-ai-drawer" role="dialog" aria-label="Mivon — Your Acquiral Guide" aria-hidden="true">
+    <div class="acq-ai-header">
+      <div class="acq-ai-title-wrap">
+        <div class="acq-ai-avatar" aria-hidden="true">M</div>
+        <div>
+          <div class="acq-ai-title">Mivon</div>
+          <div class="acq-ai-subtitle">
+            <span class="acq-ai-online"></span>
+            <span id="acq-ai-badge-text">{{ assistant_mode_badge }}</span>
+          </div>
+        </div>
+      </div>
+      <div class="acq-ai-hdr-actions">
+        {% if current_user.is_authenticated %}
+        <button type="button" id="mivon-hdr-welcome-toggle" class="acq-ai-icon-btn {{ '' if mivon_welcome_enabled else 'is-muted' }}"
+                title="{{ 'Mivon welcome note is ON (click to turn off)' if mivon_welcome_enabled else 'Mivon welcome note is OFF (click to turn on)' }}"
+                aria-label="Toggle Mivon login welcome note">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+        </button>
+        {% endif %}
+        <button type="button" id="acq-ai-reset" class="acq-ai-icon-btn" title="Start new conversation" aria-label="Reset conversation">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
+          </svg>
+        </button>
+        <button type="button" id="acq-ai-close" class="acq-ai-icon-btn" title="Close" aria-label="Close Mivon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="acq-ai-messages" class="acq-ai-messages" aria-live="polite"></div>
+    <div id="acq-ai-chips" class="acq-ai-chips"></div>
+
+    <form id="acq-ai-form" class="acq-ai-form" autocomplete="off">
+      <input id="acq-ai-input" class="acq-ai-input" type="text" maxlength="1000"
+             placeholder="Ask Mivon about accounting, payroll, grants, pricing..." aria-label="Ask Mivon">
+      <button id="acq-ai-send" class="acq-ai-send" type="submit" aria-label="Send message">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </form>
+  </div>
+
+  <button type="button" id="acq-ai-launcher" aria-expanded="false" aria-controls="acq-ai-drawer" aria-label="Open Mivon — Your Acquiral Guide">
+    <span class="acq-ai-dot" aria-hidden="true">M</span>
+    <span class="acq-ai-label">Ask Mivon</span>
+  </button>
+</div>
+
+<script id="acq-ai-starters-data" type="application/json">{{ assistant_starters | tojson }}</script>
+<script>
+(function () {
+  var root = document.getElementById('acq-ai-root');
+  if (!root) return;
+
+  var endpoint = root.getAttribute('data-endpoint');
+  var welcomePrefEndpoint = root.getAttribute('data-welcome-pref-endpoint');
+  var csrf = root.getAttribute('data-csrf');
+  var isAuth = root.getAttribute('data-auth') === '1';
+  var scopeKey = 'mivon_chat_' + (root.getAttribute('data-scope-key') || 'public');
+  var demoWelcomeOffKey = 'mivon_demo_welcome_off_' + (root.getAttribute('data-scope-key') || 'public');
+  var drawer = document.getElementById('acq-ai-drawer');
+  var launcher = document.getElementById('acq-ai-launcher');
+  var closeBtn = document.getElementById('acq-ai-close');
+  var resetBtn = document.getElementById('acq-ai-reset');
+  var messagesEl = document.getElementById('acq-ai-messages');
+  var chipsEl = document.getElementById('acq-ai-chips');
+  var form = document.getElementById('acq-ai-form');
+  var input = document.getElementById('acq-ai-input');
+  var sendBtn = document.getElementById('acq-ai-send');
+  var badgeText = document.getElementById('acq-ai-badge-text');
+
+  var welcomeEnabled = root.getAttribute('data-welcome-enabled') === '1';
+  var welcomeShow = root.getAttribute('data-welcome-show') === '1';
+  var firstName = root.getAttribute('data-first-name') || 'there';
+
+  var defaultStarters = [];
+  try {
+    defaultStarters = JSON.parse(document.getElementById('acq-ai-starters-data').textContent || '[]');
+  } catch (e) { defaultStarters = []; }
+
+  var history = [];
+  var busy = false;
+
+  function loadHistory() {
+    try {
+      var saved = JSON.parse(sessionStorage.getItem(scopeKey) || '[]');
+      if (Array.isArray(saved) && saved.length) return saved.slice(-20);
+    } catch (e) {}
+    return [];
+  }
+
+  function saveHistory() {
+    try {
+      sessionStorage.setItem(scopeKey, JSON.stringify(history.slice(-20)));
+    } catch (e) {}
+  }
+
+  function appendInlineFormatted(parent, text) {
+    var pattern = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
+    var last = 0;
+    var m;
+    while ((m = pattern.exec(text)) !== null) {
+      if (m.index > last) {
+        parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+      }
+      var token = m[0];
+      if (token.startsWith('**') && token.endsWith('**')) {
+        var strong = document.createElement('strong');
+        strong.textContent = token.slice(2, -2);
+        parent.appendChild(strong);
+      } else if (token.startsWith('`') && token.endsWith('`')) {
+        var code = document.createElement('code');
+        code.textContent = token.slice(1, -1);
+        parent.appendChild(code);
+      } else if (token.startsWith('*') && token.endsWith('*')) {
+        var em = document.createElement('em');
+        em.textContent = token.slice(1, -1);
+        parent.appendChild(em);
+      }
+      last = pattern.lastIndex;
+    }
+    if (last < text.length) {
+      parent.appendChild(document.createTextNode(text.slice(last)));
+    }
+  }
+
+  function renderFormattedBody(container, rawText) {
+    var lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+    var listEl = null;
+    var listType = null;
+
+    function flushList() {
+      if (listEl) {
+        container.appendChild(listEl);
+        listEl = null;
+        listType = null;
+      }
+    }
+
+    lines.forEach(function (line) {
+      var trimmed = line.trim();
+      if (!trimmed) { flushList(); return; }
+      if (trimmed === '---') {
+        flushList();
+        container.appendChild(document.createElement('hr'));
+        return;
+      }
+      var ulMatch = trimmed.match(/^[-•]\s+(.*)$/);
+      var olMatch = trimmed.match(/^\d+\.\s+(.*)$/);
+      if (ulMatch) {
+        if (listType !== 'ul') {
+          flushList();
+          listEl = document.createElement('ul');
+          listType = 'ul';
+        }
+        var li = document.createElement('li');
+        appendInlineFormatted(li, ulMatch[1]);
+        listEl.appendChild(li);
+      } else if (olMatch) {
+        if (listType !== 'ol') {
+          flushList();
+          listEl = document.createElement('ol');
+          listType = 'ol';
+        }
+        var oli = document.createElement('li');
+        appendInlineFormatted(oli, olMatch[1]);
+        listEl.appendChild(oli);
+      } else {
+        flushList();
+        var p = document.createElement('p');
+        appendInlineFormatted(p, trimmed);
+        container.appendChild(p);
+      }
+    });
+    flushList();
+  }
+
+  function addMessageBubble(role, text, links) {
+    var bubble = document.createElement('div');
+    bubble.className = 'acq-ai-msg ' + (role === 'user' ? 'user' : 'bot');
+    renderFormattedBody(bubble, text);
+
+    if (role !== 'user' && Array.isArray(links) && links.length) {
+      var linksWrap = document.createElement('div');
+      linksWrap.className = 'acq-ai-links';
+      links.forEach(function (lnk) {
+        if (!lnk || !lnk.url || !lnk.label) return;
+        if (!String(lnk.url).startsWith('/')) return;
+        var a = document.createElement('a');
+        a.className = 'acq-ai-link-pill';
+        a.href = lnk.url;
+        a.textContent = lnk.label + ' \u2192';
+        linksWrap.appendChild(a);
+      });
+      if (linksWrap.childNodes.length) {
+        bubble.appendChild(linksWrap);
+      }
+    }
+
+    messagesEl.appendChild(bubble);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+    return bubble;
+  }
+
+  function renderChips(list) {
+    chipsEl.textContent = '';
+    if (!Array.isArray(list) || !list.length) {
+      chipsEl.style.display = 'none';
+      return;
+    }
+    chipsEl.style.display = 'flex';
+    list.slice(0, 3).forEach(function (q) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'acq-ai-chip';
+      btn.textContent = q;
+      btn.addEventListener('click', function () { sendMessage(q); });
+      chipsEl.appendChild(btn);
+    });
+  }
+
+  function welcomeGreeting() {
+    var badge = root.getAttribute('data-mode-badge') || 'Your Acquiral Guide';
+    return isAuth
+      ? 'Hi! I\'m **Mivon**, ' + badge + '. Ask me anything about accounting, invoicing, payroll, fixed assets, VAT returns, branding, or reports.'
+      : 'Hi! I\'m **Mivon**, your Acquiral Guide. Ask me anything about how Acquiral helps **NGOs & SMEs across Africa and the UK** with fund accounting, fixed assets, payroll, VAT, or pricing.';
+  }
+
+  function hydrate() {
+    messagesEl.textContent = '';
+    history = loadHistory();
+    if (!history.length) {
+      addMessageBubble('assistant', welcomeGreeting(), []);
+      renderChips(defaultStarters);
+    } else {
+      history.forEach(function (item) {
+        addMessageBubble(item.role, item.content, item.links || []);
+      });
+      var lastBot = null;
+      for (var i = history.length - 1; i >= 0; i--) {
+        if (history[i].role === 'assistant') { lastBot = history[i]; break; }
+      }
+      renderChips((lastBot && lastBot.suggestions) || defaultStarters);
+    }
+  }
+
+  function getPublicHints() {
+    var out = {};
+    if (isAuth) return out;
+    if (document.body && document.body.dataset) {
+      if (document.body.dataset.solMode) out.mode_hint = document.body.dataset.solMode;
+      if (document.body.dataset.solCountry) out.country_hint = document.body.dataset.solCountry;
+    }
+    var activePkg = document.querySelector('#package-toggle button.active');
+    if (activePkg && activePkg.dataset && activePkg.dataset.package) {
+      out.mode_hint = activePkg.dataset.package;
+    }
+    var activeCur = document.querySelector('#currency-toggle button.active');
+    if (activeCur && activeCur.dataset && activeCur.dataset.currency) {
+      out.country_hint = activeCur.dataset.currency === 'GBP' ? 'UK' : 'NG';
+    }
+    return out;
+  }
+
+  function stopSpeech() {
+    try {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    } catch (e) {}
+    var spkLabel = document.getElementById('mivon-wc-speak-label');
+    if (spkLabel) spkLabel.textContent = '\ud83d\udd0a Listen';
+  }
+
+  function closeWelcomeCard() {
+    var wc = document.getElementById('mivon-welcome-card');
+    if (wc) wc.classList.remove('open');
+    stopSpeech();
+  }
+
+  function setOpen(open) {
+    if (open) closeWelcomeCard();
+    drawer.classList.toggle('open', open);
+    drawer.setAttribute('aria-hidden', open ? 'false' : 'true');
+    launcher.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      setTimeout(function () { input.focus(); }, 60);
+    }
+  }
+
+  function syncWelcomeToggleUI(enabled) {
+    welcomeEnabled = !!enabled;
+    root.setAttribute('data-welcome-enabled', welcomeEnabled ? '1' : '0');
+    var hdrBtn = document.getElementById('mivon-hdr-welcome-toggle');
+    if (hdrBtn) {
+      hdrBtn.classList.toggle('is-muted', !welcomeEnabled);
+      hdrBtn.title = welcomeEnabled
+        ? 'Mivon welcome note is ON (click to turn off)'
+        : 'Mivon welcome note is OFF (click to turn on)';
+    }
+    var menuBadge = document.getElementById('mivon-menu-welcome-badge');
+    if (menuBadge) {
+      menuBadge.textContent = welcomeEnabled ? 'On' : 'Off';
+      menuBadge.classList.toggle('bg-success', welcomeEnabled);
+      menuBadge.classList.toggle('bg-secondary', !welcomeEnabled);
+    }
+  }
+
+  async function saveWelcomePref(enabled, announceInChat) {
+    try {
+      var res = await fetch(welcomePrefEndpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrf
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify({ enabled: !!enabled })
+      });
+      if (res.ok) {
+        var data = await res.json();
+        if (data && data.demo) {
+          try {
+            if (enabled) localStorage.removeItem(demoWelcomeOffKey);
+            else localStorage.setItem(demoWelcomeOffKey, '1');
+          } catch (e) {}
+        }
+        syncWelcomeToggleUI(!!enabled);
+        if (announceInChat) {
+          addMessageBubble(
+            'assistant',
+            enabled
+              ? 'Mivon\'s login welcome note is now **turned ON**. I\'ll greet you next time you sign in!'
+              : 'Mivon\'s login welcome note is now **turned OFF**. You can turn it back on anytime from your profile menu or the bell icon above.',
+            []
+          );
+        }
+      }
+    } catch (e) {}
+  }
+
+  function buildWelcomeText() {
+    var now = new Date();
+    var hr = now.getHours();
+    var salutation = hr < 12 ? 'Good morning' : (hr < 17 ? 'Good afternoon' : 'Good evening');
+    var dayDate = now.toLocaleDateString('en-GB', {
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+    });
+    return {
+      dayDate: dayDate,
+      headline: salutation + ', ' + firstName + '! Wishing you a wonderful and productive ' + dayDate + '.',
+      spoken: salutation + ', ' + firstName + '! This is Mivon, your Acquiral Guide. Wishing you a wonderful ' + dayDate + '. Feel free to check the User Guide if you need any guidance, or click Ask Mivon anytime. You can also turn off this welcome note whenever you like.'
+    };
+  }
+
+  function initWelcomeNote() {
+    if (!isAuth) return;
+    var wc = document.getElementById('mivon-welcome-card');
+    var hdrToggle = document.getElementById('mivon-hdr-welcome-toggle');
+    var menuToggle = document.getElementById('mivon-menu-welcome-toggle');
+
+    if (hdrToggle) {
+      hdrToggle.addEventListener('click', function () {
+        saveWelcomePref(!welcomeEnabled, true);
+      });
+    }
+    if (menuToggle) {
+      menuToggle.addEventListener('click', function () {
+        saveWelcomePref(!welcomeEnabled, false);
+        if (!welcomeEnabled) closeWelcomeCard();
+      });
+    }
+    if (!wc) return;
+
+    var info = buildWelcomeText();
+    var dateEl = document.getElementById('mivon-wc-date');
+    var greetEl = document.getElementById('mivon-wc-greeting');
+    if (dateEl) dateEl.textContent = '\ud83d\udcc5 ' + info.dayDate;
+    if (greetEl) greetEl.textContent = info.headline;
+
+    var wcClose = document.getElementById('mivon-wc-close');
+    var wcAsk = document.getElementById('mivon-wc-ask');
+    var wcTurnOff = document.getElementById('mivon-wc-turn-off');
+    var wcSpeak = document.getElementById('mivon-wc-speak');
+
+    if (wcClose) wcClose.addEventListener('click', closeWelcomeCard);
+    if (wcAsk) wcAsk.addEventListener('click', function () { setOpen(true); });
+    if (wcTurnOff) {
+      wcTurnOff.addEventListener('click', function () {
+        closeWelcomeCard();
+        saveWelcomePref(false, false);
+      });
+    }
+    if (wcSpeak) {
+      if (!('speechSynthesis' in window)) {
+        wcSpeak.style.display = 'none';
+      } else {
+        // Pre-warm voices list (Chrome/Edge populate asynchronously on voiceschanged)
+        try {
+          window.speechSynthesis.getVoices();
+          if (typeof window.speechSynthesis.addEventListener === 'function') {
+            window.speechSynthesis.addEventListener('voiceschanged', function () {
+              window.speechSynthesis.getVoices();
+            });
+          }
+        } catch (e) {}
+
+        function pickFemaleVoice() {
+          var voices = window.speechSynthesis.getVoices() || [];
+          var femaleHints = /(sonia|libby|hazel|susan|martha|kate|serena|amy|emma|google uk english female|aria|jenny|zira|samantha|victoria|moira|karen|tessa|fiona|female)/i;
+          var maleHints = /(george|ryan|thomas|daniel|david|mark|guy|oliver|arthur|male)/i;
+          // 1. Prefer British English (en-GB) female voice
+          var v = voices.find(function (x) { return /en-GB/i.test(x.lang) && femaleHints.test(x.name); });
+          if (v) return v;
+          // 2. Any English female voice
+          v = voices.find(function (x) { return /^en/i.test(x.lang) && femaleHints.test(x.name); });
+          if (v) return v;
+          // 3. Any en-GB voice that isn't explicitly male
+          v = voices.find(function (x) { return /en-GB/i.test(x.lang) && !maleHints.test(x.name); });
+          if (v) return v;
+          // 4. Any English non-male voice
+          v = voices.find(function (x) { return /^en/i.test(x.lang) && !maleHints.test(x.name); });
+          return v || voices[0] || null;
+        }
+
+        wcSpeak.addEventListener('click', function () {
+          var spkLabel = document.getElementById('mivon-wc-speak-label');
+          if (window.speechSynthesis.speaking) {
+            stopSpeech();
+            return;
+          }
+          var utter = new SpeechSynthesisUtterance(info.spoken);
+          var chosen = pickFemaleVoice();
+          if (chosen) {
+            utter.voice = chosen;
+            utter.lang = chosen.lang || 'en-GB';
+          } else {
+            utter.lang = 'en-GB';
+          }
+          utter.rate = 0.97;
+          utter.pitch = 1.05;
+          utter.onend = stopSpeech;
+          utter.onerror = stopSpeech;
+          if (spkLabel) spkLabel.textContent = '\u23f9 Stop';
+          window.speechSynthesis.speak(utter);
+        });
+      }
+    }
+
+    var demoSuppressed = false;
+    try { demoSuppressed = localStorage.getItem(demoWelcomeOffKey) === '1'; } catch (e) {}
+    if (welcomeShow && welcomeEnabled && !demoSuppressed) {
+      setTimeout(function () { wc.classList.add('open'); }, 350);
+    }
+  }
+
+  async function sendMessage(rawText) {
+    var text = String(rawText || '').trim();
+    if (!text || busy) return;
+    busy = true;
+    sendBtn.disabled = true;
+    input.value = '';
+
+    addMessageBubble('user', text);
+    var historyPayload = history.slice(-6).map(function (h) {
+      return { role: h.role, content: h.content };
+    });
+    history.push({ role: 'user', content: text });
+    saveHistory();
+
+    var typingBubble = document.createElement('div');
+    typingBubble.className = 'acq-ai-msg bot';
+    var dots = document.createElement('div');
+    dots.className = 'acq-ai-typing';
+    dots.appendChild(document.createElement('span'));
+    dots.appendChild(document.createElement('span'));
+    dots.appendChild(document.createElement('span'));
+    typingBubble.appendChild(dots);
+    messagesEl.appendChild(typingBubble);
+    messagesEl.scrollTop = messagesEl.scrollHeight;
+
+    try {
+      var body = Object.assign({
+        message: text,
+        page: window.location.pathname,
+        history: historyPayload
+      }, getPublicHints());
+
+      var res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrf
+        },
+        credentials: 'same-origin',
+        body: JSON.stringify(body)
+      });
+      var data = await res.json();
+      typingBubble.remove();
+
+      if (!res.ok) {
+        addMessageBubble('assistant', data.error || 'Sorry, I ran into a temporary issue. Please try again in a moment.', []);
+      } else {
+        if (data.mode_badge && badgeText) badgeText.textContent = data.mode_badge;
+        addMessageBubble('assistant', data.reply || 'How else can I help?', data.links || []);
+        history.push({
+          role: 'assistant',
+          content: data.reply || '',
+          links: data.links || [],
+          suggestions: data.suggestions || []
+        });
+        saveHistory();
+        renderChips(data.suggestions || defaultStarters);
+      }
+    } catch (err) {
+      typingBubble.remove();
+      addMessageBubble('assistant', 'Connection hiccup — please check your internet connection and try again, or email **{{ contact_email }}**.', []);
+    } finally {
+      busy = false;
+      sendBtn.disabled = false;
+      input.focus();
+    }
+  }
+
+  launcher.addEventListener('click', function () {
+    setOpen(!drawer.classList.contains('open'));
+  });
+  closeBtn.addEventListener('click', function () { setOpen(false); });
+  resetBtn.addEventListener('click', function () {
+    history = [];
+    try { sessionStorage.removeItem(scopeKey); } catch (e) {}
+    hydrate();
+  });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    sendMessage(input.value);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (drawer.classList.contains('open')) setOpen(false);
+      else closeWelcomeCard();
+    }
+  });
+
+  hydrate();
+  initWelcomeNote();
+})();
+</script>

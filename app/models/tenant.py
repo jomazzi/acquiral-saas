@@ -277,6 +277,7 @@ class User(UserMixin, db.Model):
     verification_sent_at = db.Column(db.DateTime)
     terms_accepted_at = db.Column(db.DateTime)
     terms_version = db.Column(db.String(20))
+    show_mivon_welcome = db.Column(db.Boolean, nullable=False, default=True, server_default=db.text("true"))
     organization = db.relationship("Organization")
 
     # Username unique WITHIN an org only — two tenants can both have "user1".

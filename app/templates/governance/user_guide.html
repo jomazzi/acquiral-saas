@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}User Guide &amp; Video Walkthrough — {{ app_name }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+  <div>
+    <div class="small text-uppercase fw-bold text-muted">{{ app_name }} Knowledge Base</div>
+    <h3 class="mb-1"><i class="bi bi-book me-1"></i> Official User Guide &amp; Video Walkthrough</h3>
+    <div class="small text-muted">Step-by-step illustrated instruction manual for SMEs / Businesses and NGOs / Charities (Nigeria &amp; UK).</div>
+  </div>
+  <div class="d-flex gap-2 flex-wrap d-print-none">
+    {% if has_video %}
+    <a href="#video-walkthrough" class="btn btn-outline-primary btn-sm"><i class="bi bi-play-circle-fill me-1"></i> Watch Video Guide</a>
+    {% endif %}
+    <a href="{{ url_for('governance.user_guide_pdf_download') }}" class="btn btn-primary btn-sm">
+      <i class="bi bi-file-earmark-pdf me-1"></i> Download Illustrated PDF Manual
+    </a>
+  </div>
+</div>
+
+{% if has_video %}
+<div class="card card-metric p-4 mb-4" id="video-walkthrough">
+  <div class="row g-4 align-items-center">
+    <div class="col-lg-8">
+      <div class="ratio ratio-16x9 rounded overflow-hidden border shadow-sm bg-dark">
+        <video controls preload="metadata" poster="{{ url_for('static', filename='guide/01_dashboard.png') }}" style="width:100%;height:100%;object-fit:contain;">
+          <source src="{{ url_for('static', filename='guide/acquiral_walkthrough.mp4') }}" type="video/mp4">
+          Your browser does not support HTML5 video. <a href="{{ url_for('static', filename='guide/acquiral_walkthrough.mp4') }}" download>Download the video guide (MP4)</a>.
+        </video>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <span class="ux-hint-eyebrow mb-2"><i class="bi bi-camera-video-fill me-1"></i> Narrated HD Tour</span>
+      <h5 class="mb-2" style="color:var(--ink);">Acquiral Quick-Start Video Walkthrough</h5>
+      <p class="small text-muted mb-3">
+        A concise, narrated 12-chapter tour covering Dashboard KPIs, Chart of Accounts, Double-Entry Journal, Catalog &amp; Quotes, Invoices &amp; Partial Payments, Recurring Billing, Vendors &amp; Purchase Orders, Bank Reconciliation, Statutory Payroll, Financial Reports, Custom Branding, and Audit Governance.
+      </p>
+      <div class="d-grid gap-2">
+        <a href="{{ url_for('static', filename='guide/acquiral_walkthrough.mp4') }}" download="Acquiral_Video_Guide.mp4" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-download me-1"></i> Download Video (MP4)
+        </a>
+        <a href="{{ url_for('governance.user_guide_pdf_download') }}" class="btn btn-primary btn-sm">
+          <i class="bi bi-file-earmark-pdf me-1"></i> Download PDF Manual
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <!-- Sticky Chapter Navigation -->
+  <div class="col-lg-3 d-print-none">
+    <div class="card card-metric p-3 sticky-top" style="top: 1rem;">
+      <h6 class="mb-2"><i class="bi bi-list-ol me-1"></i> Chapters</h6>
+      <input type="search" id="guide-search" class="form-control form-control-sm mb-3" placeholder="Filter topics (e.g. VAT, Payroll)...">
+      <div class="list-group list-group-flush small" id="guide-toc">
+        {% for ch in chapters %}
+        <a href="#ch-{{ ch.id }}" class="list-group-item list-group-item-action px-1 py-2 border-0 rounded">
+          <span class="badge bg-light text-dark border me-1">{{ ch.number }}</span>
+          {{ ch.title }}
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Chapters Content -->
+  <div class="col-lg-9" id="guide-chapters">
+    {% for ch in chapters %}
+    <section class="card card-metric p-4 mb-4 guide-chapter-card" id="ch-{{ ch.id }}" data-search="{{ (ch.title ~ ' ' ~ ch.eyebrow ~ ' ' ~ ch.summary ~ ' ' ~ (ch.steps|join(' ')))|lower }}">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+        <span class="ux-hint-eyebrow">Chapter {{ ch.number }} &middot; {{ ch.eyebrow }}</span>
+        <a href="#top" class="small text-muted text-decoration-none d-print-none">Top &uarr;</a>
+      </div>
+      <h4 class="mb-2" style="color:var(--ink);">{{ ch.title }}</h4>
+      <p class="text-muted mb-3">{{ ch.summary }}</p>
+
+      <ol class="mb-3 ps-3">
+        {% for step in ch.steps %}
+        <li class="mb-2">{{ step }}</li>
+        {% endfor %}
+      </ol>
+
+      {% if ch.tip %}
+      <div class="p-3 rounded mb-3 small" style="background:var(--gold-100); border-left:4px solid var(--gold-400); color:var(--navy-900);">
+        <strong><i class="bi bi-lightbulb-fill me-1"></i> Pro Tip:</strong> {{ ch.tip }}
+      </div>
+      {% endif %}
+
+      {% if ch.image %}
+      <figure class="mb-2">
+        <a href="{{ url_for('static', filename='guide/' ~ ch.image) }}" target="_blank" title="Click to open full size">
+          <img src="{{ url_for('static', filename='guide/' ~ ch.image) }}" alt="{{ ch.caption }}"
+               class="img-fluid rounded border shadow-sm" loading="lazy">
+        </a>
+        <figcaption class="small text-muted text-center mt-2 fst-italic">{{ ch.caption }}</figcaption>
+      </figure>
+      {% endif %}
+
+      {% if ch.image_extra %}
+      <figure class="mt-3 mb-0">
+        <a href="{{ url_for('static', filename='guide/' ~ ch.image_extra) }}" target="_blank" title="Click to open full size">
+          <img src="{{ url_for('static', filename='guide/' ~ ch.image_extra) }}" alt="{{ ch.caption_extra }}"
+               class="img-fluid rounded border shadow-sm" loading="lazy">
+        </a>
+        <figcaption class="small text-muted text-center mt-2 fst-italic">{{ ch.caption_extra }}</figcaption>
+      </figure>
+      {% endif %}
+    </section>
+    {% endfor %}
+
+    <div class="card border-0 shadow-sm mt-4 p-4 text-center" style="background:linear-gradient(135deg,#081B34 0%,#163B66 100%);color:#fff;border-radius:14px;">
+      <h5 class="fw-bold mb-1">Need Further Assistance or Onboarding Support?</h5>
+      <p class="small mb-2" style="color:rgba(255,255,255,0.82);">Ask <strong>Mivon</strong> anytime using the button in the bottom-right corner, or reach our team directly by email.</p>
+      <div>
+        <a href="mailto:{{ contact_email }}" class="btn btn-warning btn-sm rounded-pill fw-semibold px-4 text-dark">
+          <i class="bi bi-envelope-fill me-1"></i> {{ contact_email }}
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const searchInput = document.getElementById('guide-search');
+if (searchInput) {
+  searchInput.addEventListener('input', function() {
+    const q = this.value.trim().toLowerCase();
+    document.querySelectorAll('.guide-chapter-card').forEach(function(card) {
+      const hay = card.getAttribute('data-search') || '';
+      card.style.display = (!q || hay.includes(q)) ? '' : 'none';
+    });
+  });
+}
+</script>
+{% endblock %}

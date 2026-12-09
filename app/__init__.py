@@ -125,6 +125,8 @@ def create_app():
     from app.blueprints.ops.routes import ops_bp
     from app.blueprints.ops.cli import ops_admin_create, ops_admin_reset
     from app.blueprints.governance.routes import governance_bp
+    from app.blueprints.assistant.routes import assistant_bp, build_request_context
+    from app.assistant.service import get_starter_prompts
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(accounting_bp)
@@ -138,6 +140,7 @@ def create_app():
     app.register_blueprint(legal_bp)
     app.register_blueprint(ops_bp)
     app.register_blueprint(governance_bp)
+    app.register_blueprint(assistant_bp)
     app.cli.add_command(ops_admin_create)
     app.cli.add_command(ops_admin_reset)
         
@@ -145,11 +148,13 @@ def create_app():
     APP_TAGLINE = "Cloud accounting, invoicing, statutory payroll & audit governance for SMEs and NGOs (Nigeria & UK)."
     COMPANY_NAME = "Admiral Sentinel"
     COMPANY_URL = "https://www.admiralsentinel.com"
+    CONTACT_EMAIL = (os.environ.get("CONTACT_EMAIL") or "info@admiralsentinel.com").strip()
 
     @app.context_processor
     def inject_branding():
         return dict(app_name=APP_NAME, app_tagline=APP_TAGLINE,
                     company_name=COMPANY_NAME, company_url=COMPANY_URL,
+                    contact_email=CONTACT_EMAIL,
                     csrf_token=_get_csrf_token)
 
     @app.context_processor
@@ -205,6 +210,39 @@ def create_app():
         return dict(is_demo_org=is_demo_org)
 
     @app.context_processor
+    def inject_assistant_defaults():
+        ctx = build_request_context()
+        badge = (
+            f"Your Acquiral Guide · {'UK' if ctx['country'] == 'UK' else 'Nigeria'} · {'SME' if ctx['org_type'] == 'sme' else 'NGO'}"
+            if ctx["is_authenticated"]
+            else "Your Acquiral Guide"
+        )
+        welcome_enabled = False
+        welcome_show = False
+        first_name = ""
+        if current_user.is_authenticated:
+            welcome_enabled = bool(getattr(current_user, "show_mivon_welcome", True))
+            raw_name = (current_user.full_name or current_user.username or "").strip()
+            first_name = raw_name.split()[0] if raw_name else "there"
+            ep = request.endpoint or ""
+            is_portal_page = (
+                request.method == "GET"
+                and not ep.startswith("assistant.")
+                and ep not in ("static", "auth.verify_pending", "auth.logout")
+            )
+            if is_portal_page and session.get("mivon_welcome_pending"):
+                session.pop("mivon_welcome_pending", None)
+                if welcome_enabled:
+                    welcome_show = True
+        return dict(
+            assistant_starters=get_starter_prompts(ctx),
+            assistant_mode_badge=badge,
+            mivon_welcome_enabled=welcome_enabled,
+            mivon_welcome_show=welcome_show,
+            mivon_user_first_name=first_name,
+        )
+
+    @app.context_processor
     def inject_billing_state():
         # Drives the trial/expired banner in base.html. Silent (None)
         # unless Paystack is configured -- see billing.access.billing_enforced.
@@ -234,6 +272,7 @@ def create_app():
             flash("The demo isn't set up yet — check back soon.", "error")
             return redirect(url_for("landing"))
         login_user(demo_user)
+        session["mivon_welcome_pending"] = True
         flash("You're in the shared Acquiral demo — explore freely, nothing you change here is saved.", "success")
         return redirect(url_for("accounting.dashboard"))
 
@@ -383,7 +422,7 @@ def create_app():
             # deny-by-default philosophy as the RLS setup elsewhere in
             # this app). GET-only means downloads (invoice/payslip PDFs)
             # still work, since those are GET requests.
-            if current_user.organization.is_demo and request.method != "GET":
+            if current_user.organization.is_demo and request.method != "GET" and request.endpoint not in ("assistant.chat", "assistant.welcome_pref"):
                 # Redirect to a fixed internal page rather than
                 # request.referrer -- that header is attacker-controlled
                 # (an off-site page can still set an arbitrary Referer),

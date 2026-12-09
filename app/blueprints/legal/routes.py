@@ -1,6 +1,7 @@
 """Public legal pages: terms, privacy policy, DPA and service levels.
 Edit LEGAL below before deploying; bump TERMS_VERSION whenever the text
 changes materially (it is stored against each signup)."""
+import os
 from flask import Blueprint, render_template
 
 legal_bp = Blueprint("legal", __name__)
@@ -13,7 +14,7 @@ LEGAL = {
     "company": "Admiral Sentinel",
     "reg_no": "9510445",
     "address": "5 Ebenezer Close, Sewage Road, Egbeda Lagos, Nigeria",
-    "support_email": "support@admiralsentinel.com",
+    "support_email": (os.environ.get("CONTACT_EMAIL") or "info@admiralsentinel.com").strip(),
     "privacy_email": "mail@admiralsentinel.com",
     "hosting_location": "United Kingdom",
     "mail_host": "Admiral Sentinel",

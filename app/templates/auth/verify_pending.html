@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Confirm your email — {{ app_name }}</title>
-  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png', v=2) }}">
+  <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico', v=2) }}">
   <link href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
@@ -30,9 +31,13 @@
             <button class="btn btn-outline-secondary w-100">Change email and resend</button>
           </form>
           <a href="{{ url_for('auth.logout') }}" class="text-center small">Log out</a>
+          <div class="text-center small text-muted mt-3 pt-2 border-top">
+            Need help? Contact <a href="mailto:{{ contact_email }}" class="fw-semibold">{{ contact_email }}</a>
+          </div>
         </div>
       </div>
     </div>
   </div>
+  {% include '_assistant_widget.html' %}
 </body>
 </html>

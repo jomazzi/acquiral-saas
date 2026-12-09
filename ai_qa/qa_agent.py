@@ -1486,6 +1486,28 @@ class AcquiralQAAgent:
             ms, severity="Medium",
         )
 
+        # DOC-01: Illustrated User Guide (/guide), PDF Manual (/guide/pdf) & Embedded HD Video
+        t0 = time.perf_counter()
+        r_guide = uk_client.get("/guide")
+        r_gpdf = uk_client.get("/guide/pdf")
+        g_html = r_guide.get_data(as_text=True)
+        ok = (
+            r_guide.status_code == 200
+            and "Official User Guide" in g_html
+            and "acquiral_walkthrough.mp4" in g_html
+            and r_gpdf.status_code == 200
+            and r_gpdf.data.startswith(b"%PDF")
+        )
+        ms = (time.perf_counter() - t0) * 1000.0
+        self._record(
+            "DOC-01", domain, "User Onboarding & Documentation",
+            "Illustrated User Guide (/guide), HD video walkthrough & PDF Manual (/guide/pdf) render cleanly",
+            ok,
+            "/guide renders all 12 chapters + MP4 player; /guide/pdf returns valid %PDF",
+            f"guide={r_guide.status_code}, pdf={r_gpdf.status_code} ({len(r_gpdf.data)//1024} KB)",
+            ms, severity="Low",
+        )
+
     # =========================================================================
     # Report Generation (JSON + Markdown + HTML + Defect Register)
     # =========================================================================

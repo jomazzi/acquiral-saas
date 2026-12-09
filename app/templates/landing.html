@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ app_name }} — Fund Accounting, Fixed Assets &amp; NGO Payroll (Nigeria &amp; UK)</title>
   <meta name="description" content="Enterprise fund accounting, fixed asset governance, and statutory NGO payroll for Nigeria (Nigeria Tax Act 2025) and the United Kingdom (HMRC PAYE 2026/27).">
-  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png', v=2) }}">
+  <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico', v=2) }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -806,6 +807,43 @@
     }
 
     /* Responsive adjustments */
+    .nav-solutions-dropdown .dropdown-toggle {
+      color: rgba(255, 255, 255, 0.82);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      padding: 0.45rem 0.85rem;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      transition: all 0.2s ease;
+    }
+    .nav-solutions-dropdown .dropdown-toggle:hover,
+    .nav-solutions-dropdown .dropdown-toggle.show {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.1);
+    }
+    .nav-solutions-menu {
+      background: rgba(11, 27, 52, 0.97);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(212, 160, 23, 0.35);
+      border-radius: 14px;
+      padding: 0.5rem;
+      min-width: 245px;
+      box-shadow: 0 20px 48px rgba(5, 13, 28, 0.55);
+      margin-top: 0.5rem !important;
+    }
+    .nav-solutions-menu .dropdown-item {
+      color: #e2e8f0;
+      border-radius: 9px;
+      padding: 0.58rem 0.85rem;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .nav-solutions-menu .dropdown-item:hover {
+      background: rgba(212, 160, 23, 0.18);
+      color: #fde047;
+    }
     @media (max-width: 991.98px) {
       .hero h1 { font-size: 2.3rem; }
       .hero-content-wrapper { padding-bottom: 5rem; }
@@ -830,23 +868,61 @@
       <header>
         <nav class="nav-wrapper d-flex justify-content-between align-items-center mb-4">
           <a href="{{ url_for('landing') }}" class="d-flex align-items-center gap-2 text-decoration-none">
-            <img src="{{ url_for('static', filename='logo-mark.png') }}" class="brand-mark" alt="{{ app_name }}" onerror="this.style.display='none'; document.getElementById('fallback-logo').style.display='inline-flex';">
-            <span id="fallback-logo" style="display:none; width:36px; height:36px; background:linear-gradient(135deg, var(--gold-400), var(--gold-500)); border-radius:8px; align-items:center; justify-content:center; color:#0b1426; font-weight:800; font-family:var(--font-display);">A</span>
-            <span class="brand-text">{{ app_name }}</span>
+            <img src="{{ url_for('static', filename='logo-full-white.png', v=2) }}" alt="{{ app_name }}" style="height:40px;width:auto;display:block;">
           </a>
 
           <!-- Center Navigation Links -->
           <div class="nav-links-center d-none d-lg-flex align-items-center gap-1">
+            <div class="dropdown nav-solutions-dropdown">
+              <a href="#" class="dropdown-toggle" id="solutionsDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                Solutions
+              </a>
+              <ul class="dropdown-menu nav-solutions-menu" aria-labelledby="solutionsDropdown">
+                <li>
+                  <a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='ngn-ngo') }}">
+                    <div class="fw-semibold">NGN NGO</div>
+                    <div style="font-size:0.74rem;opacity:0.78;">Nigeria NGO &amp; Charity (NGN)</div>
+                  </a>
+                </li>
+                <li>
+                  <a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='ngn-sme') }}">
+                    <div class="fw-semibold">NGN SME</div>
+                    <div style="font-size:0.74rem;opacity:0.78;">Nigeria SME &amp; Business (NGN)</div>
+                  </a>
+                </li>
+                <li><hr class="dropdown-divider my-1" style="border-color:rgba(255,255,255,0.12);"></li>
+                <li>
+                  <a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='uk-ngo') }}">
+                    <div class="fw-semibold">UK NGO</div>
+                    <div style="font-size:0.74rem;opacity:0.78;">United Kingdom Charity &amp; NGO (GBP)</div>
+                  </a>
+                </li>
+                <li>
+                  <a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='uk-sme') }}">
+                    <div class="fw-semibold">UK SME</div>
+                    <div style="font-size:0.74rem;opacity:0.78;">United Kingdom SME &amp; Business (GBP)</div>
+                  </a>
+                </li>
+              </ul>
+            </div>
             <a href="#features">Capabilities</a>
             <a href="#fund-accounting">Fund Accounting</a>
             <a href="#payroll">Payroll (Nigeria &amp; UK PAYE)</a>
             <a href="#fixed-assets">Fixed Assets</a>
-            <a href="#tour">Live Product Tour</a>
             <a href="{{ url_for('billing.pricing') }}">Pricing</a>
           </div>
 
           <!-- Right Action Buttons -->
           <div class="d-flex gap-2 align-items-center">
+            <div class="dropdown nav-solutions-dropdown d-lg-none">
+              <a href="#" class="btn btn-outline-white btn-pill-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Solutions</a>
+              <ul class="dropdown-menu dropdown-menu-end nav-solutions-menu">
+                <li><a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='ngn-ngo') }}"><strong>NGN NGO</strong></a></li>
+                <li><a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='ngn-sme') }}"><strong>NGN SME</strong></a></li>
+                <li><a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='uk-ngo') }}"><strong>UK NGO</strong></a></li>
+                <li><a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='uk-sme') }}"><strong>UK SME</strong></a></li>
+              </ul>
+            </div>
             <a href="{{ url_for('auth.login') }}" class="btn btn-outline-white btn-pill-sm">Log in</a>
             <a href="{{ url_for('auth.signup') }}" class="btn btn-gold btn-pill-sm">Start free trial</a>
           </div>
@@ -1495,6 +1571,11 @@
         </a>
         <a href="{{ url_for('auth.login') }}" class="btn btn-outline-white btn-lg px-4">Log in to your account</a>
       </div>
+      <div class="mt-4 pt-3" style="border-top: 1px solid rgba(255,255,255,0.12); color: rgba(255,255,255,0.85); font-size: 0.96rem;">
+        <i class="bi bi-envelope-fill text-warning me-2"></i>
+        Have questions or need a guided walkthrough? Email us at
+        <a href="mailto:{{ contact_email }}" class="fw-bold text-warning text-decoration-none">{{ contact_email }}</a>
+      </div>
     </div>
   </div>
 
@@ -1504,12 +1585,16 @@
       <div class="row g-4 justify-content-between mb-4">
         <div class="col-lg-5">
           <div class="d-flex align-items-center gap-2 mb-3">
-            <img src="{{ url_for('static', filename='logo-mark.png') }}" class="brand-mark" alt="{{ app_name }}" onerror="this.style.display='none';">
-            <span class="footer-brand-title">{{ app_name }}</span>
+            <img src="{{ url_for('static', filename='logo-full.png', v=2) }}" alt="{{ app_name }}" style="height:38px;width:auto;display:block;">
           </div>
           <p class="text-muted" style="max-width: 420px; font-size: 0.9rem; line-height: 1.6;">
             The purpose-built fund accounting, fixed asset governance, and statutory payroll platform engineered for international donor accountability and African compliance.
           </p>
+          <div class="d-inline-flex align-items-center gap-2 mt-2 px-3 py-2 rounded-3" style="background:#f8fafc; border:1px solid rgba(212,160,23,0.45);">
+            <i class="bi bi-envelope-fill" style="color:#B8860B;"></i>
+            <span class="small text-dark fw-semibold">Further Inquiries:</span>
+            <a href="mailto:{{ contact_email }}" class="small fw-bold text-decoration-none" style="color:#081B34;">{{ contact_email }}</a>
+          </div>
         </div>
 
         <div class="col-lg-6">
@@ -1569,5 +1654,6 @@
       evt.currentTarget.classList.add('active');
     }
   </script>
+  {% include '_assistant_widget.html' %}
 </body>
 </html>
