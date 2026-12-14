@@ -99,15 +99,41 @@ def _campaign_dicts():
             for c in Campaign.query.filter(Campaign.active.is_(True)).all()]
 
 
-def quote(plan_key, interval, currency, now=None):
+def first_year_promo_eligible(org, now=None):
+    """True if this organisation is still within its first year of paid
+    subscription (or hasn't paid yet). Special Offer discounts end after the
+    first 12 months, reverting to standard list prices on renewal."""
+    if org is None:
+        return True
+    from app import set_tenant
+    set_tenant(org.id)  # subscription_payments is RLS-scoped per organisation
+    now = now or utcnow()
+    first = (
+        SubscriptionPayment.query.filter_by(organization_id=org.id)
+        .order_by(SubscriptionPayment.paid_at.asc())
+        .first()
+    )
+    if first is None or first.paid_at is None:
+        return True
+    now_naive = now.replace(tzinfo=None) if getattr(now, "tzinfo", None) else now
+    paid_naive = first.paid_at.replace(tzinfo=None) if getattr(first.paid_at, "tzinfo", None) else first.paid_at
+    return now_naive < (paid_naive + timedelta(days=365))
+
+
+def quote(plan_key, interval, currency, now=None, org=None):
     """What a customer would pay right now, or None if that plan, period
-    and currency isn't for sale."""
+    and currency isn't for sale. When `org` is supplied, promotional
+    campaigns only apply during the subscriber's first year."""
     now = now or utcnow()
     item = PriceListItem.query.filter_by(plan_key=plan_key, interval=interval, currency=currency).first()
     if item is None or item.amount_minor <= 0:
         return None
     standing_bp = int(item.discount_bp or 0)
-    camp = pick_campaign(_campaign_dicts(), plan_key, interval, currency, standing_bp, now)
+    camp = (
+        pick_campaign(_campaign_dicts(), plan_key, interval, currency, standing_bp, now)
+        if first_year_promo_eligible(org, now)
+        else None
+    )
     tax = db.session.get(TaxSetting, currency)
     vat_bp = int(tax.vat_bp) if tax and tax.enabled else 0
     return build_quote(plan_key, interval, currency, int(item.amount_minor), standing_bp, camp, vat_bp)

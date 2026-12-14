@@ -58,7 +58,12 @@
       <div class="text-center">
         <h1 class="mb-3">Simple pricing that grows with your organisation.</h1>
         <p class="lead mb-4">Start with a {{ trial_days }}-day free trial — no card needed. Choose the plan that fits your team and the features you need.</p>
-                {% if campaign %}        {% if bonus %}<div class="alert alert-success d-inline-block mb-4 ms-2"><strong>{{ bonus.name }}:</strong> {{ bonus.headline }} — new subscribers, until {{ bonus.ends }}</div>{% endif %}<div class="alert alert-warning d-inline-block mb-4"><strong>{{ campaign.name }}:</strong> {{ campaign.percent }}% off{% if campaign.ends %} until {{ campaign.ends }}{% endif %}</div>{% endif %}
+        {% if campaign or bonus %}
+        <div class="d-flex flex-wrap justify-content-center gap-2 mb-4">
+          {% if campaign %}<div class="alert alert-warning d-inline-block mb-0 py-2 px-3"><strong>{{ campaign.name }}:</strong> {{ campaign.percent }}% off all plans for your first year <span class="small text-muted">(standard list price after year 1)</span></div>{% endif %}
+          {% if bonus %}<div class="alert alert-success d-inline-block mb-0 py-2 px-3"><strong>{{ bonus.name }}:</strong> +{{ bonus.bonus_months }} free months on Organisation annual</div>{% endif %}
+        </div>
+        {% endif %}
         <div class="d-flex flex-wrap justify-content-center gap-3">
           <div class="interval-toggle" role="group" aria-label="Package mode" id="package-toggle">
             <button type="button" data-package="sme" class="{{ 'active' if default_package == 'sme' else '' }}"><i class="bi bi-briefcase me-1"></i> SME / Business</button>
@@ -91,10 +96,10 @@
             <small data-per data-int="monthly">/ month</small><small data-per data-int="annual" style="display:none">/ year</small>
           </div>
           <div class="saving-note">
-            {% for cur in currencies %}{% if c.saving[cur] %}<span data-saving data-cur="{{ cur }}" style="display:none">You save {{ c.saving[cur] }} a year</span>{% endif %}{% endfor %}
+            {% for cur in currencies %}{% for i in ['monthly', 'annual'] %}{% if c.off[cur][i] %}<span data-price data-cur="{{ cur }}" data-int="{{ i }}" style="display:none">15% Special Offer applies to your first year; renews at {{ c.was[cur][i] }} after year 1</span>{% endif %}{% endfor %}{% endfor %}
           </div>
           <div class="saving-note">
-            {% for cur in currencies %}{% for i in ['monthly', 'annual'] %}{% if c.bonus[cur][i] %}<span data-bonus data-cur="{{ cur }}" data-int="{{ i }}" style="display:none">+{{ c.bonus[cur][i] }} bonus month{{ '' if c.bonus[cur][i] == 1 else 's' }} free for new subscribers</span>{% endif %}{% endfor %}{% endfor %}
+            {% for cur in currencies %}{% for i in ['monthly', 'annual'] %}{% if c.bonus[cur][i] %}<span data-bonus data-cur="{{ cur }}" data-int="{{ i }}" style="display:none">+{{ c.bonus[cur][i] }} extra month{{ '' if c.bonus[cur][i] == 1 else 's' }} free on Organisation annual</span>{% endif %}{% endfor %}{% endfor %}
           </div>
           <p class="mt-2 mb-3"><strong>{% if c.max_users == 1 %}1 user{% else %}Up to {{ c.max_users }} users{% endif %}</strong></p>
           {% if current_user.is_authenticated and current_user.is_admin %}
@@ -121,6 +126,8 @@
         <i class="bi bi-envelope-fill" style="color:#B8860B;"></i>
         <span class="small fw-semibold text-dark">Need a custom demo or further inquiries?</span>
         <a href="mailto:{{ contact_email }}" class="small fw-bold text-decoration-none" style="color:#081B34;">{{ contact_email }}</a>
+        <span class="text-muted">&middot;</span>
+        <a href="{{ url_for('referrals.public_landing') }}" class="small fw-bold text-decoration-none" style="color:#B8860B;"><i class="bi bi-gift-fill me-1"></i>Refer &amp; Earn Credits</a>
       </div>
     </div>
   </div>

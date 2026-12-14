@@ -573,3 +573,107 @@ def bonus_toggle(bid):
     store.execute("update bonuses set active=%s where id=%s::uuid", (new, str(bid)))
     _audit("bonus_toggle", detail=f"{row['name']}: {'on' if new else 'off'}")
     return _back(f"Bonus '{row['name']}' is now {'on' if new else 'off'}.", "success")
+
+
+@ops_bp.route("/referrals")
+@ops_required
+def referrals():
+    payouts = store.all(
+        "select p.id, p.organization_id, o.name as org_name, p.amount_minor, p.currency, "
+        "p.bank_name, p.account_name, p.account_number, p.routing_or_sort_code, "
+        "p.status, p.payout_reference, p.admin_notes, p.processed_by, p.processed_at, p.created_at "
+        "from referral_payout_requests p "
+        "join organizations o on o.id = p.organization_id "
+        "order by case when p.status='pending' then 0 else 1 end, p.created_at desc limit 100"
+    )
+    refs = store.all(
+        "select r.id, ro.name as referrer_name, no.name as referred_name, r.referral_code_used, "
+        "r.status, r.signup_bonus_minor, r.signup_bonus_currency, r.conversion_commission_minor, "
+        "r.conversion_commission_currency, r.created_at, r.converted_at "
+        "from referrals r "
+        "join organizations ro on ro.id = r.referrer_org_id "
+        "join organizations no on no.id = r.referred_org_id "
+        "order by r.created_at desc limit 100"
+    )
+    stats = store.one(
+        "select count(*) as total_refs, "
+        "count(*) filter (where status in ('qualified','converted')) as qualified_refs, "
+        "count(*) filter (where status='converted') as converted_refs "
+        "from referrals"
+    ) or {"total_refs": 0, "qualified_refs": 0, "converted_refs": 0}
+    pending_count = sum(1 for p in payouts if p["status"] == "pending")
+    return render_template(
+        "ops/referrals.html",
+        payouts=payouts,
+        refs=refs,
+        stats=stats,
+        pending_count=pending_count,
+    )
+
+
+@ops_bp.route("/referrals/payouts/<uuid:pid>/approve", methods=["POST"])
+@ops_required
+def referral_payout_approve(pid):
+    row = store.one(
+        "select id, organization_id, amount_minor, currency, status from referral_payout_requests where id=%s::uuid",
+        (str(pid),),
+    )
+    if row is None:
+        abort(404)
+    if row["status"] != "pending":
+        flash("That payout request has already been processed.", "warning")
+        return redirect(url_for("ops.referrals"))
+    payout_ref = (request.form.get("payout_reference") or "").strip()[:120]
+    notes = (request.form.get("admin_notes") or "").strip()[:255] or None
+    if not payout_ref:
+        flash("Enter a bank transfer / payout reference before marking paid.", "danger")
+        return redirect(url_for("ops.referrals"))
+    store.execute(
+        "update referral_payout_requests set status='paid', payout_reference=%s, admin_notes=%s, "
+        "processed_by=%s, processed_at=%s where id=%s::uuid and status='pending'",
+        (payout_ref, notes, g.ops["username"], utcnow(), str(pid)),
+    )
+    _audit(
+        "referral_payout_paid",
+        org_id=str(row["organization_id"]),
+        detail=f"Paid {plans.format_money(row['amount_minor'], row['currency'], minor=True)} (ref: {payout_ref})",
+    )
+    flash("Payout marked as paid.", "success")
+    return redirect(url_for("ops.referrals"))
+
+
+@ops_bp.route("/referrals/payouts/<uuid:pid>/reject", methods=["POST"])
+@ops_required
+def referral_payout_reject(pid):
+    row = store.one(
+        "select id, organization_id, amount_minor, currency, status from referral_payout_requests where id=%s::uuid",
+        (str(pid),),
+    )
+    if row is None:
+        abort(404)
+    if row["status"] != "pending":
+        flash("That payout request has already been processed.", "warning")
+        return redirect(url_for("ops.referrals"))
+    notes = (request.form.get("admin_notes") or "Declined by Ops — refunded to Acquiral Credits Wallet").strip()[:255]
+    store.execute(
+        "update referral_payout_requests set status='rejected', admin_notes=%s, "
+        "processed_by=%s, processed_at=%s where id=%s::uuid and status='pending'",
+        (notes, g.ops["username"], utcnow(), str(pid)),
+    )
+    # Refund reserved credits back to the organisation's wallet
+    store.execute(
+        "update organizations set wallet_credit_minor = wallet_credit_minor + %s where id=%s::uuid",
+        (int(row["amount_minor"]), str(row["organization_id"])),
+    )
+    store.execute(
+        "insert into wallet_credit_transactions (id, organization_id, entry_type, amount_minor, currency, description, reference_key) "
+        "values (gen_random_uuid(), %s::uuid, 'payout_refunded', %s, %s, %s, %s) on conflict (reference_key) do nothing",
+        (str(row["organization_id"]), int(row["amount_minor"]), row["currency"], f"Payout request refunded: {notes}"[:255], f"payout_refund:{pid}"),
+    )
+    _audit(
+        "referral_payout_rejected",
+        org_id=str(row["organization_id"]),
+        detail=f"Rejected & refunded {plans.format_money(row['amount_minor'], row['currency'], minor=True)} ({notes})",
+    )
+    flash("Payout request rejected and credits refunded to the organisation's wallet.", "success")
+    return redirect(url_for("ops.referrals"))

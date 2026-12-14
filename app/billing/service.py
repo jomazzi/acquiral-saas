@@ -234,6 +234,13 @@ def apply_successful_charge(org, data):
         return False
     if mode == "subscribe_bonus":
         _start_deferred_subscription(org, data, offer, period_end)
+    try:
+        from app.referrals import service as ref_service
+        ref_service.reward_referral_on_subscription_payment(
+            org, amount, data.get("currency") or currency or "NGN", reference
+        )
+    except Exception:
+        log.exception("Referral reward hook failed for org %s (non-fatal)", org.id)
     return True
 
 
@@ -369,6 +376,11 @@ def handle_paddle_event(event_type, data):
         except IntegrityError:
             db.session.rollback()
             return "duplicate paddle transaction ignored"
+        try:
+            from app.referrals import service as ref_service
+            ref_service.reward_referral_on_subscription_payment(org, amount_minor, currency, ref)
+        except Exception:
+            log.exception("Paddle referral reward hook failed for org %s (non-fatal)", org.id)
         return "paddle payment recorded"
 
     if event_type in ("subscription.activated", "subscription.updated"):

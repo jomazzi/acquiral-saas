@@ -64,6 +64,7 @@ SYNONYMS: dict[str, list[str]] = {
     "email": ["verify", "verification", "confirm", "spam", "resend", "login", "password", "signup", "register"],
     "currency": ["multi-currency", "gbp", "ngn", "usd", "eur", "naira", "pound", "exchange", "fx"],
     "international": ["us", "usa", "america", "united states", "canada", "europe", "kenya", "ghana", "south africa", "australia", "global", "worldwide", "country", "countries", "abroad", "outside", "anywhere"],
+    "referral": ["refer", "referrals", "earn", "invite", "commission", "wallet", "credits", "bonus", "reward", "rewards", "affiliate", "recommend"],
     "recurring": ["repeat", "schedule", "retainer", "autopilot", "monthly", "weekly"],
     "guide": ["manual", "video", "tutorial", "walkthrough", "documentation", "help", "learn"],
 }
@@ -87,6 +88,12 @@ def _tokenize(text: str) -> list[str]:
     return tokens
 
 
+def _fmt_price(amount: float) -> str:
+    if abs(amount - round(amount)) < 1e-6:
+        return f"{int(round(amount)):,}"
+    return f"{amount:,.2f}"
+
+
 def _pricing_summary_text(country: str, org_type: str) -> str:
     starter = billing_plans.PLANS["starter"]
     org_plan = billing_plans.PLANS["organisation"]
@@ -96,19 +103,26 @@ def _pricing_summary_text(country: str, org_type: str) -> str:
     s_a = starter["price"][cur]["annual"]
     o_m = org_plan["price"][cur]["monthly"]
     o_a = org_plan["price"][cur]["annual"]
+    # 15% Special Offer applies to the first year of subscription; renews at standard list price after year 1
+    s_m_y1 = _fmt_price(s_m * 0.85)
+    s_a_y1 = _fmt_price(s_a * 0.85)
+    o_m_y1 = _fmt_price(o_m * 0.85)
+    o_a_y1 = _fmt_price(o_a * 0.85)
     pay_note = (
         "UK organisations pay in GBP or USD via Paddle (card / Direct Debit, UK VAT handled automatically) or UK Faster Payments / BACS."
         if country == "UK"
-        else "Nigerian organisations pay in NGN or USD via Paystack (card, bank transfer, or USSD). UK plans are also available in GBP."
+        else "Nigerian organisations pay in NGN or USD via Paystack (card, bank transfer, or USSD). UK plans are also available in GBP (£10.20/mo Starter or £15.30/mo Organisation in year 1 with 15% off; standard £12/mo & £18/mo after year 1)."
     )
     mode_label = "SME / Business" if org_type == "sme" else "NGO / Charity"
     return (
         f"Acquiral starts with a **{billing_plans.TRIAL_DAYS}-day free trial** (no credit card required, instant setup). "
+        f"**Special Offer:** Enjoy **15% off all plans** for your **first year** (renews at standard list price after year 1), "
+        f"plus **+2 free bonus months** when you choose the **Organisation annual plan**! "
         f"Every plan includes both **{mode_label}** and alternate mode support:\n"
-        f"- **Starter (1 user):** {sym}{s_m:,}/month or {sym}{s_a:,}/year — Full double-entry accounting, "
+        f"- **Starter (1 user):** **{sym}{s_m_y1}/month** (list {sym}{s_m:,}/mo) or **{sym}{s_a_y1}/year** (list {sym}{s_a:,}/yr) in Year 1 — Full double-entry accounting, "
         f"{'Quotes, Invoices, Catalog, Credit Notes, Bills, Recurring, VAT Return, Bank Reconciliation, Fixed Assets' if org_type == 'sme' else 'Fund & Project accounting, Funder donor reports, Fixed Assets, Purchase Orders, Bank Reconciliation, Invoicing & Bills'}, "
         f"Custom Logo & Theme, Period Lock, SHA-256 Audit Trail, and Full-Org Backups.\n"
-        f"- **Organisation (up to 10 users):** {sym}{o_m:,}/month or {sym}{o_a:,}/year — Everything in Starter **plus** "
+        f"- **Organisation (up to 10 users):** **{sym}{o_m_y1}/month** (list {sym}{o_m:,}/mo) or **{sym}{o_a_y1}/year + 2 free months** (list {sym}{o_a:,}/yr) in Year 1 — Everything in Starter **plus** "
         f"Statutory Payroll ({'UK HMRC PAYE 2026/27 RTI & P32' if country == 'UK' else 'Nigeria Tax Act 2025 PAYE, Pension & NHF, plus UK HMRC PAYE'}), "
         f"Multi-Currency Banking ({'GBP, USD, EUR' if country == 'UK' else 'NGN, GBP, USD, EUR'}), Maker-Checker PO approvals, and Read-Only Auditor access.\n"
         f"{pay_note}"
@@ -173,7 +187,7 @@ def _build_knowledge_base(ctx: dict[str, Any]) -> list[dict[str, Any]]:
         {
             "id": "pricing-trial",
             "title": "Pricing, Plans & 14-Day Free Trial",
-            "keywords": ["pricing", "price", "cost", "how much", "plan", "plans", "starter", "organisation plan", "organization plan", "trial", "free trial", "paystack", "paddle", "subscription", "billing", "upgrade", "cancel", "expired"],
+            "keywords": ["pricing", "price", "cost", "how much", "plan", "plans", "starter", "organisation plan", "organization plan", "trial", "free trial", "paystack", "paddle", "subscription", "billing", "upgrade", "cancel", "expired", "discount", "special offer", "offer", "promo", "bonus", "free months", "15%"],
             "answer": _pricing_summary_text(country, org_type) + (
                 "\n\nIf a trial or subscription lapses, **your data is never locked or deleted** — your workspace simply becomes read-only so you can still view and export every report until an Admin activates a plan."
             ),
@@ -460,6 +474,31 @@ def _build_knowledge_base(ctx: dict[str, Any]) -> list[dict[str, Any]]:
             "followups": [
                 "How does the 14-day free trial work?",
                 "How do I contact human support?",
+            ],
+        },
+        {
+            "id": "refer-and-earn",
+            "title": "Acquiral Refer & Earn Programme & Wallet Credits",
+            "keywords": [
+                "refer", "referral", "referrals", "refer and earn", "refer & earn",
+                "recommend", "invite", "commission", "wallet", "wallet credits",
+                "welcome credit", "welcome gift", "payout", "affiliate", "earn",
+            ],
+            "answer": (
+                "**Acquiral Refer & Earn — Share Acquiral & Build Unlimited Wallet Credits:**\n"
+                "1. **Share Your Link:** Grab your unique referral link from **Refer & Earn** (`/referrals`) in your sidebar and share it with colleagues, NGO partners, or clients via WhatsApp, email, or LinkedIn.\n"
+                "2. **Verified Signup Bonus:** You earn **₦7,500 / £4 / $5** in Acquiral Wallet Credits automatically for every referred organisation that verifies its workspace email.\n"
+                "3. **15% Subscription Commission:** When your referral becomes a paying subscriber, **15%** of their subscription payment is added straight to your Acquiral Wallet.\n"
+                "4. **Welcome Gift for Your Contact:** Every organisation signing up through your link receives **₦30,000 / £15 / $20** in Acquiral Welcome Credits toward their subscription.\n"
+                "5. **Unlimited & Flexible Redemption:** There is **no limit** on referrals. Redeem your Acquiral Credits directly on **Billing** toward subscription renewals, or request a bank payout once you reach the minimum threshold (₦25,000 / £25 / $30)."
+            ),
+            "links": _compact_links([
+                _link("Open Refer & Earn Dashboard", "/referrals", "/refer"),
+                _link("View Billing & Wallet Credits", "/billing", "/pricing", admin_only=True),
+            ]),
+            "followups": [
+                "How do I redeem my Acquiral Wallet Credits?",
+                "What are the Starter and Organisation pricing plans?",
             ],
         },
         {

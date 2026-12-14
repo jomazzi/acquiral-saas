@@ -100,7 +100,8 @@ def _verify_turnstile(token):
 
 VERIFY_EXEMPT = {"auth.verify_pending", "auth.verify_email", "auth.resend_verification",
                  "auth.change_email", "auth.logout", "static", "landing", "billing.pricing",
-                 "billing.solution_detail", "assistant.chat",
+                 "billing.solution_detail", "assistant.chat", "referrals.public_landing",
+                 "referrals.referral_redirect",
                  "legal.terms", "legal.privacy", "legal.dpa", "legal.sla"}
 
 
@@ -227,6 +228,11 @@ def signup():
         db.session.add(user)
         db.session.commit()
 
+        from app.referrals import service as ref_service
+        ref_code = (request.form.get("referral_code") or session.pop("pending_referral_code", None) or "").strip()
+        if ref_code:
+            ref_service.record_referral_on_signup(org, user, ref_code)
+
         from app import set_tenant
         set_tenant(org.id)
         seed_default_accounts(org.id, country=country, org_type=org_type)
@@ -249,6 +255,14 @@ def signup():
         flash(f"Welcome to Acquiral, {org_name}! Your {jurisdiction['name']} {org.org_type_short} ({jurisdiction['currency']}) workspace is ready.", "success")
         return redirect(url_for("accounting.dashboard"))
 
+    from app.referrals import service as ref_service
+    raw_ref = (request.args.get("ref") or session.get("pending_referral_code") or "").strip().upper()
+    referrer_org = ref_service.resolve_referrer_by_code(raw_ref) if raw_ref else None
+    if referrer_org:
+        session["pending_referral_code"] = referrer_org.referral_code
+    else:
+        raw_ref = ""
+
     default_country = (request.args.get("country") or "NG").strip().upper()
     if default_country not in JURISDICTIONS:
         default_country = "NG"
@@ -263,6 +277,11 @@ def signup():
         selected_org_type=default_org_type,
         turnstile_site_key=_turnstile_site_key(),
         form_ts=int(time.time()),
+        referral_code=referrer_org.referral_code if referrer_org else "",
+        referrer_name=referrer_org.name if referrer_org else "",
+        welcome_gift_ng=ref_service.reward_summary("NGN")["welcome_credit_fmt"],
+        welcome_gift_gb=ref_service.reward_summary("GBP")["welcome_credit_fmt"],
+        welcome_gift_us=ref_service.reward_summary("USD")["welcome_credit_fmt"],
     )
 
 @auth_bp.route("/verify-email-pending")
@@ -288,6 +307,9 @@ def verify_email(token):
     if not user.email_verified:
         user.email_verified = True
         db.session.commit()
+        if user.organization:
+            from app.referrals import service as ref_service
+            ref_service.qualify_referral_on_verification(user.organization)
     flash("Email confirmed. Welcome to Acquiral!", "success")
     if current_user.is_authenticated and current_user.id == user.id:
         session["mivon_welcome_pending"] = True

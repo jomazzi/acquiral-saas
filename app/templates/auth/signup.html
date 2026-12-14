@@ -23,6 +23,13 @@
         </div>
         <div class="card p-4 shadow-lg border-0" style="border-radius: 14px;">
           <h5 class="mb-3" style="font-family:'Sora',sans-serif;">Create your organisation's workspace</h5>
+          {% if referrer_name %}
+          <div class="alert alert-warning border-0 py-2 px-3 small mb-3" style="background:#FBF1DA;color:#081B34;">
+            <i class="bi bi-gift-fill me-1" style="color:#B8860B;"></i>
+            Invited by <strong>{{ referrer_name }}</strong>! Verify your email after signup to unlock
+            <strong>{{ welcome_gift_ng }} / {{ welcome_gift_gb }} / {{ welcome_gift_us }}</strong> in Acquiral Wallet Credits.
+          </div>
+          {% endif %}
           {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
               {% for category, msg in messages %}
@@ -32,6 +39,7 @@
           {% endwith %}
           <form method="post">
             <input type="hidden" name="form_ts" value="{{ form_ts or '' }}">
+            {% if referral_code %}<input type="hidden" name="referral_code" value="{{ referral_code }}">{% endif %}
             <div style="position:absolute; left:-9999px; opacity:0;" aria-hidden="true">
               <label for="website">Website</label>
               <input type="text" name="website" id="website" tabindex="-1" autocomplete="off">

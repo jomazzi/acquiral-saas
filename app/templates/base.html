@@ -145,6 +145,11 @@
         {% if not is_demo_org %}{{ navlink('pay.settings_page', 'bi-wallet2', 'Get paid') }}{{ navlink('billing.billing_page', 'bi-credit-card', 'Billing') }}{% endif %}
         {% endif %}
         <li class="nav-item">
+          <a class="side-link {{ 'active' if request.endpoint == 'referrals.dashboard' else '' }}" href="{{ url_for('referrals.dashboard') }}">
+            <i class="bi bi-gift"></i> <span>Refer &amp; Earn</span>
+          </a>
+        </li>
+        <li class="nav-item">
           <a class="side-link {{ 'active' if request.endpoint == 'governance.user_guide' else '' }}" href="{{ url_for('governance.user_guide') }}">
             <i class="bi bi-book"></i> <span>User Guide</span>
           </a>

@@ -253,10 +253,18 @@
             </div>
             <p class="text-muted small mb-3">{{ p.tagline }}</p>
             <div class="mb-1">
+              {% if p.was_monthly %}<s class="text-muted small me-1">{{ p.was_monthly }}</s>{% endif %}
               <span class="sol-price">{{ p.monthly }}</span>
               <span class="text-muted small">/ month</span>
+              {% if p.off_monthly %}<span class="badge bg-success ms-1">-{{ p.off_monthly }}%</span>{% endif %}
             </div>
-            <div class="text-muted small mb-3">or <strong>{{ p.annual }}</strong> / year (save 15%)</div>
+            <div class="text-muted small mb-1">
+              or {% if p.was_annual %}<s class="me-1">{{ p.was_annual }}</s>{% endif %}<strong>{{ p.annual }}</strong> / year
+              {% if p.bonus_annual %}<span class="badge bg-warning text-dark ms-1">+{{ p.bonus_annual }} months free</span>{% endif %}
+            </div>
+            <div class="small text-success mb-3" style="font-size:0.78rem;">
+              Special Offer 15% off applies to your first year (standard list price after year 1).
+            </div>
             <ul class="list-unstyled small mb-4 d-flex flex-column gap-2">
               {% for feat in p.features %}
               <li class="d-flex gap-2 align-items-start">

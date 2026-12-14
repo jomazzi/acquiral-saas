@@ -99,6 +99,7 @@ def create_app():
 
     from app.models.tenant import User
     from app.models.audit import AuditLog  # noqa: F401 — ensure table registered in metadata
+    from app.models.referrals import Referral, WalletCreditTransaction, ReferralPayoutRequest  # noqa: F401
 
     @login_manager.user_loader
     def load_user(user_id):
@@ -126,6 +127,7 @@ def create_app():
     from app.blueprints.ops.cli import ops_admin_create, ops_admin_reset
     from app.blueprints.governance.routes import governance_bp
     from app.blueprints.assistant.routes import assistant_bp, build_request_context
+    from app.blueprints.referrals.routes import referrals_bp
     from app.assistant.service import get_starter_prompts
 
     app.register_blueprint(auth_bp)
@@ -141,6 +143,7 @@ def create_app():
     app.register_blueprint(ops_bp)
     app.register_blueprint(governance_bp)
     app.register_blueprint(assistant_bp)
+    app.register_blueprint(referrals_bp)
     app.cli.add_command(ops_admin_create)
     app.cli.add_command(ops_admin_reset)
         

@@ -37,9 +37,9 @@ PLANS = {
         "ngo_tagline": "For small NGOs, charities, and community organisations",
         "max_users": 1,
         "price": {
-            "NGN": {"monthly": 55_000, "annual": 561_000},
-            "USD": {"monthly": 46, "annual": 469},
-            "GBP": {"monthly": 35, "annual": 357},
+            "NGN": {"monthly": 16_000, "annual": 192_000},
+            "USD": {"monthly": 12, "annual": 144},
+            "GBP": {"monthly": 12, "annual": 144},
         },
         "features": {"payroll": False, "multi_currency": False},
         "sme_feature_list": [
@@ -80,9 +80,9 @@ PLANS = {
         "ngo_tagline": "For medium to larger NGOs with multi-donor grants, payroll & teams",
         "max_users": 10,
         "price": {
-            "NGN": {"monthly": 79_000, "annual": 805_800},
-            "USD": {"monthly": 57, "annual": 581},
-            "GBP": {"monthly": 45, "annual": 459},
+            "NGN": {"monthly": 24_000, "annual": 288_000},
+            "USD": {"monthly": 18, "annual": 216},
+            "GBP": {"monthly": 18, "annual": 216},
         },
         "features": {"payroll": True, "multi_currency": True},
         "sme_feature_list": [

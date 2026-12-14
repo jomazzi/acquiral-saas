@@ -157,6 +157,10 @@ class Organization(db.Model):
     brand_accent_color = db.Column(db.String(7), nullable=True)
     brand_tagline = db.Column(db.String(160), nullable=True)
 
+    # ---- Acquiral Refer & Earn / Wallet Credits ----
+    referral_code = db.Column(db.String(24), unique=True, index=True, nullable=True)
+    wallet_credit_minor = db.Column(db.BigInteger, nullable=False, default=0, server_default=db.text("0"))
+
     @property
     def is_uk(self):
         return (self.country or "NG").upper() == "GB"

@@ -24,9 +24,10 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # logged in. Everything else that mutates data is blocked.
 WRITE_ALLOWED_ENDPOINTS = {
     "billing.checkout", "billing.callback", "billing.cancel", "billing.webhook",
-    "billing.paddle_webhook", "billing.uk_bank_claim",
+    "billing.paddle_webhook", "billing.uk_bank_claim", "billing.redeem_wallet_credit",
     "auth.logout", "auth.change_password",
     "assistant.chat", "assistant.welcome_pref",
+    "referrals.request_payout",
 }
 
 
@@ -92,7 +93,7 @@ def _quote_table(org):
     for key in plans.PLANS:
         for i in plans.INTERVALS:
             for cur in quotes.sellable_currencies():
-                q = quotes.quote(key, i, cur)
+                q = quotes.quote(key, i, cur, org=org)
                 if q is None:
                     continue
                 b = quotes.pick_bonus(running, key, i, cur, now)
@@ -245,6 +246,11 @@ def solution_detail(slug):
     for c in all_cards:
         monthly = c["prices"].get(cur, {}).get("monthly")
         annual = c["prices"].get(cur, {}).get("annual")
+        was_monthly = c["was"].get(cur, {}).get("monthly")
+        was_annual = c["was"].get(cur, {}).get("annual")
+        off_monthly = c["off"].get(cur, {}).get("monthly")
+        off_annual = c["off"].get(cur, {}).get("annual")
+        bonus_annual = c["bonus"].get(cur, {}).get("annual") or 0
         if not monthly or monthly == "—":
             raw_m = plans.PLANS[c["key"]]["price"][cur]["monthly"]
             raw_a = plans.PLANS[c["key"]]["price"][cur]["annual"]
@@ -257,6 +263,11 @@ def solution_detail(slug):
             "tagline": c["sme_tagline"] if pkg == "sme" else c["ngo_tagline"],
             "monthly": monthly,
             "annual": annual,
+            "was_monthly": was_monthly,
+            "was_annual": was_annual,
+            "off_monthly": off_monthly,
+            "off_annual": off_annual,
+            "bonus_annual": bonus_annual,
             "features": (c["sme_feature_list"] if pkg == "sme" else c["ngo_feature_list"])[:5],
         })
     return render_template(
@@ -308,6 +319,11 @@ def billing_page():
     can_cancel_paddle = bool(org.paddle_subscription_id and state in ("active", "past_due"))
     uk_bank = paddle.uk_bank_details()
     uk_bank_ref = f"ACQ-{''.join(c for c in org.slug.upper() if c.isalnum())[:10]}"
+    from app.referrals import service as ref_service
+    w_cur = ref_service.wallet_currency_for(org)
+    wallet_minor = int(org.wallet_credit_minor or 0)
+    starter_monthly_minor = int(plans.PLANS["starter"]["price"][w_cur]["monthly"]) * 100
+    org_monthly_minor = int(plans.PLANS["organisation"]["price"][w_cur]["monthly"]) * 100
 
     return render_template(
         "billing/billing.html", org=org, state=state, payments=payments,
@@ -325,7 +341,65 @@ def billing_page():
         uk_bank=uk_bank,
         uk_bank_ref=uk_bank_ref,
         paystack_configured=paystack.is_configured(),
+        wallet_credit_minor=wallet_minor,
+        wallet_credit_fmt=ref_service.format_credit(wallet_minor, w_cur),
+        wallet_currency=w_cur,
+        can_redeem_starter=wallet_minor >= starter_monthly_minor,
+        can_redeem_org=wallet_minor >= org_monthly_minor,
     )
+
+
+@billing_bp.route("/billing/redeem-credits", methods=["POST"])
+@login_required
+@admin_required
+def redeem_wallet_credit():
+    """Apply Acquiral Wallet Credits to extend a subscription by 1 full month."""
+    from datetime import timedelta
+    from app.referrals import service as ref_service
+
+    org = current_user.organization
+    if org.is_demo:
+        abort(403)
+    plan_key = (request.form.get("plan") or org.plan_key or "starter").strip().lower()
+    if plan_key not in plans.PLANS:
+        plan_key = "starter"
+    cur = ref_service.wallet_currency_for(org)
+    cost_minor = int(plans.PLANS[plan_key]["price"][cur]["monthly"]) * 100
+    available = int(org.wallet_credit_minor or 0)
+    if available < cost_minor:
+        flash(
+            f"You need at least {ref_service.format_credit(cost_minor, cur)} in Acquiral Credits to redeem 1 month of {plans.PLANS[plan_key]['name']} "
+            f"(current balance: {ref_service.format_credit(available, cur)}).",
+            "error",
+        )
+        return redirect(url_for("billing.billing_page"))
+
+    now = utcnow()
+    ref_key = f"wallet_renew:{org.id}:{int(now.timestamp())}"
+    applied = ref_service.consume_wallet_credit_for_renewal(
+        org,
+        cost_minor,
+        cur,
+        f"Applied Acquiral Credits — 1 month {plans.PLANS[plan_key]['name']} renewal",
+        ref_key,
+    )
+    if applied <= 0:
+        flash("Unable to apply wallet credits right now.", "error")
+        return redirect(url_for("billing.billing_page"))
+
+    base = org.current_period_end if (org.current_period_end and org.current_period_end > now) else now
+    org.plan_key = plan_key
+    org.plan_interval = org.plan_interval or "monthly"
+    org.plan_currency = cur
+    org.billing_status = "active"
+    org.current_period_end = base + timedelta(days=31)
+    db.session.commit()
+    flash(
+        f"Applied {ref_service.format_credit(applied, cur)} from your Acquiral Credits Wallet! "
+        f"Your {plans.PLANS[plan_key]['name']} subscription is active until {org.current_period_end.strftime('%d %b %Y')}.",
+        "success",
+    )
+    return redirect(url_for("billing.billing_page"))
 
 
 @billing_bp.route("/billing/checkout", methods=["POST"])
@@ -374,7 +448,7 @@ def checkout():
               f"{active_users} active. Deactivate some users or choose a larger plan.", "error")
         return redirect(url_for("billing.billing_page"))
 
-    q = quotes.quote(plan_key, interval, currency)
+    q = quotes.quote(plan_key, interval, currency, org=org)
     if q is None or not paystack.is_configured():
         log.error("Checkout attempted but %s/%s/%s isn't for sale or Paystack isn't configured",
                   plan_key, interval, currency)
@@ -509,7 +583,7 @@ def uk_bank_claim():
         db.session.commit()
 
     uk_bank = paddle.uk_bank_details()
-    q = quotes.quote(plan_key, interval, currency)
+    q = quotes.quote(plan_key, interval, currency, org=org)
     amount_str = plans.format_money(q["total_minor"], currency, minor=True) if q else f"{currency}"
     if mailer.mail_enabled() and uk_bank["email"]:
         body = (
