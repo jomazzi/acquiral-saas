@@ -287,4 +287,29 @@ GUIDE_CHAPTERS = [
             "Thank you for choosing Acquiral — modern accounting built for clarity, compliance, and growth."
         ),
     },
+    {
+        "id": "narrative-reports",
+        "number": "13",
+        "eyebrow": "Organisation Plan · Executive Reporting",
+        "title": "Financial & Narrative Report Studio (Editable Word .docx)",
+        "summary": (
+            "Included on the Organisation plan (and active during your 14-day free trial), the Financial & Narrative Report Studio "
+            "combines live, ledger-verified financial statements with structured narrative commentary and exports an editable Microsoft Word (.docx) report."
+        ),
+        "steps": [
+            "Open Reports -> Financial & Narrative (.docx) (/reports/narrative) from the left sidebar and click + New Financial & Narrative Report.",
+            "Choose a template tailored to your workspace mode: NGO Donor Grant Report, Quarterly Programme Report, or Annual Trustees' Report — or SME Management Pack, Board & Investor Report, or Bank / Lender Pack.",
+            "Select your reporting period, optional Project / Funder (or Job / Cost Centre) scope, and choose which live ledger statements to embed (Income Statement / P&L, Budget vs. Actual, Balance Sheet, and Direct Cash Flow).",
+            "Enter optional bullet-point activity notes and click Draft All 6 Sections (or Draft on individual chapters) to generate polished, ledger-grounded prose — then add custom Impact or Operational KPIs and sign-off names.",
+            "Click Save & Download Word (.docx) to receive a cover-paged, logo-branded Microsoft Word document that your team can freely edit, comment on, and polish before circulating the final copy.",
+        ],
+        "tip": "All financial numbers are pulled directly from your General Ledger so they stay 100% accurate, while workflow status (Draft -> In Review -> Finalized) and exports are recorded in your SHA-256 Audit Trail.",
+        "image": None,
+        "caption": "",
+        "narration": (
+            "On the Organisation plan, use the Financial and Narrative Report Studio to assemble donor grant reports, "
+            "trustees' reports, or SME board and management packs in editable Microsoft Word format, combining verified "
+            "ledger tables with AI-assisted narrative commentary and your custom branding."
+        ),
+    },
 ]

@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}New Financial &amp; Narrative Report — {{ org_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h3 mb-1 fw-bold"><i class="bi bi-file-earmark-word text-primary me-2"></i>New Financial &amp; Narrative Report</h1>
+    <p class="text-muted small mb-0">Configure your reporting period, scope, and statements — Acquiral will assemble an editable Microsoft Word (<code>.docx</code>) report grounded in your General Ledger.</p>
+  </div>
+  <a href="{{ url_for('narrative.list_reports') }}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left me-1"></i>Back to Report Studio
+  </a>
+</div>
+
+<form method="post" class="card shadow-sm border-0 p-4">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+  <div class="mb-4">
+    <label class="form-label fw-semibold">1. Select Report Template ({{ 'SME / Business' if is_sme_org else 'NGO / Charity' }})</label>
+    {% set preselected = request.args.get('type', report_types[0].key) %}
+    <div class="row g-3">
+      {% for t in report_types %}
+      <div class="col-md-4">
+        <label class="card h-100 border p-3 cursor-pointer" style="cursor:pointer;">
+          <div class="form-check">
+            <input class="form-check-input" type="radio" name="report_type" value="{{ t.key }}"
+                   id="rt_{{ t.key }}" {{ 'checked' if preselected == t.key else '' }}>
+            <span class="fw-bold"><i class="bi {{ t.icon }} text-primary me-1"></i>{{ t.short }}</span>
+          </div>
+          <div class="small text-muted mt-2">{{ t.description }}</div>
+        </label>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-6">
+      <label class="form-label fw-semibold" for="title">2. Report Title</label>
+      <input type="text" class="form-control" id="title" name="title" maxlength="200"
+             placeholder="{{ 'e.g. Q4 2026 Management & Financial Pack' if is_sme_org else 'e.g. Q4 2026 Donor Grant Financial & Narrative Report' }}">
+      <div class="form-text">Leave blank to auto-generate from the template name and period.</div>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label fw-semibold" for="audience">Prepared For (Audience / Recipient)</label>
+      <input type="text" class="form-control" id="audience" name="audience" maxlength="150"
+             placeholder="{{ 'e.g. Board of Directors / Bank Credit Committee' if is_sme_org else 'e.g. Institutional Donor / Board of Trustees' }}">
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-3">
+      <label class="form-label fw-semibold" for="period_start">3. Period Start</label>
+      <input type="date" class="form-control" id="period_start" name="period_start" value="{{ default_start }}" required>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label fw-semibold" for="period_end">Period End</label>
+      <input type="date" class="form-control" id="period_end" name="period_end" value="{{ default_end }}" required>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label fw-semibold" for="project_id">{{ 'Filter by Job / Cost Centre' if is_sme_org else 'Filter by Project / Grant' }} (Optional)</label>
+      <select class="form-select" id="project_id" name="project_id">
+        <option value="">All {{ 'Jobs / Cost Centres' if is_sme_org else 'Projects' }} (Org-Wide)</option>
+        {% for p in projects %}
+        <option value="{{ p.id }}">{{ p.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% if not is_sme_org %}
+    <div class="col-md-3">
+      <label class="form-label fw-semibold" for="funder_id">Filter by Funder (Optional)</label>
+      <select class="form-select" id="funder_id" name="funder_id">
+        <option value="">All Funders</option>
+        {% for f in funders %}
+        <option value="{{ f.id }}">{{ f.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="mb-4">
+    <label class="form-label fw-semibold">4. Ledger-Verified Financial Statements to Embed in Word (<code>.docx</code>)</label>
+    <div class="d-flex flex-wrap gap-4">
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="include_income_statement" id="inc_is" value="1" checked>
+        <label class="form-check-label" for="inc_is">{{ 'Profit & Loss (Comparative)' if is_sme_org else 'Income & Expenditure (Comparative)' }}</label>
+      </div>
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="include_project_summary" id="inc_proj" value="1" checked>
+        <label class="form-check-label" for="inc_proj">{{ 'Job / Cost Centre Budget vs. Actual' if is_sme_org else 'Grant / Project Budget vs. Actual' }}</label>
+      </div>
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="include_balance_sheet" id="inc_bs" value="1" checked>
+        <label class="form-check-label" for="inc_bs">Statement of Financial Position (Balance Sheet)</label>
+      </div>
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="include_cash_flow" id="inc_cf" value="1" checked>
+        <label class="form-check-label" for="inc_cf">Statement of Cash Flows (Direct Method)</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="border rounded-3 p-3 bg-light mb-4">
+    <div class="form-check mb-2">
+      <input class="form-check-input" type="checkbox" name="auto_draft_now" id="auto_draft_now" value="1" checked>
+      <label class="form-check-label fw-semibold" for="auto_draft_now">
+        <i class="bi bi-stars text-primary me-1"></i>Pre-draft all 6 narrative sections immediately from my General Ledger + notes below
+      </label>
+    </div>
+    <textarea class="form-control form-control-sm" name="initial_notes" rows="3"
+              placeholder="{{ 'Optional bullet points: e.g. Launched 2 new service lines, onboarded 14 enterprise clients, delayed equipment purchase to Q1...' if is_sme_org else 'Optional bullet points: e.g. Reached 1,250 beneficiaries across 4 communities, completed borehole Phase 1, procurement delayed 3 weeks due to supplier lead times...' }}"></textarea>
+    <div class="form-text">Only aggregated financial totals and your notes above are used — never employee PII or bank details. You can edit every word before downloading Word (<code>.docx</code>).</div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Prepared By (Name)</label>
+      <input type="text" class="form-control form-control-sm" name="prepared_by" value="{{ current_user.full_name or current_user.username }}">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Prepared By (Title)</label>
+      <input type="text" class="form-control form-control-sm" name="prepared_title" value="{{ 'Finance Manager' if is_sme_org else 'Finance & Grants Officer' }}">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Approved By (Name)</label>
+      <input type="text" class="form-control form-control-sm" name="approved_by" placeholder="Optional">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Approved By (Title)</label>
+      <input type="text" class="form-control form-control-sm" name="approved_title" value="{{ 'Managing Director' if is_sme_org else 'Executive Director / Trustee' }}">
+    </div>
+  </div>
+
+  <div class="d-flex justify-content-end gap-2">
+    <a href="{{ url_for('narrative.list_reports') }}" class="btn btn-outline-secondary">Cancel</a>
+    <button type="submit" class="btn btn-primary">
+      <i class="bi bi-magic me-1"></i>Create Report Draft &rarr;
+    </button>
+  </div>
+</form>
+{% endblock %}

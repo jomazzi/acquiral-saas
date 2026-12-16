@@ -28,6 +28,7 @@ AUDIT_MODULES = [
     "Payroll",
     "Assets",
     "Banking",
+    "Reports",
     "Settings",
     "Backup",
 ]

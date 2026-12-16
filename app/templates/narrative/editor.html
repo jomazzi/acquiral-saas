@@ -1,0 +1,441 @@
+{% extends "base.html" %}
+{% block title %}{{ report.title }} — Financial &amp; Narrative Report Studio{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <h1 class="h4 mb-0 fw-bold">{{ report.title }}</h1>
+      {% if report.status == 'finalized' %}
+        <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Finalized</span>
+      {% elif report.status == 'in_review' %}
+        <span class="badge bg-info text-dark"><i class="bi bi-eye me-1"></i>In Review</span>
+      {% else %}
+        <span class="badge bg-secondary"><i class="bi bi-pencil me-1"></i>Draft</span>
+      {% endif %}
+      <span class="badge bg-light text-dark border">{{ type_meta.short }}</span>
+    </div>
+    <div class="small text-muted mt-1">
+      Period: <strong>{{ report.period_start.strftime('%d %b %Y') }} &ndash; {{ report.period_end.strftime('%d %b %Y') }}</strong>
+      &middot; Scope: <strong>{{ snap.scope_label }}</strong>
+      &middot; Currency: <strong>{{ snap.currency_code }} ({{ snap.currency_symbol }})</strong>
+    </div>
+  </div>
+
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('narrative.list_reports') }}" class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-arrow-left me-1"></i>All Reports
+    </a>
+    <a href="{{ url_for('narrative.export_docx', report_id=report.id) }}" class="btn btn-sm btn-primary">
+      <i class="bi bi-file-earmark-word me-1"></i>Download Editable Word (.docx)
+    </a>
+    {% if current_user.role != 'auditor' and not is_demo_org %}
+    <div class="dropdown">
+      <button class="btn btn-sm btn-outline-dark dropdown-toggle" type="button" data-bs-toggle="dropdown">
+        Workflow Status
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        {% for st_key, st_lbl in [('draft', 'Mark as Draft (Editable)'), ('in_review', 'Mark In Review'), ('finalized', 'Mark Finalized (Lock Edits)')] %}
+        <li>
+          <form method="post" action="{{ url_for('narrative.update_status', report_id=report.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="status" value="{{ st_key }}">
+            <button type="submit" class="dropdown-item {{ 'fw-bold' if report.status == st_key else '' }}">
+              {{ st_lbl }}
+            </button>
+          </form>
+        </li>
+        {% endfor %}
+        {% if not report.is_finalized %}
+        <li><hr class="dropdown-divider"></li>
+        <li>
+          <form method="post" action="{{ url_for('narrative.delete_report', report_id=report.id) }}"
+                onsubmit="return confirm('Delete this draft report permanently?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="dropdown-item text-danger"><i class="bi bi-trash me-1"></i>Delete Draft</button>
+          </form>
+        </li>
+        {% endif %}
+      </ul>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Live Ledger-Verified Financial Snapshot Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="card border-0 shadow-sm p-3 h-100">
+      <div class="small text-muted text-uppercase fw-semibold">{{ 'Total Revenue' if is_sme_org else 'Total Income & Grants' }}</div>
+      <div class="h4 fw-bold mb-0 mt-1">{{ snap.currency_symbol }}{{ "{:,.2f}".format(snap.total_income) }}</div>
+      <div class="small text-muted mt-1">
+        {% if snap.income_variance_pct is not none %}
+          {{ "{:+.1f}%".format(snap.income_variance_pct) }} vs. prior year
+        {% else %}
+          Ledger verified
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card border-0 shadow-sm p-3 h-100">
+      <div class="small text-muted text-uppercase fw-semibold">{{ 'Total Expenses' if is_sme_org else 'Total Expenditure' }}</div>
+      <div class="h4 fw-bold mb-0 mt-1">{{ snap.currency_symbol }}{{ "{:,.2f}".format(snap.total_expense) }}</div>
+      <div class="small text-muted mt-1">
+        {% if snap.expense_variance_pct is not none %}
+          {{ "{:+.1f}%".format(snap.expense_variance_pct) }} vs. prior year
+        {% else %}
+          Ledger verified
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card border-0 shadow-sm p-3 h-100" style="background:var(--bs-light);">
+      <div class="small text-muted text-uppercase fw-semibold">{{ 'Net Profit / (Loss)' if is_sme_org else 'Net Surplus / (Deficit)' }}</div>
+      <div class="h4 fw-bold mb-0 mt-1 {{ 'text-success' if snap.net_result >= 0 else 'text-danger' }}">
+        {{ snap.currency_symbol }}{{ "{:,.2f}".format(snap.net_result) }}
+      </div>
+      <div class="small text-muted mt-1">
+        {% if snap.margin_pct is not none %}Margin: {{ "{:.1f}%".format(snap.margin_pct) }}{% else %}Period result{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="card border-0 shadow-sm p-3 h-100">
+      <div class="small text-muted text-uppercase fw-semibold">Closing Cash &amp; Bank</div>
+      <div class="h4 fw-bold mb-0 mt-1">{{ snap.currency_symbol }}{{ "{:,.2f}".format(snap.cash_flow.closing_cash) }}</div>
+      <div class="small text-muted mt-1">As of {{ snap.period_end.strftime('%d %b %Y') }}</div>
+    </div>
+  </div>
+</div>
+
+{% if can_edit %}
+<!-- Mivon AI Narrative Drafting Helper -->
+<div class="card border-0 shadow-sm mb-4" style="border-left:4px solid var(--brand-accent, #D4A017) !important;">
+  <div class="card-body">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+      <div>
+        <h2 class="h6 fw-bold mb-0"><i class="bi bi-stars text-warning me-1"></i>AI Narrative Drafting Assistant (Ledger-Grounded)</h2>
+        <div class="small text-muted">Enter brief bullet points about activities, wins, or variance reasons — Mivon drafts clear Word-ready prose strictly anchored to your verified figures above.</div>
+      </div>
+      <button type="button" class="btn btn-sm btn-dark" id="btn-draft-all">
+        <i class="bi bi-magic me-1"></i>Draft All 6 Sections
+      </button>
+    </div>
+    <textarea class="form-control form-control-sm" id="ai-notes-input" rows="2"
+              placeholder="{{ 'Optional notes for AI: e.g. Signed 3 annual contracts, warehouse lease increased 8%, focused on Q1 receivables collection...' if is_sme_org else 'Optional notes for AI: e.g. Reached 840 mothers in Kaduna clinics, borehole tender completed under budget, Phase 2 begins next month...' }}"></textarea>
+    <div id="ai-draft-status" class="small mt-2 d-none"></div>
+  </div>
+</div>
+{% endif %}
+
+<form method="post" id="narrative-editor-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="save_and_export" id="save_and_export" value="0">
+
+  <div class="row g-4">
+    <!-- Main Column: 6 Narrative Chapters + KPIs -->
+    <div class="col-lg-8">
+      {% for sec in sections %}
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-2">
+          <div>
+            <span class="fw-bold">{{ sec.title }}</span>
+            <div class="small text-muted">{{ sec.hint }}</div>
+          </div>
+          {% if can_edit %}
+          <button type="button" class="btn btn-sm btn-outline-primary text-nowrap btn-draft-one"
+                  data-section="{{ sec.key }}">
+            <i class="bi bi-stars me-1"></i>Draft
+          </button>
+          {% endif %}
+        </div>
+        <div class="card-body p-3">
+          <textarea class="form-control" name="{{ sec.key }}" id="field_{{ sec.key }}" rows="5"
+                    placeholder="{{ sec.placeholder }}" {{ 'readonly' if not can_edit else '' }}>{{ report|attr(sec.key) or '' }}</textarea>
+        </div>
+      </div>
+      {% endfor %}
+
+      <!-- Custom Impact / Operational KPIs Table -->
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center py-2">
+          <div>
+            <span class="fw-bold">{{ 'Operational KPIs Table' if is_sme_org else 'Programme & Impact Indicators (KPIs)' }}</span>
+            <div class="small text-muted">Rendered as a clean formatted table inside your Word (<code>.docx</code>) report.</div>
+          </div>
+          {% if can_edit %}
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-add-kpi">
+            <i class="bi bi-plus-lg me-1"></i>Add Indicator
+          </button>
+          {% endif %}
+        </div>
+        <div class="card-body p-3">
+          <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0" id="kpi-table">
+              <thead class="table-light">
+                <tr>
+                  <th style="width:36%;">Indicator / Metric</th>
+                  <th style="width:16%;">Target</th>
+                  <th style="width:16%;">Actual</th>
+                  <th style="width:26%;">Notes</th>
+                  {% if can_edit %}<th style="width:6%;"></th>{% endif %}
+                </tr>
+              </thead>
+              <tbody>
+                {% for k in kpi_rows %}
+                <tr>
+                  <td><input type="text" class="form-control form-control-sm" name="kpi_label[]" value="{{ k.label }}" placeholder="Metric name" {{ 'readonly' if not can_edit else '' }}></td>
+                  <td><input type="text" class="form-control form-control-sm" name="kpi_target[]" value="{{ k.target }}" placeholder="e.g. 1,000" {{ 'readonly' if not can_edit else '' }}></td>
+                  <td><input type="text" class="form-control form-control-sm" name="kpi_actual[]" value="{{ k.actual }}" placeholder="e.g. 1,120" {{ 'readonly' if not can_edit else '' }}></td>
+                  <td><input type="text" class="form-control form-control-sm" name="kpi_notes[]" value="{{ k.notes }}" placeholder="Context" {{ 'readonly' if not can_edit else '' }}></td>
+                  {% if can_edit %}
+                  <td class="text-end"><button type="button" class="btn btn-sm btn-link text-danger p-0 btn-del-kpi" title="Remove"><i class="bi bi-x-lg"></i></button></td>
+                  {% endif %}
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Embedded Financial Statements Live Preview -->
+      <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white border-bottom py-2 d-flex justify-content-between align-items-center">
+          <span class="fw-bold"><i class="bi bi-table text-primary me-1"></i>Ledger Tables Embedded in Word (<code>.docx</code>)</span>
+          <span class="badge bg-success-subtle text-success border border-success-subtle">Live General Ledger</span>
+        </div>
+        <div class="card-body p-3 small">
+          {% if snap.project_rows %}
+          <div class="fw-semibold mb-2">{{ 'Job & Cost Centre Budget vs. Actual' if is_sme_org else 'Project & Funder Budget vs. Actual' }}</div>
+          <div class="table-responsive mb-3">
+            <table class="table table-sm table-bordered mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>{{ 'Job / Cost Centre' if is_sme_org else 'Project (Funder)' }}</th>
+                  <th class="text-end">Budget</th>
+                  <th class="text-end">Period Spend</th>
+                  <th class="text-end">Cumul. Spend</th>
+                  <th class="text-end">Available</th>
+                  <th class="text-end">Util. %</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for pr in snap.project_rows %}
+                <tr>
+                  <td>{{ pr.name }}{% if not is_sme_org %} <span class="text-muted">({{ pr.funder_name }})</span>{% endif %}</td>
+                  <td class="text-end">{{ snap.currency_symbol }}{{ "{:,.2f}".format(pr.budget) }}</td>
+                  <td class="text-end">{{ snap.currency_symbol }}{{ "{:,.2f}".format(pr.period_expense) }}</td>
+                  <td class="text-end">{{ snap.currency_symbol }}{{ "{:,.2f}".format(pr.cum_spent) }}</td>
+                  <td class="text-end">{{ snap.currency_symbol }}{{ "{:,.2f}".format(pr.available) }}</td>
+                  <td class="text-end">{{ "{:.1f}%".format(pr.utilisation_pct) if pr.utilisation_pct is not none else '—' }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% endif %}
+          <div class="text-muted">
+            Full comparative {{ 'Profit & Loss' if is_sme_org else 'Income & Expenditure' }} ({{ snap.income_rows|length }} income lines, {{ snap.expense_rows|length }} expense lines),
+            Balance Sheet (Total Assets {{ snap.currency_symbol }}{{ "{:,.2f}".format(snap.balance_sheet.total_assets) }}),
+            and Direct Cash Flow Statement are embedded cleanly in the downloaded <code>.docx</code> file according to your checkboxes on the right.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Sidebar: Report Settings, Statements & Sign-Off -->
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header bg-white border-bottom fw-bold py-2">Report Details &amp; Scope</div>
+        <div class="card-body p-3">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Report Title</label>
+            <input type="text" class="form-control form-control-sm" name="title" value="{{ report.title }}" {{ 'readonly' if not can_edit else '' }}>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Prepared For (Audience)</label>
+            <input type="text" class="form-control form-control-sm" name="audience" value="{{ report.audience or '' }}" {{ 'readonly' if not can_edit else '' }}>
+          </div>
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <label class="form-label small fw-semibold mb-1">Period Start</label>
+              <input type="date" class="form-control form-control-sm" name="period_start" value="{{ report.period_start.isoformat() }}" {{ 'readonly' if not can_edit else '' }}>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold mb-1">Period End</label>
+              <input type="date" class="form-control form-control-sm" name="period_end" value="{{ report.period_end.isoformat() }}" {{ 'readonly' if not can_edit else '' }}>
+            </div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">{{ 'Job / Cost Centre Scope' if is_sme_org else 'Project / Grant Scope' }}</label>
+            <select class="form-select form-select-sm" name="project_id" {{ 'disabled' if not can_edit else '' }}>
+              <option value="">All {{ 'Jobs / Cost Centres' if is_sme_org else 'Projects' }}</option>
+              {% for p in projects %}
+              <option value="{{ p.id }}" {{ 'selected' if report.project_id == p.id else '' }}>{{ p.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% if not is_sme_org %}
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Funder Scope</label>
+            <select class="form-select form-select-sm" name="funder_id" {{ 'disabled' if not can_edit else '' }}>
+              <option value="">All Funders</option>
+              {% for f in funders %}
+              <option value="{{ f.id }}" {{ 'selected' if report.funder_id == f.id else '' }}>{{ f.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header bg-white border-bottom fw-bold py-2">Statements Included in Word</div>
+        <div class="card-body p-3 small">
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="include_income_statement" id="cb_is" value="1" {{ 'checked' if report.include_income_statement else '' }} {{ 'disabled' if not can_edit else '' }}>
+            <label class="form-check-label" for="cb_is">{{ 'Profit & Loss (Comparative)' if is_sme_org else 'Income & Expenditure (Comparative)' }}</label>
+          </div>
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="include_project_summary" id="cb_pr" value="1" {{ 'checked' if report.include_project_summary else '' }} {{ 'disabled' if not can_edit else '' }}>
+            <label class="form-check-label" for="cb_pr">{{ 'Job / Cost Centre Budget vs. Actual' if is_sme_org else 'Grant / Project Budget vs. Actual' }}</label>
+          </div>
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="include_balance_sheet" id="cb_bs" value="1" {{ 'checked' if report.include_balance_sheet else '' }} {{ 'disabled' if not can_edit else '' }}>
+            <label class="form-check-label" for="cb_bs">Statement of Financial Position (Balance Sheet)</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="include_cash_flow" id="cb_cf" value="1" {{ 'checked' if report.include_cash_flow else '' }} {{ 'disabled' if not can_edit else '' }}>
+            <label class="form-check-label" for="cb_cf">Statement of Cash Flows (Direct Method)</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-header bg-white border-bottom fw-bold py-2">Declaration &amp; Sign-Off Block</div>
+        <div class="card-body p-3">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Prepared By</label>
+            <input type="text" class="form-control form-control-sm" name="prepared_by" value="{{ report.prepared_by or '' }}" {{ 'readonly' if not can_edit else '' }}>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Preparer Title</label>
+            <input type="text" class="form-control form-control-sm" name="prepared_title" value="{{ report.prepared_title or '' }}" {{ 'readonly' if not can_edit else '' }}>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Approved By</label>
+            <input type="text" class="form-control form-control-sm" name="approved_by" value="{{ report.approved_by or '' }}" {{ 'readonly' if not can_edit else '' }}>
+          </div>
+          <div>
+            <label class="form-label small fw-semibold mb-1">Approver Title</label>
+            <input type="text" class="form-control form-control-sm" name="approved_title" value="{{ report.approved_title or '' }}" {{ 'readonly' if not can_edit else '' }}>
+          </div>
+        </div>
+      </div>
+
+      {% if can_edit %}
+      <div class="d-grid gap-2">
+        <button type="submit" class="btn btn-primary" onclick="document.getElementById('save_and_export').value='1';">
+          <i class="bi bi-file-earmark-word me-1"></i>Save &amp; Download Word (.docx)
+        </button>
+        <button type="submit" class="btn btn-outline-dark" onclick="document.getElementById('save_and_export').value='0';">
+          <i class="bi bi-save me-1"></i>Save Draft Changes
+        </button>
+      </div>
+      {% else %}
+      <div class="d-grid">
+        <a href="{{ url_for('narrative.export_docx', report_id=report.id) }}" class="btn btn-primary">
+          <i class="bi bi-file-earmark-word me-1"></i>Download Editable Word (.docx)
+        </a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</form>
+
+{% if can_edit %}
+<script>
+(function() {
+  const csrf = "{{ csrf_token() }}";
+  const aiUrl = "{{ url_for('narrative.ai_draft', report_id=report.id) }}";
+  const statusEl = document.getElementById("ai-draft-status");
+  const notesEl = document.getElementById("ai-notes-input");
+
+  function setStatus(msg, cls) {
+    statusEl.className = "small mt-2 " + cls;
+    statusEl.textContent = msg;
+    statusEl.classList.remove("d-none");
+  }
+
+  async function runDraft(sectionKey, btn) {
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Drafting...';
+    setStatus("Drafting ledger-grounded narrative prose...", "text-primary");
+    try {
+      const resp = await fetch(aiUrl, {
+        method: "POST",
+        headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf},
+        body: JSON.stringify({section_key: sectionKey, notes: notesEl ? notesEl.value : ""})
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        setStatus(data.error || "Could not draft narrative right now.", "text-danger");
+        return;
+      }
+      const sections = data.sections || {};
+      let updated = 0;
+      for (const [k, v] of Object.entries(sections)) {
+        const ta = document.getElementById("field_" + k);
+        if (ta && typeof v === "string") {
+          ta.value = v;
+          updated += 1;
+        }
+      }
+      const modeNote = data.engine === "gemini" ? "Mivon AI" : "Ledger-Grounded Template";
+      setStatus("Updated " + updated + " section" + (updated === 1 ? "" : "s") + " using " + modeNote + ". Review, edit, and click Save & Download Word (.docx).", "text-success fw-semibold");
+    } catch (e) {
+      setStatus("Network error while drafting narrative. Please try again.", "text-danger");
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+  }
+
+  const allBtn = document.getElementById("btn-draft-all");
+  if (allBtn) {
+    allBtn.addEventListener("click", () => runDraft(null, allBtn));
+  }
+  document.querySelectorAll(".btn-draft-one").forEach(btn => {
+    btn.addEventListener("click", () => runDraft(btn.dataset.section, btn));
+  });
+
+  // Dynamic KPI table rows
+  const addKpiBtn = document.getElementById("btn-add-kpi");
+  const kpiBody = document.querySelector("#kpi-table tbody");
+  if (addKpiBtn && kpiBody) {
+    addKpiBtn.addEventListener("click", () => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><input type="text" class="form-control form-control-sm" name="kpi_label[]" placeholder="Metric name"></td>
+        <td><input type="text" class="form-control form-control-sm" name="kpi_target[]" placeholder="Target"></td>
+        <td><input type="text" class="form-control form-control-sm" name="kpi_actual[]" placeholder="Actual"></td>
+        <td><input type="text" class="form-control form-control-sm" name="kpi_notes[]" placeholder="Context"></td>
+        <td class="text-end"><button type="button" class="btn btn-sm btn-link text-danger p-0 btn-del-kpi" title="Remove"><i class="bi bi-x-lg"></i></button></td>
+      `;
+      kpiBody.appendChild(tr);
+    });
+    kpiBody.addEventListener("click", (e) => {
+      const del = e.target.closest(".btn-del-kpi");
+      if (del) {
+        del.closest("tr").remove();
+      }
+    });
+  }
+})();
+</script>
+{% endif %}
+{% endblock %}

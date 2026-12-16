@@ -100,6 +100,7 @@ def create_app():
     from app.models.tenant import User
     from app.models.audit import AuditLog  # noqa: F401 — ensure table registered in metadata
     from app.models.referrals import Referral, WalletCreditTransaction, ReferralPayoutRequest  # noqa: F401
+    from app.models.narrative import NarrativeReport  # noqa: F401
 
     @login_manager.user_loader
     def load_user(user_id):
@@ -128,6 +129,7 @@ def create_app():
     from app.blueprints.governance.routes import governance_bp
     from app.blueprints.assistant.routes import assistant_bp, build_request_context
     from app.blueprints.referrals.routes import referrals_bp
+    from app.blueprints.narrative.routes import narrative_bp, org_can_use_narrative_reports
     from app.assistant.service import get_starter_prompts
 
     app.register_blueprint(auth_bp)
@@ -144,6 +146,7 @@ def create_app():
     app.register_blueprint(governance_bp)
     app.register_blueprint(assistant_bp)
     app.register_blueprint(referrals_bp)
+    app.register_blueprint(narrative_bp)
     app.cli.add_command(ops_admin_create)
     app.cli.add_command(ops_admin_reset)
         
@@ -250,10 +253,17 @@ def create_app():
         # Drives the trial/expired banner in base.html. Silent (None)
         # unless Paystack is configured -- see billing.access.billing_enforced.
         from app.billing.access import access_state, billing_enforced, trial_days_left
-        if not (current_user.is_authenticated and billing_enforced()):
-            return dict(billing_state=None, billing_trial_days_left=0)
+        if not current_user.is_authenticated:
+            return dict(billing_state=None, billing_trial_days_left=0, org_has_narrative_reports=False)
         org = current_user.organization
-        return dict(billing_state=access_state(org), billing_trial_days_left=trial_days_left(org))
+        has_narr = org_can_use_narrative_reports(org)
+        if not billing_enforced():
+            return dict(billing_state=None, billing_trial_days_left=0, org_has_narrative_reports=has_narr)
+        return dict(
+            billing_state=access_state(org),
+            billing_trial_days_left=trial_days_left(org),
+            org_has_narrative_reports=has_narr,
+        )
 
     @app.route("/")
     def landing():

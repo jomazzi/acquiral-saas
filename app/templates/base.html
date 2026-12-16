@@ -109,7 +109,8 @@
           </a>
         </li>
 
-        {% set report_endpoints = ['accounting.report_trial_balance', 'accounting.report_income_statement',
+        {% set report_endpoints = ['narrative.list_reports', 'narrative.new_report', 'narrative.edit_report',
+                                    'accounting.report_trial_balance', 'accounting.report_income_statement',
                                     'accounting.report_by_project', 'accounting.report_balance_sheet',
                                     'accounting.report_cash_flow', 'accounting.report_vat_return',
                                     'assets.report_asset_register', 'payroll.report_payroll_summary',
@@ -121,6 +122,13 @@
           </a>
           <div class="collapse {{ 'show' if request.endpoint in report_endpoints else '' }}" id="reportsSubmenu">
             <ul class="nav-sublist">
+              <li>
+                <a class="side-sublink d-flex align-items-center justify-content-between {{ 'active' if request.endpoint and request.endpoint.startswith('narrative.') else '' }}"
+                   href="{{ url_for('narrative.list_reports') }}">
+                  <span><i class="bi bi-file-earmark-word me-1"></i>Financial &amp; Narrative (.docx)</span>
+                  {% if not org_has_narrative_reports %}<span class="badge bg-warning text-dark" style="font-size:0.62rem;">Org</span>{% endif %}
+                </a>
+              </li>
               <li><a class="side-sublink {{ 'active' if request.endpoint == 'accounting.report_trial_balance' else '' }}" href="{{ url_for('accounting.report_trial_balance') }}">Trial Balance</a></li>
               <li><a class="side-sublink {{ 'active' if request.endpoint == 'accounting.report_income_statement' else '' }}" href="{{ url_for('accounting.report_income_statement') }}">{{ 'Profit & Loss (P&L)' if is_sme_org else 'Income Statement' }}</a></li>
               <li><a class="side-sublink {{ 'active' if request.endpoint == 'accounting.report_by_project' else '' }}" href="{{ url_for('accounting.report_by_project') }}">{{ 'By Job / Cost Centre' if is_sme_org else 'By Project / Funder' }}</a></li>

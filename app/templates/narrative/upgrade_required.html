@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Financial &amp; Narrative Report Studio — Organisation Plan{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-4">
+  <div class="col-lg-9">
+    <div class="card border-0 shadow-sm overflow-hidden">
+      <div class="p-4 text-white" style="background:linear-gradient(135deg, var(--brand-primary, #081B34), var(--brand-primary-700, #163B66));">
+        <span class="badge bg-warning text-dark mb-2"><i class="bi bi-stars me-1"></i>Organisation Plan Feature</span>
+        <h1 class="h3 fw-bold mb-2">Financial &amp; Narrative Report Studio (Editable Word <code>.docx</code>)</h1>
+        <p class="mb-0 opacity-75">
+          {% if is_sme_org %}
+            Turn your live General Ledger into polished, editable Microsoft Word Management Packs, Board &amp; Investor Reports, and Bank / Lender Packs in minutes.
+          {% else %}
+            Turn your live General Ledger into donor-ready, editable Microsoft Word Grant Reports, Quarterly Programme Reports, and Annual Trustees' Reports in minutes.
+          {% endif %}
+        </p>
+      </div>
+      <div class="card-body p-4">
+        <div class="row g-3 mb-4">
+          {% for t in report_types %}
+          <div class="col-md-4">
+            <div class="border rounded-3 p-3 h-100 bg-light">
+              <div class="fw-bold mb-1"><i class="bi {{ t.icon }} text-primary me-1"></i>{{ t.short }}</div>
+              <div class="small text-muted">{{ t.description }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+
+        <ul class="list-unstyled small mb-4">
+          <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i><strong>100% Ledger-Verified Tables:</strong> Comparative {{ 'Profit & Loss' if is_sme_org else 'Income & Expenditure' }}, Budget vs. Actual, Balance Sheet &amp; Cash Flow pulled straight from your books.</li>
+          <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i><strong>AI-Assisted Narrative Drafting:</strong> Turn brief operational notes into executive prose anchored strictly to your real figures.</li>
+          <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i><strong>Editable Word (<code>.docx</code>) Output:</strong> Branded with your custom logo &amp; colours so your team can edit wording, add appendices, and prepare the final copy before circulation.</li>
+          <li><i class="bi bi-check-circle-fill text-success me-2"></i><strong>Also Unlocks on Organisation Plan:</strong> Up to 10 users, Statutory Payroll (Nigeria NTA 2025 &amp; UK HMRC PAYE), Multi-Currency Banking, Maker-Checker PO Approvals &amp; Read-Only Auditor role.</li>
+        </ul>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          {% if current_user.is_admin %}
+          <a href="{{ url_for('billing.billing_page') }}" class="btn btn-primary">
+            <i class="bi bi-arrow-up-circle me-1"></i>Upgrade to Organisation Plan
+          </a>
+          {% else %}
+          <span class="text-muted small">Ask your workspace Administrator to upgrade to the <strong>Organisation</strong> plan under Billing.</span>
+          {% endif %}
+          <a href="/pricing" class="btn btn-outline-secondary">Compare Plans on Pricing</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

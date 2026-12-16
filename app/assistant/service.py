@@ -123,6 +123,7 @@ def _pricing_summary_text(country: str, org_type: str) -> str:
         f"{'Quotes, Invoices, Catalog, Credit Notes, Bills, Recurring, VAT Return, Bank Reconciliation, Fixed Assets' if org_type == 'sme' else 'Fund & Project accounting, Funder donor reports, Fixed Assets, Purchase Orders, Bank Reconciliation, Invoicing & Bills'}, "
         f"Custom Logo & Theme, Period Lock, SHA-256 Audit Trail, and Full-Org Backups.\n"
         f"- **Organisation (up to 10 users):** **{sym}{o_m_y1}/month** (list {sym}{o_m:,}/mo) or **{sym}{o_a_y1}/year + 2 free months** (list {sym}{o_a:,}/yr) in Year 1 — Everything in Starter **plus** "
+        f"**Financial & Narrative Report Studio (editable Word .docx)** for NGO donor/trustees & SME board/management packs, "
         f"Statutory Payroll ({'UK HMRC PAYE 2026/27 RTI & P32' if country == 'UK' else 'Nigeria Tax Act 2025 PAYE, Pension & NHF, plus UK HMRC PAYE'}), "
         f"Multi-Currency Banking ({'GBP, USD, EUR' if country == 'UK' else 'NGN, GBP, USD, EUR'}), Maker-Checker PO approvals, and Read-Only Auditor access.\n"
         f"{pay_note}"
@@ -198,8 +199,34 @@ def _build_knowledge_base(ctx: dict[str, Any]) -> list[dict[str, Any]]:
             ]),
             "followups": [
                 "What is the difference between Starter and Organisation?",
-                "Can I try Acquiral before signing up?",
+                "How do Financial & Narrative Word (.docx) reports work?",
                 "How do I switch between NGO and SME modes?",
+            ],
+        },
+        {
+            "id": "narrative-reports",
+            "title": "Financial & Narrative Report Studio (Editable Word .docx — Organisation Plan)",
+            "keywords": ["narrative", "narrative report", "narrative reports", "word report", "docx", "word document", "donor report", "trustees report", "management pack", "board pack", "board report", "lender pack", "financial and narrative", "report studio"],
+            "answer": (
+                "**Financial & Narrative Report Studio** (included exclusively in the **Organisation plan** and active during your 14-day free trial) lets you produce executive-ready **editable Microsoft Word (`.docx`)** reports for both **NGOs** and **SMEs**:\n"
+                + (
+                    "- **SME Templates:** Monthly/Quarterly Management Pack, Board & Investor Performance Report, and Bank / Lender Financial Pack.\n"
+                    if is_sme else
+                    "- **NGO Templates:** Donor Grant Financial & Narrative Report, Quarterly Programme & Finance Report, and Annual Trustees' & Financial Report.\n"
+                )
+                + "- **100% Ledger-Verified Figures:** Comparative Income Statement / P&L, Budget vs. Actual (by Project/Funder or Job/Cost Centre), Balance Sheet, and Direct Cash Flow are pulled live from your General Ledger.\n"
+                "- **AI-Assisted Narrative Drafting:** Enter brief bullet points on activities or variances and click **Draft** — Mivon writes formal prose strictly anchored to your verified figures (never inventing numbers).\n"
+                "- **Editable Microsoft Word (`.docx`) Export:** Branded with your custom logo, colour palette, running page numbers, KPIs table, and sign-off block so your team can freely edit wording in Microsoft Word or Google Docs before circulating the final copy.\n\n"
+                "Open **Reports → Financial & Narrative (.docx)** (`/reports/narrative`) to start your first report."
+            ),
+            "links": _compact_links([
+                _link("Open Financial & Narrative Reports", "/reports/narrative", "/pricing"),
+                _link("Upgrade to Organisation Plan", "/billing", "/signup", admin_only=True),
+            ]),
+            "followups": [
+                "Which plan includes Financial & Narrative Word reports?",
+                "How do I upload our logo & brand color theme?",
+                "What are the pricing plans & free trial terms?",
             ],
         },
         {

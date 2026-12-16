@@ -65,7 +65,8 @@ BEGIN
         'invoice_settlements',
         'credit_notes',
         'bill_settlements',
-        'recurring_templates'
+        'recurring_templates',
+        'narrative_reports'
     ]
     LOOP
         EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', tbl);

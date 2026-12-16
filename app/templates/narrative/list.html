@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Financial &amp; Narrative Reports — {{ org_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1 fw-bold">
+      <i class="bi bi-file-earmark-word text-primary me-2"></i>Financial &amp; Narrative Report Studio
+      <span class="badge bg-warning text-dark align-middle ms-1" style="font-size:0.70rem;">Organisation Plan</span>
+    </h1>
+    <p class="text-muted mb-0 small">
+      {% if is_sme_org %}
+        Produce boardroom-ready Management Packs, Board &amp; Investor Reports, and Lender Packs combining live ledger statements with editable Word (<code>.docx</code>) narratives.
+      {% else %}
+        Produce donor-ready Financial &amp; Narrative Grant Reports, Quarterly Programme Reports, and Trustees' Reports in editable Microsoft Word (<code>.docx</code>) format.
+      {% endif %}
+    </p>
+  </div>
+  {% if current_user.role != 'auditor' and not is_demo_org %}
+  <a href="{{ url_for('narrative.new_report') }}" class="btn btn-primary">
+    <i class="bi bi-plus-lg me-1"></i>New Financial &amp; Narrative Report
+  </a>
+  {% endif %}
+</div>
+
+<div class="alert alert-light border d-flex align-items-start gap-3 mb-4">
+  <i class="bi bi-file-earmark-richtext fs-4 text-primary mt-1"></i>
+  <div class="small">
+    <strong>Editable Microsoft Word (<code>.docx</code>) Output:</strong>
+    Every report combines <strong>100% ledger-verified financial tables</strong> (Income Statement, Budget vs. Actual, Balance Sheet &amp; Cash Flow) with structured narrative chapters and your organisation's logo &amp; brand colours.
+    Download as <strong>Word (<code>.docx</code>)</strong> anytime to refine wording, add appendices, or circulate for executive review before final copy.
+  </div>
+</div>
+
+{% if reports %}
+<div class="card shadow-sm border-0">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Report Title</th>
+          <th>Template</th>
+          <th>Period</th>
+          <th>Scope</th>
+          <th>Status</th>
+          <th>Updated</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in reports %}
+        {% set meta = type_lookup.get(r.report_type) %}
+        <tr>
+          <td>
+            <a href="{{ url_for('narrative.edit_report', report_id=r.id) }}" class="fw-semibold text-decoration-none">
+              {{ r.title }}
+            </a>
+            {% if r.audience %}
+            <div class="small text-muted">For: {{ r.audience }}</div>
+            {% endif %}
+          </td>
+          <td class="small">
+            <span class="badge bg-light text-dark border">{{ meta.short if meta else r.report_type }}</span>
+          </td>
+          <td class="small text-nowrap">
+            {{ r.period_start.strftime('%d %b %Y') }} &ndash; {{ r.period_end.strftime('%d %b %Y') }}
+          </td>
+          <td class="small">
+            {% if r.project %}
+              {{ 'Job' if is_sme_org else 'Project' }}: {{ r.project.name }}
+            {% elif r.funder %}
+              Funder: {{ r.funder.name }}
+            {% else %}
+              <span class="text-muted">Organisation-Wide</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if r.status == 'finalized' %}
+              <span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Finalized</span>
+            {% elif r.status == 'in_review' %}
+              <span class="badge bg-info text-dark"><i class="bi bi-eye me-1"></i>In Review</span>
+            {% else %}
+              <span class="badge bg-secondary"><i class="bi bi-pencil me-1"></i>Draft</span>
+            {% endif %}
+          </td>
+          <td class="small text-muted text-nowrap">
+            {{ r.updated_at.strftime('%d %b %Y') if r.updated_at else '—' }}
+          </td>
+          <td class="text-end text-nowrap">
+            <a href="{{ url_for('narrative.export_docx', report_id=r.id) }}" class="btn btn-sm btn-outline-primary me-1" title="Download editable Microsoft Word (.docx)">
+              <i class="bi bi-file-earmark-word me-1"></i>Word (.docx)
+            </a>
+            <a href="{{ url_for('narrative.edit_report', report_id=r.id) }}" class="btn btn-sm btn-outline-secondary">
+              <i class="bi bi-pencil-square me-1"></i>{{ 'View' if (current_user.role == 'auditor' or r.is_finalized) else 'Edit' }}
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="card border-0 shadow-sm p-4 mb-4">
+  <div class="text-center py-2 mb-3">
+    <i class="bi bi-file-earmark-word text-primary" style="font-size:2.6rem;"></i>
+    <h2 class="h5 fw-bold mt-2">Create Your First Financial &amp; Narrative Report</h2>
+    <p class="text-muted small mb-0">
+      Choose a {{ 'business management' if is_sme_org else 'donor & trustees' }} template below — Acquiral pulls your live General Ledger numbers automatically and exports an editable Word (<code>.docx</code>) copy.
+    </p>
+  </div>
+  <div class="row g-3">
+    {% for t in report_types %}
+    <div class="col-md-4">
+      <div class="border rounded-3 p-3 h-100 d-flex flex-column justify-content-between bg-light">
+        <div>
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <i class="bi {{ t.icon }} fs-5 text-primary"></i>
+            <h3 class="h6 fw-bold mb-0">{{ t.short }}</h3>
+          </div>
+          <p class="small text-muted mb-3">{{ t.description }}</p>
+        </div>
+        {% if current_user.role != 'auditor' and not is_demo_org %}
+        <a href="{{ url_for('narrative.new_report', type=t.key) }}" class="btn btn-sm btn-primary w-100">
+          Start {{ t.short }} &rarr;
+        </a>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}
