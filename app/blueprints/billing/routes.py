@@ -111,23 +111,200 @@ def _quote_table(org):
     return table
 
 
+PRICING_EDITIONS = {
+    "ng-ngo": {
+        "slug": "ng-ngo",
+        "solution_slug": "ngn-ngo",
+        "short_label": "Nigeria NGO",
+        "region_key": "ng",
+        "region_label": "Nigeria",
+        "country": "NG",
+        "org_type": "ngo",
+        "sector_label": "NGO & Charity",
+        "default_currency": "NGN",
+        "currency_symbol": "₦",
+        "eyebrow": "Nigeria · NGO & Charity Pricing (NGN)",
+        "headline": "Simple Naira pricing for Nigerian NGOs & Charities.",
+        "subheadline": "Fund & restricted-grant accounting, Funder donor reports, Fixed Assets, Nigeria Tax Act 2025 payroll, and editable Word (.docx) donor reports.",
+        "ideal_for": "Foundations, charities, and donor-funded programmes in Nigeria",
+        "compliance_badge": "Nigeria Tax Act 2025 · FIRS · IFRS / IPSAS Ready",
+        "payment_note": "Pay securely in Naira (NGN) or US Dollars (USD) via Paystack (card, bank transfer, or USSD). Cancel anytime.",
+    },
+    "ng-sme": {
+        "slug": "ng-sme",
+        "solution_slug": "ngn-sme",
+        "short_label": "Nigeria SME",
+        "region_key": "ng",
+        "region_label": "Nigeria",
+        "country": "NG",
+        "org_type": "sme",
+        "sector_label": "SME & Business",
+        "default_currency": "NGN",
+        "currency_symbol": "₦",
+        "eyebrow": "Nigeria · SME & Business Pricing (NGN)",
+        "headline": "Simple Naira pricing for Nigerian SMEs & Businesses.",
+        "subheadline": "Quotes, branded Invoices, Partial Payments, Vendor Bills, FIRS 7.5% VAT Return, Nigeria Tax Act 2025 payroll, and editable Word (.docx) management packs.",
+        "ideal_for": "Growing businesses, agencies, consultancies, and commercial teams in Nigeria",
+        "compliance_badge": "Nigeria FIRS 7.5% VAT · NTA 2025 PAYE · IAS 7 Cash Flow",
+        "payment_note": "Pay securely in Naira (NGN) or US Dollars (USD) via Paystack (card, bank transfer, or USSD). Cancel anytime.",
+    },
+    "uk-ngo": {
+        "slug": "uk-ngo",
+        "solution_slug": "uk-ngo",
+        "short_label": "UK NGO",
+        "region_key": "uk",
+        "region_label": "United Kingdom",
+        "country": "GB",
+        "org_type": "ngo",
+        "sector_label": "NGO & Charity",
+        "default_currency": "GBP",
+        "currency_symbol": "£",
+        "eyebrow": "United Kingdom · NGO & Charity Pricing (GBP)",
+        "headline": "Clear Pound Sterling pricing for UK Charities & NGOs.",
+        "subheadline": "Restricted fund accounting, Funder donor reporting, UK HMRC PAYE 2026/27 (RTI & P32), 9-Box MTD VAT, and editable Word (.docx) trustees' & donor reports.",
+        "ideal_for": "UK charities, CIOs, trusts, and international non-profits operating in GBP",
+        "compliance_badge": "UK HMRC PAYE 2026/27 · P32 & RTI FPS · 9-Box MTD VAT",
+        "payment_note": "Pay in British Pounds (GBP) or US Dollars (USD) via Paddle (card / Direct Debit, UK VAT handled automatically) or UK Faster Payments / BACS. Cancel anytime.",
+    },
+    "uk-sme": {
+        "slug": "uk-sme",
+        "solution_slug": "uk-sme",
+        "short_label": "UK SME",
+        "region_key": "uk",
+        "region_label": "United Kingdom",
+        "country": "GB",
+        "org_type": "sme",
+        "sector_label": "SME & Business",
+        "default_currency": "GBP",
+        "currency_symbol": "£",
+        "eyebrow": "United Kingdom · SME & Business Pricing (GBP)",
+        "headline": "Clear Pound Sterling pricing for UK SMEs & Companies.",
+        "subheadline": "Quotes-to-Invoices, Jobs & Cost Centres, 9-Box HMRC MTD VAT, UK HMRC PAYE 2026/27 payroll, and editable Word (.docx) board & management packs.",
+        "ideal_for": "UK limited companies, consultancies, and commercial SMEs operating in GBP",
+        "compliance_badge": "UK HMRC 9-Box MTD VAT · PAYE 2026/27 RTI · GBP / USD / EUR",
+        "payment_note": "Pay in British Pounds (GBP) or US Dollars (USD) via Paddle (card / Direct Debit, UK VAT handled automatically) or UK Faster Payments / BACS. Cancel anytime.",
+    },
+}
+
+PRICING_EDITION_ALIASES = {
+    "ngn-ngo": "ng-ngo",
+    "ngn-sme": "ng-sme",
+    "nigeria-ngo": "ng-ngo",
+    "nigeria-sme": "ng-sme",
+    "gb-ngo": "uk-ngo",
+    "gb-sme": "uk-sme",
+}
+
+
+def _edition_slug_for_org(org) -> str:
+    reg = "uk" if (org and org.is_uk) else "ng"
+    sec = "sme" if (org and org.is_sme) else "ngo"
+    return f"{reg}-{sec}"
+
+
+def _build_edition_cards(all_cards, org_type: str, currency: str) -> list[dict]:
+    """Build simplified single-currency, single-sector plan cards for a dedicated pricing page."""
+    out = []
+    for c in all_cards:
+        out.append({
+            "key": c["key"],
+            "name": c["name"],
+            "max_users": c["max_users"],
+            "tagline": c["sme_tagline"] if org_type == "sme" else c["ngo_tagline"],
+            "features": c["sme_feature_list"] if org_type == "sme" else c["ngo_feature_list"],
+            "monthly": c["prices"].get(currency, {}).get("monthly", "—"),
+            "annual": c["prices"].get(currency, {}).get("annual", "—"),
+            "was_monthly": c["was"].get(currency, {}).get("monthly"),
+            "was_annual": c["was"].get(currency, {}).get("annual"),
+            "off_monthly": c["off"].get(currency, {}).get("monthly"),
+            "off_annual": c["off"].get(currency, {}).get("annual"),
+            "bonus_monthly": c["bonus"].get(currency, {}).get("monthly", 0),
+            "bonus_annual": c["bonus"].get(currency, {}).get("annual", 0),
+        })
+    return out
+
+
 @billing_bp.route("/pricing")
 def pricing():
+    """Fast 2-second regional & sector pricing hub.
+
+    - Logged-in users jump straight to their own edition (unless ?all=1).
+    - Direct query hints (?region=uk&package=sme) jump straight to that edition.
+    - Public visitors see 4 unmistakable cards (Nigeria NGO/SME & UK NGO/SME)
+      with live starting prices so they reach the exact right page in <3 seconds.
+    """
+    show_all = request.args.get("all") == "1"
+    region = (request.args.get("region") or "").strip().lower()
     pkg = (request.args.get("package") or "").strip().lower()
-    if pkg not in ("sme", "ngo"):
-        if current_user.is_authenticated and current_user.organization:
-            pkg = "sme" if current_user.organization.is_sme else "ngo"
-        else:
-            pkg = "sme"
-    cur_list = quotes.sellable_currencies()
-    default_cur = cur_list[0] if cur_list else "NGN"
-    if current_user.is_authenticated and current_user.organization and current_user.organization.is_uk:
-        cur_list = [c for c in plans.UK_CURRENCIES if c in cur_list] or [c for c in cur_list if c != "NGN"] or cur_list
-        default_cur = "GBP" if "GBP" in cur_list else cur_list[0]
-    return render_template("billing/pricing.html", cards=_plan_cards(), features=plans.FEATURES,
-                           trial_days=plans.TRIAL_DAYS, currencies=cur_list,
-                           default_currency=default_cur, default_package=pkg,
-                           campaign=quotes.banner(), bonus=quotes.bonus_banner())
+    if region in ("ng", "ngn", "nigeria") and pkg in ("ngo", "sme"):
+        return redirect(url_for("billing.pricing_edition", edition=f"ng-{pkg}"))
+    if region in ("uk", "gb", "gbp") and pkg in ("ngo", "sme"):
+        return redirect(url_for("billing.pricing_edition", edition=f"uk-{pkg}"))
+
+    if not show_all and current_user.is_authenticated and current_user.organization:
+        return redirect(url_for("billing.pricing_edition", edition=_edition_slug_for_org(current_user.organization)))
+
+    all_cards = _plan_cards()
+    starter_card = next((c for c in all_cards if c["key"] == "starter"), all_cards[0])
+    org_card = next((c for c in all_cards if c["key"] == "organisation"), all_cards[-1])
+
+    def _hub_item(ed: dict) -> dict:
+        cur = ed["default_currency"]
+        return {
+            **ed,
+            "starter_monthly": starter_card["prices"].get(cur, {}).get("monthly", "—"),
+            "starter_was": starter_card["was"].get(cur, {}).get("monthly"),
+            "org_monthly": org_card["prices"].get(cur, {}).get("monthly", "—"),
+            "org_was": org_card["was"].get(cur, {}).get("monthly"),
+            "org_bonus": org_card["bonus"].get(cur, {}).get("annual", 0),
+        }
+
+    ng_editions = [_hub_item(PRICING_EDITIONS["ng-ngo"]), _hub_item(PRICING_EDITIONS["ng-sme"])]
+    uk_editions = [_hub_item(PRICING_EDITIONS["uk-ngo"]), _hub_item(PRICING_EDITIONS["uk-sme"])]
+    return render_template(
+        "billing/pricing_hub.html",
+        ng_editions=ng_editions,
+        uk_editions=uk_editions,
+        all_editions=list(PRICING_EDITIONS.values()),
+        all_solutions=list(SOLUTIONS.values()),
+        trial_days=plans.TRIAL_DAYS,
+        campaign=quotes.banner(),
+        bonus=quotes.bonus_banner(),
+        usd_starter=starter_card["prices"].get("USD", {}).get("monthly", "$10.20"),
+    )
+
+
+@billing_bp.route("/pricing/<edition>")
+def pricing_edition(edition):
+    slug = (edition or "").strip().lower()
+    if slug in PRICING_EDITION_ALIASES:
+        return redirect(url_for("billing.pricing_edition", edition=PRICING_EDITION_ALIASES[slug], **request.args), code=301)
+    ed = PRICING_EDITIONS.get(slug)
+    if not ed:
+        abort(404)
+
+    sellable = quotes.sellable_currencies()
+    req_cur = (request.args.get("currency") or "").strip().upper()
+    if req_cur == "USD" and "USD" in sellable:
+        active_cur = "USD"
+    else:
+        active_cur = ed["default_currency"] if ed["default_currency"] in sellable else (sellable[0] if sellable else ed["default_currency"])
+
+    all_cards = _plan_cards()
+    cards = _build_edition_cards(all_cards, ed["org_type"], active_cur)
+
+    return render_template(
+        "billing/pricing_edition.html",
+        ed=ed,
+        active_currency=active_cur,
+        usd_available=("USD" in sellable),
+        cards=cards,
+        all_editions=list(PRICING_EDITIONS.values()),
+        all_solutions=list(SOLUTIONS.values()),
+        trial_days=plans.TRIAL_DAYS,
+        campaign=quotes.banner(),
+        bonus=quotes.bonus_banner(),
+    )
 
 
 SOLUTIONS = {
@@ -274,10 +451,13 @@ def solution_detail(slug):
             "bonus_annual": bonus_annual,
             "features": (c["sme_feature_list"] if pkg == "sme" else c["ngo_feature_list"])[:5],
         })
+    pricing_slug = f"{'uk' if sol['country'] == 'GB' else 'ng'}-{sol['org_type']}"
     return render_template(
         "solutions/detail.html",
         sol=sol,
         all_solutions=list(SOLUTIONS.values()),
+        pricing_slug=pricing_slug,
+        all_pricing_editions=list(PRICING_EDITIONS.values()),
         plan_summaries=plan_summaries,
         trial_days=plans.TRIAL_DAYS,
     )

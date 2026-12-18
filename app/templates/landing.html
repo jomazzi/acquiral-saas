@@ -909,7 +909,42 @@
             <a href="#fund-accounting">Fund Accounting</a>
             <a href="#payroll">Payroll (Nigeria &amp; UK PAYE)</a>
             <a href="#fixed-assets">Fixed Assets</a>
-            <a href="{{ url_for('billing.pricing') }}">Pricing</a>
+            <div class="dropdown nav-solutions-dropdown">
+              <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Pricing</a>
+              <ul class="dropdown-menu nav-solutions-menu">
+                <li>
+                  <a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='ng-ngo') }}">
+                    <div class="fw-semibold">Nigeria NGO (&#8358;)</div>
+                    <div style="font-size:0.74rem;opacity:0.78;">Naira pricing for NGOs &amp; Charities</div>
+                  </a>
+                </li>
+                <li>
+                  <a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='ng-sme') }}">
+                    <div class="fw-semibold">Nigeria SME (&#8358;)</div>
+                    <div style="font-size:0.74rem;opacity:0.78;">Naira pricing for Businesses &amp; SMEs</div>
+                  </a>
+                </li>
+                <li><hr class="dropdown-divider my-1" style="border-color:rgba(255,255,255,0.12);"></li>
+                <li>
+                  <a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='uk-ngo') }}">
+                    <div class="fw-semibold">UK NGO (&pound;)</div>
+                    <div style="font-size:0.74rem;opacity:0.78;">GBP pricing for UK Charities &amp; NGOs</div>
+                  </a>
+                </li>
+                <li>
+                  <a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='uk-sme') }}">
+                    <div class="fw-semibold">UK SME (&pound;)</div>
+                    <div style="font-size:0.74rem;opacity:0.78;">GBP pricing for UK SMEs &amp; Companies</div>
+                  </a>
+                </li>
+                <li><hr class="dropdown-divider my-1" style="border-color:rgba(255,255,255,0.12);"></li>
+                <li>
+                  <a class="dropdown-item" href="{{ url_for('billing.pricing', all=1) }}">
+                    <div class="fw-semibold"><i class="bi bi-grid me-1"></i>Compare All Editions</div>
+                  </a>
+                </li>
+              </ul>
+            </div>
           </div>
 
           <!-- Right Action Buttons -->
@@ -921,6 +956,15 @@
                 <li><a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='ngn-sme') }}"><strong>NGN SME</strong></a></li>
                 <li><a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='uk-ngo') }}"><strong>UK NGO</strong></a></li>
                 <li><a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='uk-sme') }}"><strong>UK SME</strong></a></li>
+              </ul>
+            </div>
+            <div class="dropdown nav-solutions-dropdown d-lg-none">
+              <a href="#" class="btn btn-outline-white btn-pill-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Pricing</a>
+              <ul class="dropdown-menu dropdown-menu-end nav-solutions-menu">
+                <li><a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='ng-ngo') }}"><strong>Nigeria NGO (&#8358;)</strong></a></li>
+                <li><a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='ng-sme') }}"><strong>Nigeria SME (&#8358;)</strong></a></li>
+                <li><a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='uk-ngo') }}"><strong>UK NGO (&pound;)</strong></a></li>
+                <li><a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='uk-sme') }}"><strong>UK SME (&pound;)</strong></a></li>
               </ul>
             </div>
             <a href="{{ url_for('auth.login') }}" class="btn btn-outline-white btn-pill-sm">Log in</a>

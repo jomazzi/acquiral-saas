@@ -193,7 +193,11 @@ def _build_knowledge_base(ctx: dict[str, Any]) -> list[dict[str, Any]]:
                 "\n\nIf a trial or subscription lapses, **your data is never locked or deleted** — your workspace simply becomes read-only so you can still view and export every report until an Admin activates a plan."
             ),
             "links": _compact_links([
-                _link("Compare Plans on Pricing", "/pricing", "/pricing"),
+                _link(
+                    "View Your Edition Pricing",
+                    f"/pricing/{'uk' if is_uk else 'ng'}-{'sme' if is_sme else 'ngo'}",
+                    "/pricing",
+                ),
                 _link("Manage Billing", "/billing", "/signup", admin_only=True),
                 {"label": "Start 14-Day Free Trial", "url": "/signup"} if not is_auth else None,
             ]),

@@ -163,7 +163,7 @@
           </a>
         </li>
         <li class="nav-item">
-          <a class="side-link {{ 'active' if request.path == '/pricing' else '' }}" href="/pricing">
+          <a class="side-link {{ 'active' if request.path.startswith('/pricing') else '' }}" href="/pricing">
             <i class="bi bi-tag"></i> <span>Pricing</span>
           </a>
         </li>
