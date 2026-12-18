@@ -8,153 +8,152 @@
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png', v=2) }}">
   <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico', v=2) }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/editorial.css', v=3) }}" rel="stylesheet">
   <style>
-    body { background: #f8fafc; color: #0f172a; font-family: 'IBM Plex Sans', sans-serif; }
-    .hub-hero {
-      background: radial-gradient(circle at 80% 20%, #163b66 0%, #081b34 62%, #050f20 100%);
-      color: #fff;
-      padding: 1.5rem 0 5.5rem;
-      border-bottom: 3px solid #D4A017;
+    .hub-band {
+      position: relative;
+      overflow: hidden;
+      background: var(--ed-obsidian);
+      color: #FFFFFF;
+      padding-bottom: 4.5rem;
+      border-bottom: 1px solid var(--ed-rule-dark-strong);
     }
-    .hub-hero h1 { font-family: 'Sora', sans-serif; font-weight: 800; font-size: clamp(1.85rem, 3.4vw, 2.65rem); color: #fff; }
-    .hub-nav a.nav-lnk {
-      color: rgba(255,255,255,0.84); text-decoration: none; font-size: 0.9rem; font-weight: 500;
-      padding: 0.45rem 0.85rem; border-radius: 8px;
+    .hub-band .ed-parallax-bg { opacity: 0.36; }
+    .hub-band-content { position: relative; z-index: 3; }
+    .hub-shell { margin-top: -2.6rem; position: relative; z-index: 5; }
+    .region-sheet {
+      background: var(--ed-paper-bright);
+      border: 1px solid var(--ed-rule-strong);
+      border-radius: 6px;
+      padding: 1.75rem;
+      height: 100%;
+      box-shadow: 0 18px 42px rgba(7, 20, 38, 0.08);
     }
-    .hub-nav a.nav-lnk:hover { background: rgba(255,255,255,0.1); color: #fff; }
-    .hub-dropdown {
-      background: #0d2342; border: 1px solid rgba(212,160,23,0.35); border-radius: 14px;
-      padding: 0.5rem; min-width: 245px; box-shadow: 0 18px 42px rgba(5,15,32,0.45);
-    }
-    .hub-dropdown .dropdown-item { color: #e2e8f0; border-radius: 9px; padding: 0.52rem 0.85rem; font-size: 0.88rem; }
-    .hub-dropdown .dropdown-item:hover { background: rgba(212,160,23,0.18); color: #fde047; }
-    .hub-wrap { margin-top: -3.6rem; }
-    .region-panel {
-      background: #fff; border: 1px solid #e2e8f0; border-radius: 20px; padding: 1.75rem;
-      box-shadow: 0 12px 32px rgba(8, 27, 52, 0.07); height: 100%;
-    }
-    .region-header {
+    .region-head {
       display: flex; align-items: center; justify-content: space-between;
-      padding-bottom: 1rem; margin-bottom: 1.25rem; border-bottom: 2px solid #f1f5f9;
+      padding-bottom: 1rem; margin-bottom: 1.25rem;
+      border-bottom: 2px solid var(--ed-obsidian);
     }
-    .region-badge {
-      display: inline-flex; align-items: center; gap: 0.45rem;
-      background: #081b34; color: #fde047; font-weight: 700; font-size: 0.78rem;
-      padding: 0.35rem 0.85rem; border-radius: 999px; letter-spacing: 0.03em;
-    }
-    .edition-choice {
+    .edition-row {
+      position: relative; overflow: hidden;
       display: block; text-decoration: none; color: inherit;
-      border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 1.35rem;
-      background: #f8fafc; transition: all 0.16s ease;
+      border: 1px solid var(--ed-rule-strong);
+      border-radius: 8px; padding: 1.35rem;
+      background: var(--ed-paper);
+      transition: background-color 0.24s var(--ed-ease), border-color 0.24s ease, transform 0.28s var(--ed-ease), box-shadow 0.28s var(--ed-ease);
     }
-    .edition-choice:hover {
-      border-color: #D4A017; background: #fff;
-      box-shadow: 0 10px 26px rgba(8, 27, 52, 0.09); transform: translateY(-2px); color: inherit;
+    .edition-row:hover {
+      background: #FFFFFF;
+      border-color: var(--ed-brass-mid);
+      transform: translateY(-4px);
+      box-shadow: var(--ed-shadow-hover);
+      color: inherit;
     }
-    .edition-choice .ed-price {
-      font-family: 'Sora', sans-serif; font-weight: 800; font-size: 1.35rem; color: #081b34;
+    .edition-row .ed-price {
+      font-family: var(--ed-serif); font-weight: 600; font-size: 1.55rem; color: var(--ed-obsidian);
+      font-variant-numeric: tabular-nums;
     }
-    .edition-choice .ed-cta {
-      display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 700;
-      font-size: 0.9rem; color: #081b34;
-    }
-    .edition-choice:hover .ed-cta { color: #B8860B; }
   </style>
 </head>
-<body>
-  <section class="hub-hero">
-    <div class="container">
-      <nav class="hub-nav d-flex justify-content-between align-items-center mb-5 flex-wrap gap-3">
-        <a href="{{ url_for('landing') }}" class="d-flex align-items-center text-decoration-none">
-          <img src="{{ url_for('static', filename='logo-full-white.png', v=3) }}" alt="{{ app_name }}" style="height:42px;width:auto;display:block;">
-        </a>
-        <div class="d-flex align-items-center gap-1 flex-wrap">
-          <a href="{{ url_for('landing') }}" class="nav-lnk">Home</a>
-          <div class="dropdown">
-            <a href="#" class="nav-lnk dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Solutions</a>
-            <ul class="dropdown-menu hub-dropdown">
-              {% for item in all_solutions %}
-              <li>
-                <a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug=item.slug) }}">
-                  <div class="fw-semibold">{{ item.menu_label }}</div>
-                  <div style="font-size:0.74rem;opacity:0.78;">{{ item.eyebrow }}</div>
-                </a>
-              </li>
-              {% endfor %}
-            </ul>
+<body class="ed-body">
+  <section class="hub-band">
+    <div class="ed-parallax-bg" data-parallax="12"
+         style="background-image: url('{{ url_for('static', filename='images/hero-desk.jpg', v=1) }}');"
+         aria-hidden="true"></div>
+    <div class="ed-parallax-veil" aria-hidden="true"></div>
+    <div class="hub-band-content">
+    <header class="ed-header">
+      <div class="container">
+        <nav class="ed-nav">
+          <a href="{{ url_for('landing') }}" class="d-inline-flex align-items-center text-decoration-none">
+            <img src="{{ url_for('static', filename='logo-full-white.png', v=3) }}" alt="{{ app_name }}" style="height:40px;width:auto;display:block;">
+          </a>
+          <div class="d-flex align-items-center gap-1 flex-wrap">
+            <a href="{{ url_for('landing') }}" class="ed-nav-link">Home</a>
+            <div class="dropdown">
+              <a href="#" class="ed-nav-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Solutions</a>
+              <ul class="dropdown-menu ed-dropdown-menu">
+                {% for item in all_solutions %}
+                <li>
+                  <a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug=item.slug) }}">
+                    <div class="fw-semibold">{{ item.menu_label }}</div>
+                    <div style="font-size:0.74rem;opacity:0.74;">{{ item.eyebrow }}</div>
+                  </a>
+                </li>
+                {% endfor %}
+              </ul>
+            </div>
+            {% if current_user.is_authenticated %}
+              <a href="{{ url_for('accounting.dashboard') }}" class="ed-btn-ghost ed-btn-sm ms-2">Back to {{ app_name }}</a>
+            {% else %}
+              <a href="{{ url_for('auth.login') }}" class="ed-btn-ghost ed-btn-sm ms-2">Log in</a>
+              <a href="{{ url_for('auth.signup') }}" class="ed-btn-primary ed-btn-sm">Start free trial</a>
+            {% endif %}
           </div>
-          {% if current_user.is_authenticated %}
-            <a href="{{ url_for('accounting.dashboard') }}" class="btn btn-sm btn-outline-light rounded-pill px-3 ms-2">Back to {{ app_name }}</a>
-          {% else %}
-            <a href="{{ url_for('auth.login') }}" class="btn btn-sm btn-outline-light rounded-pill px-3 ms-2">Log in</a>
-            <a href="{{ url_for('auth.signup') }}" class="btn btn-sm btn-warning rounded-pill px-3 fw-semibold text-dark">Start free trial</a>
-          {% endif %}
-        </div>
-      </nav>
+        </nav>
+      </div>
+    </header>
 
-      <div class="text-center mx-auto" style="max-width:740px;">
-        <span class="badge rounded-pill mb-3 px-3 py-2" style="background:rgba(212,160,23,0.18);color:#fde047;border:1px solid rgba(212,160,23,0.45);font-size:0.78rem;letter-spacing:0.04em;">
-          SELECT YOUR EDITION IN ONE CLICK
+    <div class="container pt-5 pb-3 text-center">
+      <div class="ed-kicker mb-2" style="color:var(--ed-brass-bright);">PRICING DIRECTORY &middot; ONE CLICK TO YOUR EDITION</div>
+      <h1 class="ed-serif display-5 fw-semibold mb-3" style="color:var(--ed-paper-bright);">
+        Choose your <em>country</em> &amp; <em>organisation type</em>.
+      </h1>
+      <p class="mx-auto mb-4" style="max-width:60ch;color:rgba(245,241,232,0.78);">
+        Select your edition below to view clean local currency pricing and tailored capabilities immediately &mdash; every plan begins with a <strong>{{ trial_days }}-day free trial</strong>.
+      </p>
+      {% if campaign or bonus %}
+      <div class="d-flex flex-wrap justify-content-center gap-2">
+        {% if campaign %}
+        <span class="ed-mono small px-3 py-2 rounded" style="background:rgba(214,168,62,0.16);border:1px solid var(--ed-rule-dark-strong);color:#F8DF9C;">
+          <strong>{{ campaign.name }}:</strong> {{ campaign.percent }}% off Year 1
         </span>
-        <h1 class="mb-3">Choose your country &amp; organisation type.</h1>
-        <p class="lead mb-4" style="color:rgba(226,232,240,0.88);font-size:1.05rem;">
-          Pick your edition below to see clear local pricing and tailored features immediately &mdash; every plan starts with a <strong>{{ trial_days }}-day free trial</strong> (no card required).
-        </p>
-        {% if campaign or bonus %}
-        <div class="d-flex flex-wrap justify-content-center gap-2">
-          {% if campaign %}
-          <div class="alert alert-warning d-inline-block mb-0 py-2 px-3 small">
-            <strong>{{ campaign.name }}:</strong> {{ campaign.percent }}% off all plans for your first year
-          </div>
-          {% endif %}
-          {% if bonus %}
-          <div class="alert alert-success d-inline-block mb-0 py-2 px-3 small">
-            <strong>{{ bonus.name }}:</strong> +{{ bonus.months }} free months on Organisation annual
-          </div>
-          {% endif %}
-        </div>
+        {% endif %}
+        {% if bonus %}
+        <span class="ed-mono small px-3 py-2 rounded" style="background:rgba(20,120,85,0.22);border:1px solid rgba(52,211,153,0.35);color:#A7F3D0;">
+          <strong>{{ bonus.name }}:</strong> +{{ bonus.months }} free months on Organisation annual
+        </span>
         {% endif %}
       </div>
+      {% endif %}
+    </div>
     </div>
   </section>
 
-  <main class="container hub-wrap pb-5">
+  <main class="container hub-shell pb-5">
     <div class="row g-4">
-      <!-- NIGERIA COLUMN -->
-      <div class="col-lg-6">
-        <div class="region-panel">
-          <div class="region-header">
+      <!-- NIGERIA -->
+      <div class="col-lg-6" data-ed-reveal>
+        <div class="region-sheet">
+          <div class="region-head">
             <div>
-              <h2 class="h4 fw-bold mb-0" style="font-family:'Sora',sans-serif;color:#081b34;">Nigeria Pricing</h2>
-              <div class="small text-muted">Nigerian Naira (₦ NGN) &middot; Paystack (Card, Bank Transfer, USSD)</div>
+              <h2 class="ed-serif h3 fw-semibold mb-0" style="color:var(--ed-obsidian);">Nigeria Pricing</h2>
+              <div class="small" style="color:var(--ed-ink-muted);">Nigerian Naira (&#8358; NGN) &middot; Paystack (Card, Bank Transfer, USSD)</div>
             </div>
-            <span class="region-badge"><i class="bi bi-geo-alt-fill"></i> NGN (₦)</span>
+            <span class="ed-mono small fw-semibold px-2 py-1 rounded" style="background:var(--ed-obsidian);color:var(--ed-brass-bright);">NGN (&#8358;)</span>
           </div>
-
           <div class="d-flex flex-column gap-3">
             {% for ed in ng_editions %}
-            <a href="{{ url_for('billing.pricing_edition', edition=ed.slug) }}" class="edition-choice">
+            <a href="{{ url_for('billing.pricing_edition', edition=ed.slug) }}" class="edition-row">
               <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                 <div>
-                  <span class="badge {{ 'bg-primary' if ed.org_type == 'ngo' else 'bg-dark' }} mb-1">
-                    <i class="bi {{ 'bi-heart-fill' if ed.org_type == 'ngo' else 'bi-briefcase-fill' }} me-1"></i>{{ ed.sector_label }}
-                  </span>
-                  <h3 class="h5 fw-bold mb-1" style="color:#081b34;">{{ ed.short_label }}</h3>
+                  <div class="ed-kicker mb-1" style="color:var(--ed-brass);">{{ ed.sector_label }}</div>
+                  <h3 class="ed-serif h4 fw-semibold mb-0" style="color:var(--ed-obsidian);">{{ ed.short_label }}</h3>
                 </div>
                 <div class="text-end">
-                  <div class="small text-muted">From</div>
-                  <div class="ed-price">{{ ed.starter_monthly }}<span class="small fw-normal text-muted">/mo</span></div>
-                  {% if ed.starter_was %}<div class="small text-success fw-semibold"><s class="text-muted">{{ ed.starter_was }}</s> -15% Yr 1</div>{% endif %}
+                  <div class="ed-mono" style="font-size:0.70rem;color:var(--ed-ink-muted);">FROM (YEAR 1)</div>
+                  <div class="ed-price">{{ ed.starter_monthly }}<span class="small fw-normal" style="font-family:var(--ed-sans);color:var(--ed-ink-muted);">/mo</span></div>
+                  {% if ed.starter_was %}<div class="ed-mono small" style="color:var(--ed-emerald);"><s style="color:var(--ed-ink-muted);">{{ ed.starter_was }}</s> -15%</div>{% endif %}
                 </div>
               </div>
-              <p class="small text-muted mb-3">{{ ed.ideal_for }}</p>
-              <div class="d-flex justify-content-between align-items-center pt-2 border-top">
-                <span class="small text-muted">Organisation from <strong>{{ ed.org_monthly }}/mo</strong>{% if ed.org_bonus %} &middot; +{{ ed.org_bonus }} mo free annual{% endif %}</span>
-                <span class="ed-cta">View plans <i class="bi bi-arrow-right"></i></span>
+              <p class="small mb-3" style="color:var(--ed-ink-soft);">{{ ed.ideal_for }}</p>
+              <div class="d-flex justify-content-between align-items-center pt-2" style="border-top:1px solid var(--ed-rule);">
+                <span class="small" style="color:var(--ed-ink-muted);">Organisation from <strong style="color:var(--ed-obsidian);">{{ ed.org_monthly }}/mo</strong>{% if ed.org_bonus %} &middot; +{{ ed.org_bonus }} mo free annual{% endif %}</span>
+                <span class="small fw-semibold" style="color:var(--ed-obsidian);">View plans <i class="bi bi-arrow-right ms-1"></i></span>
               </div>
             </a>
             {% endfor %}
@@ -162,37 +161,34 @@
         </div>
       </div>
 
-      <!-- UNITED KINGDOM COLUMN -->
-      <div class="col-lg-6">
-        <div class="region-panel">
-          <div class="region-header">
+      <!-- UNITED KINGDOM -->
+      <div class="col-lg-6" data-ed-reveal>
+        <div class="region-sheet">
+          <div class="region-head">
             <div>
-              <h2 class="h4 fw-bold mb-0" style="font-family:'Sora',sans-serif;color:#081b34;">United Kingdom Pricing</h2>
-              <div class="small text-muted">British Pounds (£ GBP) &middot; Paddle (Card / Direct Debit) &amp; Faster Payments</div>
+              <h2 class="ed-serif h3 fw-semibold mb-0" style="color:var(--ed-obsidian);">United Kingdom Pricing</h2>
+              <div class="small" style="color:var(--ed-ink-muted);">British Pounds (&pound; GBP) &middot; Paddle &amp; UK Faster Payments / BACS</div>
             </div>
-            <span class="region-badge"><i class="bi bi-geo-alt-fill"></i> GBP (£)</span>
+            <span class="ed-mono small fw-semibold px-2 py-1 rounded" style="background:var(--ed-obsidian);color:var(--ed-brass-bright);">GBP (&pound;)</span>
           </div>
-
           <div class="d-flex flex-column gap-3">
             {% for ed in uk_editions %}
-            <a href="{{ url_for('billing.pricing_edition', edition=ed.slug) }}" class="edition-choice">
+            <a href="{{ url_for('billing.pricing_edition', edition=ed.slug) }}" class="edition-row">
               <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                 <div>
-                  <span class="badge {{ 'bg-primary' if ed.org_type == 'ngo' else 'bg-dark' }} mb-1">
-                    <i class="bi {{ 'bi-heart-fill' if ed.org_type == 'ngo' else 'bi-briefcase-fill' }} me-1"></i>{{ ed.sector_label }}
-                  </span>
-                  <h3 class="h5 fw-bold mb-1" style="color:#081b34;">{{ ed.short_label }}</h3>
+                  <div class="ed-kicker mb-1" style="color:var(--ed-brass);">{{ ed.sector_label }}</div>
+                  <h3 class="ed-serif h4 fw-semibold mb-0" style="color:var(--ed-obsidian);">{{ ed.short_label }}</h3>
                 </div>
                 <div class="text-end">
-                  <div class="small text-muted">From</div>
-                  <div class="ed-price">{{ ed.starter_monthly }}<span class="small fw-normal text-muted">/mo</span></div>
-                  {% if ed.starter_was %}<div class="small text-success fw-semibold"><s class="text-muted">{{ ed.starter_was }}</s> -15% Yr 1</div>{% endif %}
+                  <div class="ed-mono" style="font-size:0.70rem;color:var(--ed-ink-muted);">FROM (YEAR 1)</div>
+                  <div class="ed-price">{{ ed.starter_monthly }}<span class="small fw-normal" style="font-family:var(--ed-sans);color:var(--ed-ink-muted);">/mo</span></div>
+                  {% if ed.starter_was %}<div class="ed-mono small" style="color:var(--ed-emerald);"><s style="color:var(--ed-ink-muted);">{{ ed.starter_was }}</s> -15%</div>{% endif %}
                 </div>
               </div>
-              <p class="small text-muted mb-3">{{ ed.ideal_for }}</p>
-              <div class="d-flex justify-content-between align-items-center pt-2 border-top">
-                <span class="small text-muted">Organisation from <strong>{{ ed.org_monthly }}/mo</strong>{% if ed.org_bonus %} &middot; +{{ ed.org_bonus }} mo free annual{% endif %}</span>
-                <span class="ed-cta">View plans <i class="bi bi-arrow-right"></i></span>
+              <p class="small mb-3" style="color:var(--ed-ink-soft);">{{ ed.ideal_for }}</p>
+              <div class="d-flex justify-content-between align-items-center pt-2" style="border-top:1px solid var(--ed-rule);">
+                <span class="small" style="color:var(--ed-ink-muted);">Organisation from <strong style="color:var(--ed-obsidian);">{{ ed.org_monthly }}/mo</strong>{% if ed.org_bonus %} &middot; +{{ ed.org_bonus }} mo free annual{% endif %}</span>
+                <span class="small fw-semibold" style="color:var(--ed-obsidian);">View plans <i class="bi bi-arrow-right ms-1"></i></span>
               </div>
             </a>
             {% endfor %}
@@ -201,30 +197,35 @@
       </div>
     </div>
 
-    <!-- International / USD note + Inquiries -->
-    <div class="text-center mt-4">
-      <p class="small text-muted mb-3">
+    <div class="text-center mt-5">
+      <p class="small mb-3" style="color:var(--ed-ink-soft);">
         <i class="bi bi-globe2 me-1"></i><strong>Outside Nigeria or the UK?</strong>
         Acquiral works worldwide (from <strong>{{ usd_starter }}/mo</strong> in USD) &mdash;
-        <a href="{{ url_for('billing.pricing_edition', edition='ng-ngo', currency='USD') }}" class="fw-semibold">View USD NGO Pricing</a> &middot;
-        <a href="{{ url_for('billing.pricing_edition', edition='ng-sme', currency='USD') }}" class="fw-semibold">View USD SME Pricing</a>
+        <a href="{{ url_for('billing.pricing_edition', edition='ng-ngo', currency='USD') }}" class="fw-semibold" style="color:var(--ed-obsidian);">View USD NGO Pricing</a> &middot;
+        <a href="{{ url_for('billing.pricing_edition', edition='ng-sme', currency='USD') }}" class="fw-semibold" style="color:var(--ed-obsidian);">View USD SME Pricing</a>
       </p>
-      <div class="d-inline-flex flex-wrap justify-content-center align-items-center gap-2 px-4 py-2 rounded-pill bg-white shadow-sm" style="border:1px solid rgba(212,160,23,0.5);">
-        <i class="bi bi-envelope-fill" style="color:#B8860B;"></i>
-        <span class="small fw-semibold text-dark">Need a custom demo or inquiries?</span>
-        <a href="mailto:{{ contact_email }}" class="small fw-bold text-decoration-none" style="color:#081B34;">{{ contact_email }}</a>
+      <div class="d-inline-flex flex-wrap justify-content-center align-items-center gap-2 px-4 py-2 rounded" style="background:var(--ed-paper-bright);border:1px solid var(--ed-rule-strong);">
+        <i class="bi bi-envelope-fill" style="color:var(--ed-brass);"></i>
+        <span class="small fw-semibold">Need a custom demo or inquiries?</span>
+        <a href="mailto:{{ contact_email }}" class="small fw-bold text-decoration-none" style="color:var(--ed-obsidian);">{{ contact_email }}</a>
         <span class="text-muted">&middot;</span>
-        <a href="{{ url_for('referrals.public_landing') }}" class="small fw-bold text-decoration-none" style="color:#B8860B;"><i class="bi bi-gift-fill me-1"></i>Refer &amp; Earn Credits</a>
+        <a href="{{ url_for('referrals.public_landing') }}" class="small fw-bold text-decoration-none" style="color:var(--ed-brass);"><i class="bi bi-gift-fill me-1"></i>Refer &amp; Earn Credits</a>
       </div>
     </div>
   </main>
 
-  <footer class="app-footer text-center pb-4">
-    {{ app_name }} — a product of <a href="{{ company_url }}" target="_blank" rel="noopener">{{ company_name }}</a>
-    <div class="mt-1 small">{% include 'legal/_links.html' %}</div>
+  <footer class="ed-footer text-center py-4">
+    <div class="container small">
+      {{ app_name }} &mdash; a product of <a href="{{ company_url }}" target="_blank" rel="noopener" class="fw-semibold text-white">{{ company_name }}</a>
+      &middot; <a href="mailto:{{ contact_email }}" class="fw-semibold" style="color:var(--ed-brass-bright);">{{ contact_email }}</a>
+      <div class="mt-2">{% include 'legal/_links.html' %}</div>
+    </div>
   </footer>
 
   <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='vendor/gsap/gsap.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='vendor/gsap/ScrollTrigger.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/acquiral-motion.js', v=3) }}"></script>
   {% include '_assistant_widget.html' %}
 </body>
 </html>

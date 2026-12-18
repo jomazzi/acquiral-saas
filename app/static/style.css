@@ -6,39 +6,39 @@
    ========================================================================== */
 
 :root {
-  --navy-900: #081B34;
-  --navy-800: #0F2D52;
-  --navy-700: #163B66;
-  --navy-100: #E7ECF3;
+  --navy-900: #141518;
+  --navy-800: #1F2127;
+  --navy-700: #2C2F38;
+  --navy-100: #ECEAE4;
 
-  --gold-600: #B8860B;
-  --gold-500: #C9971F;
-  --gold-400: #D4A017;
-  --gold-100: #FBF1DA;
+  --gold-600: #8E6B10;
+  --gold-500: #DFC04B;
+  --gold-400: #F4DE76;
+  --gold-100: #FAF2CF;
 
-  --success: #187A56;
+  --success: #147855;
   --success-bg: #E5F5EE;
   --danger: #B3392E;
   --danger-bg: #FBEAE8;
-  --warning: #B8860B;
+  --warning: #8E6B10;
   /* Distinct from --gold/--warning on purpose: this marks a foreign-currency
      account specifically (e.g. the bank icon on a USD/EUR/GBP account in
      the Chart of Accounts), so it needs to read as its own signal rather
      than blend with the gold accent used everywhere else in the theme. */
   --fx-accent: #D2691E;
 
-  --ink: #16233B;
-  --muted: #5B6B85;
-  --border: #DCE2EC;
+  --ink: #16181D;
+  --muted: #5C6472;
+  --border: #DDD8CE;
   --surface: #FFFFFF;
-  --bg: #F3F5F9;
+  --bg: #F6F4EF;
 
-  --radius: 10px;
-  --shadow-sm: 0 1px 3px rgba(15, 45, 82, 0.08);
-  --shadow-md: 0 4px 14px rgba(15, 45, 82, 0.10);
+  --radius: 8px;
+  --shadow-sm: 0 2px 6px rgba(20, 21, 24, 0.06);
+  --shadow-md: 0 10px 28px rgba(20, 21, 24, 0.10);
 
-  --font-display: 'Sora', 'Segoe UI', sans-serif;
-  --font-body: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-body: 'DM Sans', 'IBM Plex Sans', 'Segoe UI', sans-serif;
 }
 
 body {
@@ -46,6 +46,10 @@ body {
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 0.95rem;
+  -webkit-font-smoothing: antialiased;
+}
+.table td, .table th, .kpi-value, .card-metric .h3, .card-metric .h4 {
+  font-variant-numeric: tabular-nums;
 }
 
 h1, h2, h3, h4, h5, h6, .navbar-brand, .brand-wordmark, .sidebar-brand, .mobile-brand {
@@ -159,19 +163,21 @@ h1, h2, h3, h4, h5, h6, .navbar-brand, .brand-wordmark, .sidebar-brand, .mobile-
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  color: rgba(255,255,255,0.75);
+  color: rgba(255,255,255,0.76);
   font-weight: 500;
   font-size: 0.92rem;
-  padding: 0.55rem 0.7rem;
+  padding: 0.56rem 0.75rem;
   border-radius: 8px;
   text-decoration: none;
   margin-bottom: 0.15rem;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
 }
 .side-link i:first-child { font-size: 1.05rem; width: 1.2rem; text-align: center; }
 .side-link span { flex: 1 1 auto; }
 .side-link:hover {
-  color: #fff;
-  background: rgba(255,255,255,0.06);
+  color: var(--gold-400);
+  background: rgba(255,255,255,0.07);
+  transform: translateX(2px);
 }
 .side-link.active {
   color: var(--navy-900);
@@ -188,13 +194,14 @@ h1, h2, h3, h4, h5, h6, .navbar-brand, .brand-wordmark, .sidebar-brand, .mobile-
 
 .side-sublink {
   display: block;
-  color: rgba(255,255,255,0.65);
+  color: rgba(255,255,255,0.68);
   font-size: 0.87rem;
   padding: 0.45rem 0.7rem 0.45rem 2.4rem;
   border-radius: 8px;
   text-decoration: none;
+  transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
 }
-.side-sublink:hover { color: #fff; background: rgba(255,255,255,0.06); }
+.side-sublink:hover { color: var(--gold-400); background: rgba(255,255,255,0.06); transform: translateX(2px); }
 .side-sublink.active { color: var(--gold-400); font-weight: 600; }
 
 .sidebar-user {
@@ -232,6 +239,12 @@ h1, h2, h3, h4, h5, h6, .navbar-brand, .brand-wordmark, .sidebar-brand, .mobile-
   border-radius: var(--radius);
   box-shadow: var(--shadow-sm);
   background: var(--surface);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.card-metric:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+  border-color: rgba(142, 107, 16, 0.35);
 }
 .card-metric h6 {
   font-family: var(--font-display);

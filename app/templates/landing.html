@@ -3,941 +3,108 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ app_name }} — Fund Accounting, Fixed Assets &amp; NGO Payroll (Nigeria &amp; UK)</title>
-  <meta name="description" content="Enterprise fund accounting, fixed asset governance, and statutory NGO payroll for Nigeria (Nigeria Tax Act 2025) and the United Kingdom (HMRC PAYE 2026/27).">
+  <title>{{ app_name }} — Fund Accounting, Fixed Assets, Payroll &amp; Word Reports (Nigeria &amp; UK)</title>
+  <meta name="description" content="Enterprise cloud accounting, restricted fund governance, statutory payroll (Nigeria Tax Act 2025 &amp; UK HMRC PAYE 2026/27), and editable Word (.docx) financial &amp; narrative reports for NGOs and SMEs.">
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png', v=2) }}">
   <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico', v=2) }}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Sora:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
-  <!-- Vendor Stylesheets -->
-  <link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
-  <!-- CDN fallbacks for robust loading -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" onerror="this.onerror=null;">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" onerror="this.onerror=null;">
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-
-  <style>
-    :root {
-      --navy-950: #060d1d;
-      --navy-900: #0a1428;
-      --navy-850: #0f1c38;
-      --navy-800: #14254b;
-      --navy-700: #1d3568;
-      --navy-600: #294784;
-      --navy-100: #eef3fc;
-      --navy-50:  #f6f9fe;
-      --gold-500: #d4a017;
-      --gold-400: #e6b229;
-      --gold-300: #f6c855;
-      --gold-100: #fef7e0;
-      --gold-50:  #fffdf5;
-      --emerald-500: #10b981;
-      --emerald-100: #d1fae5;
-      --slate-900: #0f172a;
-      --slate-800: #1e293b;
-      --slate-700: #334155;
-      --slate-600: #475569;
-      --slate-500: #64748b;
-      --slate-400: #94a3b8;
-      --slate-200: #e2e8f0;
-      --slate-100: #f1f5f9;
-      --slate-50:  #f8fafc;
-      --border: #e2e8f0;
-      --card-shadow: 0 10px 30px -5px rgba(10, 20, 40, 0.06), 0 4px 6px -2px rgba(10, 20, 40, 0.03);
-      --card-shadow-hover: 0 20px 40px -10px rgba(10, 20, 40, 0.12), 0 8px 12px -3px rgba(10, 20, 40, 0.06);
-      --font-display: 'Sora', 'Plus Jakarta Sans', sans-serif;
-      --font-body: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    }
-
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
-
-    body {
-      font-family: var(--font-body);
-      color: var(--slate-800);
-      background-color: #ffffff;
-      overflow-x: hidden;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    h1, h2, h3, h4, h5, h6 {
-      font-family: var(--font-display);
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-
-    /* Buttons */
-    .btn-gold {
-      background: linear-gradient(135deg, var(--gold-400) 0%, var(--gold-500) 100%);
-      color: #0b1426 !important;
-      font-weight: 600;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      border-radius: 999px;
-      padding: 0.65rem 1.6rem;
-      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
-      box-shadow: 0 4px 14px rgba(212, 160, 23, 0.35);
-    }
-    .btn-gold:hover {
-      background: linear-gradient(135deg, #f0be3a 0%, #db9f10 100%);
-      transform: translateY(-2px);
-      box-shadow: 0 8px 22px rgba(212, 160, 23, 0.45);
-      color: #050b17 !important;
-    }
-    .btn-gold:active {
-      transform: translateY(0);
-    }
-
-    .btn-outline-white {
-      color: #ffffff !important;
-      border: 1.5px solid rgba(255, 255, 255, 0.35);
-      background: rgba(255, 255, 255, 0.06);
-      backdrop-filter: blur(8px);
-      border-radius: 999px;
-      padding: 0.65rem 1.6rem;
-      font-weight: 600;
-      transition: all 0.25s ease;
-    }
-    .btn-outline-white:hover {
-      background: rgba(255, 255, 255, 0.15);
-      border-color: rgba(255, 255, 255, 0.7);
-      transform: translateY(-2px);
-      color: #ffffff !important;
-    }
-
-    .btn-pill-sm {
-      padding: 0.45rem 1.15rem;
-      font-size: 0.88rem;
-    }
-
-    /* Top Navigation */
-    .nav-wrapper {
-      position: relative;
-      z-index: 50;
-      padding-top: 1.25rem;
-      padding-bottom: 1.25rem;
-    }
-    .brand-mark {
-      height: 36px;
-      width: auto;
-      object-fit: contain;
-    }
-    .brand-text {
-      font-family: var(--font-display);
-      font-weight: 800;
-      font-size: 1.35rem;
-      letter-spacing: -0.03em;
-      color: #ffffff;
-    }
-    .nav-links-center a {
-      color: rgba(255, 255, 255, 0.82);
-      text-decoration: none;
-      font-weight: 500;
-      font-size: 0.95rem;
-      padding: 0.5rem 0.9rem;
-      border-radius: 8px;
-      transition: all 0.2s ease;
-    }
-    .nav-links-center a:hover {
-      color: #ffffff;
-      background: rgba(255, 255, 255, 0.08);
-    }
-
-    /* HERO SECTION WITH USER ATTACHED IMAGE AS COVER & SLEEK OVERLAY */
-    .hero-outer-container {
-      position: relative;
-      background-color: var(--navy-950);
-      background-image: 
-        linear-gradient(135deg, rgba(6, 13, 29, 0.92) 0%, rgba(10, 20, 40, 0.88) 50%, rgba(15, 28, 56, 0.84) 100%),
-        url("{{ url_for('static', filename='hero.jpg') }}");
-      background-size: cover;
-      background-position: center center;
-      background-repeat: no-repeat;
-      overflow: hidden;
-      color: #ffffff;
-    }
-
-    .hero-bg-glow-1 {
-      position: absolute;
-      top: 5%;
-      left: 5%;
-      width: 550px;
-      height: 550px;
-      background: radial-gradient(circle, rgba(212, 160, 23, 0.15) 0%, transparent 70%);
-      pointer-events: none;
-      z-index: 2;
-    }
-    .hero-bg-glow-2 {
-      position: absolute;
-      top: 20%;
-      right: 10%;
-      width: 650px;
-      height: 650px;
-      background: radial-gradient(circle, rgba(41, 71, 132, 0.45) 0%, transparent 70%);
-      pointer-events: none;
-      z-index: 2;
-    }
-
-    .hero-content-wrapper {
-      position: relative;
-      z-index: 10;
-      padding-top: 1.5rem;
-      padding-bottom: 7.5rem;
-    }
-
-    /* Smooth sweeping convex wave divider */
-    .hero-curve-separator {
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      width: 100%;
-      overflow: hidden;
-      line-height: 0;
-      z-index: 15;
-    }
-    .hero-curve-separator svg {
-      position: relative;
-      display: block;
-      width: calc(100% + 1.3px);
-      height: 70px;
-    }
-    .hero-curve-separator .shape-fill {
-      fill: #ffffff;
-    }
-
-    .hero-badge-group {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.65rem;
-      margin-bottom: 1.5rem;
-    }
-    .hero-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.55rem;
-      background: rgba(212, 160, 23, 0.12);
-      color: var(--gold-300);
-      border: 1px solid rgba(212, 160, 23, 0.35);
-      padding: 0.4rem 1rem;
-      border-radius: 999px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      letter-spacing: 0.01em;
-      backdrop-filter: blur(8px);
-    }
-    .hero-badge-intl {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.55rem;
-      background: rgba(59, 130, 246, 0.14);
-      color: #93c5fd;
-      border: 1px solid rgba(59, 130, 246, 0.35);
-      padding: 0.4rem 1rem;
-      border-radius: 999px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      letter-spacing: 0.01em;
-      backdrop-filter: blur(8px);
-    }
-    .hero-badge .pulse-dot {
-      width: 7px;
-      height: 7px;
-      background-color: var(--gold-400);
-      border-radius: 50%;
-      box-shadow: 0 0 8px var(--gold-400);
-      animation: pulse 2s infinite;
-    }
-    @keyframes pulse {
-      0% { opacity: 0.4; transform: scale(0.9); }
-      50% { opacity: 1; transform: scale(1.2); }
-      100% { opacity: 0.4; transform: scale(0.9); }
-    }
-
-    .hero h1 {
-      color: #ffffff;
-      font-size: 3.15rem;
-      line-height: 1.15;
-      font-weight: 800;
-      margin-bottom: 1.35rem;
-    }
-    .hero h1 .highlight-text {
-      background: linear-gradient(135deg, #ffffff 35%, var(--gold-300) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    .hero .lead {
-      color: rgba(255, 255, 255, 0.88);
-      font-size: 1.125rem;
-      line-height: 1.65;
-      max-width: 580px;
-      font-weight: 400;
-      margin-bottom: 2.2rem;
-    }
-
-    .hero-social-proof {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.85rem;
-      margin-top: 1.85rem;
-      color: rgba(255, 255, 255, 0.7);
-      font-size: 0.84rem;
-    }
-    .hero-social-proof .stars {
-      color: var(--gold-400);
-      letter-spacing: 2px;
-      font-size: 0.88rem;
-    }
-
-    /* RIGHT HERO: LIVE INTERACTIVE SOFTWARE UI MOCKUP WINDOW */
-    .hero-ui-console {
-      background: rgba(15, 23, 42, 0.88);
-      backdrop-filter: blur(20px);
-      border: 1px solid rgba(255, 255, 255, 0.15);
-      border-radius: 24px;
-      padding: 1.5rem;
-      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08);
-      position: relative;
-    }
-    .console-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding-bottom: 1rem;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-      margin-bottom: 1.25rem;
-    }
-    .console-dots {
-      display: flex;
-      gap: 6px;
-    }
-    .console-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-    }
-    .console-dot.red { background: #ef4444; }
-    .console-dot.yellow { background: #f59e0b; }
-    .console-dot.green { background: #10b981; }
-
-    .console-badge-currency {
-      background: rgba(212, 160, 23, 0.15);
-      border: 1px solid rgba(212, 160, 23, 0.35);
-      color: var(--gold-300);
-      font-size: 0.72rem;
-      padding: 0.2rem 0.6rem;
-      border-radius: 6px;
-      font-weight: 600;
-    }
-
-    .console-grant-card {
-      background: rgba(30, 41, 59, 0.75);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 12px;
-      padding: 0.9rem 1.1rem;
-      margin-bottom: 0.75rem;
-      transition: all 0.2s ease;
-    }
-    .console-grant-card:hover {
-      background: rgba(30, 41, 59, 0.95);
-      border-color: rgba(212, 160, 23, 0.4);
-    }
-    .grant-title {
-      font-size: 0.88rem;
-      font-weight: 700;
-      color: #ffffff;
-      margin-bottom: 0.15rem;
-    }
-    .grant-meta {
-      font-size: 0.75rem;
-      color: var(--slate-400);
-    }
-    .grant-amount {
-      font-size: 0.95rem;
-      font-weight: 800;
-      color: var(--gold-400);
-      text-align: right;
-    }
-    .grant-status {
-      font-size: 0.7rem;
-      color: var(--emerald-500);
-      text-align: right;
-      font-weight: 600;
-    }
-
-    .grant-progress {
-      height: 5px;
-      background: rgba(255, 255, 255, 0.1);
-      border-radius: 999px;
-      overflow: hidden;
-      margin-top: 0.5rem;
-    }
-    .grant-progress-bar {
-      height: 100%;
-      border-radius: 999px;
-      background: linear-gradient(90deg, #3b82f6, var(--emerald-500));
-    }
-
-    .console-payroll-banner {
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(6, 95, 70, 0.18) 100%);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      border-radius: 12px;
-      padding: 0.85rem 1.1rem;
-      margin-top: 1rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    /* Floating Widget 1: Top Right Circular Stat */
-    .floating-badge-top {
-      position: absolute;
-      top: -20px;
-      right: 18px;
-      background: rgba(255, 255, 255, 0.96);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.8);
-      border-radius: 999px;
-      padding: 0.5rem 1rem 0.5rem 0.65rem;
-      display: flex;
-      align-items: center;
-      gap: 0.65rem;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
-      z-index: 20;
-      animation: floatSlow 6s ease-in-out infinite;
-    }
-    .floating-badge-top .icon-circle {
-      width: 34px;
-      height: 34px;
-      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #fff;
-      font-size: 0.95rem;
-    }
-    .floating-badge-top .badge-text {
-      font-size: 1.6rem;
-      font-weight: 700;
-      color: var(--slate-900);
-      line-height: 1.2;
-    }
-    .floating-badge-top .badge-sub {
-      font-size: 1.0rem;
-      color: var(--slate-500);
-      font-weight: 500;
-    }
-
-    /* Floating Widget 2: Bottom Left African Tax Pill */
-    .floating-badge-left {
-      position: absolute;
-      bottom: -24px;
-      left: -20px;
-      background: rgba(10, 20, 40, 0.95);
-      backdrop-filter: blur(14px);
-      border: 1px solid rgba(212, 160, 23, 0.4);
-      border-radius: 16px;
-      padding: 0.8rem 1.15rem;
-      color: #ffffff;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
-      z-index: 22;
-      animation: floatReverse 7s ease-in-out infinite;
-      max-width: 290px;
-    }
-    .floating-badge-left .tax-head {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--gold-300);
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-      margin-bottom: 0.25rem;
-    }
-    .floating-badge-left .tax-sub {
-      font-size: 0.72rem;
-      color: rgba(255, 255, 255, 0.8);
-      line-height: 1.35;
-      margin: 0;
-    }
-
-    @keyframes floatSlow {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(-8px); }
-    }
-    @keyframes floatReverse {
-      0%, 100% { transform: translateY(0px); }
-      50% { transform: translateY(8px); }
-    }
-
-    /* 4 TRUST PILLARS BAR */
-    .trust-pillars-section {
-      position: relative;
-      z-index: 25;
-      margin-top: 2rem;
-      margin-bottom: 4.5rem;
-    }
-    .trust-card-pill {
-      background: #ffffff;
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 1.35rem 1.4rem;
-      display: flex;
-      align-items: center;
-      gap: 1rem;
-      box-shadow: var(--card-shadow);
-      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-      height: 100%;
-    }
-    .trust-card-pill:hover {
-      transform: translateY(-4px);
-      box-shadow: var(--card-shadow-hover);
-      border-color: #cbd5e1;
-    }
-    .trust-pill-icon {
-      width: 48px;
-      height: 48px;
-      border-radius: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.35rem;
-      flex-shrink: 0;
-    }
-    .trust-pill-icon.navy { background: var(--navy-100); color: var(--navy-700); }
-    .trust-pill-icon.gold { background: var(--gold-100); color: #926904; }
-    .trust-pill-icon.emerald { background: var(--emerald-100); color: #065f46; }
-    .trust-pill-icon.purple { background: #f3e8ff; color: #7e22ce; }
-
-    .trust-card-pill h6 {
-      font-size: 0.95rem;
-      font-weight: 700;
-      margin-bottom: 0.2rem;
-      color: var(--slate-900);
-    }
-    .trust-card-pill p {
-      font-size: 0.82rem;
-      color: var(--slate-500);
-      margin: 0;
-      line-height: 1.4;
-    }
-
-    /* Section Styling */
-    .section-spacing {
-      padding: 5rem 0;
-    }
-    .section-pill-tag {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      background: var(--navy-50);
-      color: var(--navy-700);
-      border: 1px solid #dbeafe;
-      padding: 0.3rem 0.85rem;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      margin-bottom: 1rem;
-    }
-    .section-heading {
-      font-size: 2.35rem;
-      font-weight: 800;
-      color: var(--slate-900);
-      line-height: 1.22;
-      margin-bottom: 1rem;
-    }
-    .section-subtitle {
-      font-size: 1.1rem;
-      color: var(--slate-600);
-      max-width: 680px;
-      margin: 0 auto;
-      line-height: 1.6;
-    }
-
-    /* INTERACTIVE TABBED TOUR SECTION */
-    .tour-nav-tabs {
-      display: flex;
-      justify-content: center;
-      gap: 0.5rem;
-      margin-bottom: 2rem;
-      flex-wrap: wrap;
-      border-bottom: none;
-    }
-    .tour-nav-btn {
-      background: #f1f5f9;
-      color: var(--slate-700);
-      border: 1px solid var(--slate-200);
-      border-radius: 999px;
-      padding: 0.6rem 1.4rem;
-      font-weight: 600;
-      font-size: 0.9rem;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-    .tour-nav-btn.active, .tour-nav-btn:hover {
-      background: var(--navy-900);
-      color: #ffffff;
-      border-color: var(--navy-900);
-      box-shadow: 0 4px 12px rgba(10, 20, 40, 0.2);
-    }
-    .tour-preview-card {
-      background: #0f172a;
-      border: 1px solid #334155;
-      border-radius: 20px;
-      padding: 2rem;
-      color: #f8fafc;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
-    }
-
-    /* COMPREHENSIVE 8-CARD BENTO GRID */
-    .bento-card {
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 2.25rem 2rem;
-      height: 100%;
-      background: #ffffff;
-      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-      position: relative;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-    .bento-card::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 4px;
-      background: transparent;
-      transition: background 0.3s ease;
-    }
-    .bento-card:hover {
-      transform: translateY(-6px);
-      box-shadow: var(--card-shadow-hover);
-      border-color: #cbd5e1;
-    }
-    .bento-card:hover::before {
-      background: linear-gradient(90deg, var(--gold-400), var(--navy-700));
-    }
-    .bento-icon-wrapper {
-      width: 56px;
-      height: 56px;
-      border-radius: 16px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.55rem;
-      margin-bottom: 1.35rem;
-      transition: transform 0.3s ease;
-    }
-    .bento-card:hover .bento-icon-wrapper {
-      transform: scale(1.08);
-    }
-    .icon-blue { background: #eff6ff; color: #1d4ed8; }
-    .icon-amber { background: #fef3c7; color: #b45309; }
-    .icon-emerald { background: #d1fae5; color: #047857; }
-    .icon-purple { background: #f3e8ff; color: #7e22ce; }
-    .icon-indigo { background: #e0e7ff; color: #4338ca; }
-    .icon-cyan { background: #cffafe; color: #0e7490; }
-    .icon-rose { background: #ffe4e6; color: #e11d48; }
-    .icon-teal { background: #ccfbf1; color: #0f766e; }
-
-    .bento-card h5 {
-      font-size: 1.22rem;
-      font-weight: 700;
-      color: var(--slate-900);
-      margin-bottom: 0.75rem;
-    }
-    .bento-card p {
-      color: var(--slate-600);
-      font-size: 0.93rem;
-      line-height: 1.6;
-      margin-bottom: 1.25rem;
-      flex-grow: 1;
-    }
-    .bento-tag-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem;
-      margin-top: auto;
-    }
-    .bento-mini-tag {
-      font-size: 0.73rem;
-      font-weight: 600;
-      color: var(--slate-600);
-      background: var(--slate-100);
-      padding: 0.2rem 0.6rem;
-      border-radius: 999px;
-    }
-
-    /* COMPARISON TABLE SECTION */
-    .compare-table-card {
-      background: #ffffff;
-      border: 1px solid var(--border);
-      border-radius: 24px;
-      overflow: hidden;
-      box-shadow: var(--card-shadow);
-      padding: 2.5rem;
-    }
-    .compare-table th {
-      font-family: var(--font-display);
-      font-size: 0.95rem;
-      color: var(--slate-900);
-      border-bottom: 2px solid var(--slate-200);
-      padding: 1rem;
-    }
-    .compare-table td {
-      padding: 1rem;
-      font-size: 0.92rem;
-      color: var(--slate-700);
-      border-bottom: 1px solid var(--slate-100);
-      vertical-align: middle;
-    }
-    .compare-highlight {
-      background: rgba(212, 160, 23, 0.05);
-      font-weight: 600;
-      color: var(--navy-900) !important;
-    }
-
-    /* STATS & IMPACT BAND */
-    .stats-band {
-      background: var(--navy-900);
-      color: #ffffff;
-      border-radius: 24px;
-      padding: 3.5rem 2rem;
-      position: relative;
-      overflow: hidden;
-      box-shadow: 0 25px 50px -12px rgba(10, 20, 40, 0.4);
-    }
-    .stats-band::before {
-      content: '';
-      position: absolute;
-      top: -50%;
-      right: -20%;
-      width: 500px;
-      height: 500px;
-      background: radial-gradient(circle, rgba(212, 160, 23, 0.15) 0%, transparent 70%);
-      pointer-events: none;
-    }
-    .stat-number {
-      font-family: var(--font-display);
-      font-size: 2.75rem;
-      font-weight: 800;
-      color: var(--gold-400);
-      letter-spacing: -0.03em;
-      line-height: 1.1;
-      margin-bottom: 0.35rem;
-    }
-    .stat-label {
-      font-size: 0.92rem;
-      color: rgba(255, 255, 255, 0.85);
-      font-weight: 500;
-    }
-
-    /* Call To Action Band */
-    .cta-band {
-      background: radial-gradient(circle at 80% 20%, #1e3a6d 0%, var(--navy-950) 75%);
-      color: #ffffff;
-      border-radius: 28px;
-      padding: 4.5rem 3rem;
-      text-align: center;
-      position: relative;
-      overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 30px 60px -15px rgba(6, 13, 29, 0.5);
-    }
-    .cta-band .cta-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      background: rgba(212, 160, 23, 0.15);
-      border: 1px solid rgba(212, 160, 23, 0.35);
-      color: var(--gold-300);
-      padding: 0.35rem 0.9rem;
-      border-radius: 999px;
-      font-size: 0.82rem;
-      font-weight: 600;
-      margin-bottom: 1.25rem;
-    }
-    .cta-band h3 {
-      font-size: 2.6rem;
-      font-weight: 800;
-      color: #ffffff;
-      margin-bottom: 1rem;
-      line-height: 1.2;
-    }
-    .cta-band p.cta-desc {
-      color: rgba(255, 255, 255, 0.82);
-      font-size: 1.15rem;
-      max-width: 640px;
-      margin: 0 auto 2.25rem;
-      line-height: 1.6;
-    }
-
-    /* Footer */
-    .app-footer {
-      background: #ffffff;
-      border-top: 1px solid var(--border);
-      padding: 4.5rem 0 2.5rem;
-      color: var(--slate-600);
-      font-size: 0.92rem;
-    }
-    .footer-brand-title {
-      font-family: var(--font-display);
-      font-weight: 800;
-      font-size: 1.25rem;
-      color: var(--slate-900);
-    }
-    .footer-links a {
-      color: var(--slate-600);
-      text-decoration: none;
-      transition: color 0.2s ease;
-    }
-    .footer-links a:hover {
-      color: var(--navy-800);
-    }
-
-    /* Responsive adjustments */
-    .nav-solutions-dropdown .dropdown-toggle {
-      color: rgba(255, 255, 255, 0.82);
-      text-decoration: none;
-      font-size: 0.9rem;
-      font-weight: 500;
-      padding: 0.45rem 0.85rem;
-      border-radius: 8px;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.3rem;
-      transition: all 0.2s ease;
-    }
-    .nav-solutions-dropdown .dropdown-toggle:hover,
-    .nav-solutions-dropdown .dropdown-toggle.show {
-      color: #ffffff;
-      background: rgba(255, 255, 255, 0.1);
-    }
-    .nav-solutions-menu {
-      background: rgba(11, 27, 52, 0.97);
-      backdrop-filter: blur(16px);
-      border: 1px solid rgba(212, 160, 23, 0.35);
-      border-radius: 14px;
-      padding: 0.5rem;
-      min-width: 245px;
-      box-shadow: 0 20px 48px rgba(5, 13, 28, 0.55);
-      margin-top: 0.5rem !important;
-    }
-    .nav-solutions-menu .dropdown-item {
-      color: #e2e8f0;
-      border-radius: 9px;
-      padding: 0.58rem 0.85rem;
-      transition: background 0.15s ease, color 0.15s ease;
-    }
-    .nav-solutions-menu .dropdown-item:hover {
-      background: rgba(212, 160, 23, 0.18);
-      color: #fde047;
-    }
-    @media (max-width: 991.98px) {
-      .hero h1 { font-size: 2.3rem; }
-      .hero-content-wrapper { padding-bottom: 5rem; }
-      .hero-visual-col { margin-top: 3.5rem; }
-      .floating-badge-left { left: 0; bottom: -15px; }
-      .trust-pillars-section { margin-top: 2rem; }
-      .cta-band { padding: 3rem 1.5rem; }
-      .cta-band h3 { font-size: 2rem; }
-      .compare-table-card { padding: 1.5rem; overflow-x: auto; }
-    }
-  </style>
+  <link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/editorial.css', v=3) }}" rel="stylesheet">
 </head>
-<body>
+<body class="ed-body">
+  <a href="#main-content" class="ed-skip-link">Skip to main content</a>
+  <div class="ed-progress-bar" aria-hidden="true"></div>
 
-  <!-- HERO SECTION WITH DESK IMAGE COVER & DYNAMIC CONSOLE -->
-  <div class="hero-outer-container">
-    <div class="hero-bg-glow-1"></div>
-    <div class="hero-bg-glow-2"></div>
+  <!-- Top Announcement Strip -->
+  <div class="ed-announce-bar">
+    <strong>Special Offer:</strong> 15% off your first year on all plans &amp; +2 free months on Organisation annual.
+    <a href="{{ url_for('auth.signup') }}">Start your 14-day free trial today &rarr;</a>
+  </div>
 
-    <div class="container hero-content-wrapper">
-      <!-- Top Navigation -->
-      <header>
-        <nav class="nav-wrapper d-flex justify-content-between align-items-center mb-4">
-          <a href="{{ url_for('landing') }}" class="d-flex align-items-center gap-2 text-decoration-none">
-            <img src="{{ url_for('static', filename='logo-full-white.png', v=3) }}" alt="{{ app_name }}" style="height:44px;width:auto;display:block;">
-          </a>
+  <!-- ===================================================================
+       FULL-BLEED SEMI-OPAQUE PARALLAX HERO
+       Close-up desk photography (files, calculator & laptop) — no form
+       =================================================================== -->
+  <section class="ed-parallax-hero">
+    <div class="ed-parallax-bg" data-parallax="16"
+         style="background-image: url('{{ url_for('static', filename='images/hero-desk.jpg', v=1) }}');"
+         aria-hidden="true"></div>
+    <div class="ed-parallax-veil" aria-hidden="true"></div>
 
-          <!-- Center Navigation Links -->
-          <div class="nav-links-center d-none d-lg-flex align-items-center gap-1">
-            <div class="dropdown nav-solutions-dropdown">
-              <a href="#" class="dropdown-toggle" id="solutionsDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                Solutions
-              </a>
-              <ul class="dropdown-menu nav-solutions-menu" aria-labelledby="solutionsDropdown">
+    <header class="ed-header">
+      <div class="container">
+        <nav class="ed-nav" aria-label="Primary navigation">
+          <div class="d-flex align-items-center gap-3">
+            <a href="{{ url_for('landing') }}" class="d-inline-flex align-items-center text-decoration-none">
+              <img src="{{ url_for('static', filename='logo-full-white.png', v=3) }}" alt="{{ app_name }}" style="height:40px;width:auto;display:block;">
+            </a>
+            <span class="ed-byline-pill d-none d-sm-inline-flex">By {{ company_name }}</span>
+          </div>
+
+          <div class="ed-nav-links d-none d-lg-flex">
+            <div class="dropdown">
+              <a href="#" class="ed-nav-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Solutions</a>
+              <ul class="dropdown-menu ed-dropdown-menu">
                 <li>
                   <a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='ngn-ngo') }}">
                     <div class="fw-semibold">NGN NGO</div>
-                    <div style="font-size:0.74rem;opacity:0.78;">Nigeria NGO &amp; Charity (NGN)</div>
+                    <div style="font-size:0.74rem;opacity:0.74;">Nigeria Charity &amp; Donor Programmes (&#8358;)</div>
                   </a>
                 </li>
                 <li>
                   <a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='ngn-sme') }}">
                     <div class="fw-semibold">NGN SME</div>
-                    <div style="font-size:0.74rem;opacity:0.78;">Nigeria SME &amp; Business (NGN)</div>
+                    <div style="font-size:0.74rem;opacity:0.74;">Nigeria Business &amp; Enterprise (&#8358;)</div>
                   </a>
                 </li>
-                <li><hr class="dropdown-divider my-1" style="border-color:rgba(255,255,255,0.12);"></li>
+                <li><hr class="dropdown-divider my-1"></li>
                 <li>
                   <a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='uk-ngo') }}">
                     <div class="fw-semibold">UK NGO</div>
-                    <div style="font-size:0.74rem;opacity:0.78;">United Kingdom Charity &amp; NGO (GBP)</div>
+                    <div style="font-size:0.74rem;opacity:0.74;">United Kingdom Charity &amp; CIO (&pound;)</div>
                   </a>
                 </li>
                 <li>
                   <a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='uk-sme') }}">
                     <div class="fw-semibold">UK SME</div>
-                    <div style="font-size:0.74rem;opacity:0.78;">United Kingdom SME &amp; Business (GBP)</div>
+                    <div style="font-size:0.74rem;opacity:0.74;">United Kingdom Limited Company (&pound;)</div>
                   </a>
                 </li>
               </ul>
             </div>
-            <a href="#features">Capabilities</a>
-            <a href="#fund-accounting">Fund Accounting</a>
-            <a href="#payroll">Payroll (Nigeria &amp; UK PAYE)</a>
-            <a href="#fixed-assets">Fixed Assets</a>
-            <div class="dropdown nav-solutions-dropdown">
-              <a href="#" class="dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Pricing</a>
-              <ul class="dropdown-menu nav-solutions-menu">
+
+            <div class="dropdown">
+              <a href="#" class="ed-nav-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Pricing</a>
+              <ul class="dropdown-menu ed-dropdown-menu">
                 <li>
                   <a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='ng-ngo') }}">
                     <div class="fw-semibold">Nigeria NGO (&#8358;)</div>
-                    <div style="font-size:0.74rem;opacity:0.78;">Naira pricing for NGOs &amp; Charities</div>
+                    <div style="font-size:0.74rem;opacity:0.74;">Naira plans for NGOs &amp; Charities</div>
                   </a>
                 </li>
                 <li>
                   <a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='ng-sme') }}">
                     <div class="fw-semibold">Nigeria SME (&#8358;)</div>
-                    <div style="font-size:0.74rem;opacity:0.78;">Naira pricing for Businesses &amp; SMEs</div>
+                    <div style="font-size:0.74rem;opacity:0.74;">Naira plans for SMEs &amp; Businesses</div>
                   </a>
                 </li>
-                <li><hr class="dropdown-divider my-1" style="border-color:rgba(255,255,255,0.12);"></li>
+                <li><hr class="dropdown-divider my-1"></li>
                 <li>
                   <a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='uk-ngo') }}">
                     <div class="fw-semibold">UK NGO (&pound;)</div>
-                    <div style="font-size:0.74rem;opacity:0.78;">GBP pricing for UK Charities &amp; NGOs</div>
+                    <div style="font-size:0.74rem;opacity:0.74;">Pound Sterling plans for UK Charities</div>
                   </a>
                 </li>
                 <li>
                   <a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='uk-sme') }}">
                     <div class="fw-semibold">UK SME (&pound;)</div>
-                    <div style="font-size:0.74rem;opacity:0.78;">GBP pricing for UK SMEs &amp; Companies</div>
+                    <div style="font-size:0.74rem;opacity:0.74;">Pound Sterling plans for UK SMEs</div>
                   </a>
                 </li>
-                <li><hr class="dropdown-divider my-1" style="border-color:rgba(255,255,255,0.12);"></li>
+                <li><hr class="dropdown-divider my-1"></li>
                 <li>
                   <a class="dropdown-item" href="{{ url_for('billing.pricing', all=1) }}">
                     <div class="fw-semibold"><i class="bi bi-grid me-1"></i>Compare All Editions</div>
@@ -945,775 +112,611 @@
                 </li>
               </ul>
             </div>
+
+            <a href="#capabilities" class="ed-nav-link">Capabilities</a>
+            <a href="#compare" class="ed-nav-link">Why Acquiral</a>
+            <a href="{{ url_for('referrals.public_landing') }}" class="ed-nav-link">Refer &amp; Earn</a>
           </div>
 
-          <!-- Right Action Buttons -->
-          <div class="d-flex gap-2 align-items-center">
-            <div class="dropdown nav-solutions-dropdown d-lg-none">
-              <a href="#" class="btn btn-outline-white btn-pill-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Solutions</a>
-              <ul class="dropdown-menu dropdown-menu-end nav-solutions-menu">
-                <li><a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='ngn-ngo') }}"><strong>NGN NGO</strong></a></li>
-                <li><a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='ngn-sme') }}"><strong>NGN SME</strong></a></li>
-                <li><a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='uk-ngo') }}"><strong>UK NGO</strong></a></li>
-                <li><a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='uk-sme') }}"><strong>UK SME</strong></a></li>
+          <div class="d-flex align-items-center gap-2">
+            <div class="dropdown d-lg-none">
+              <button type="button" class="ed-btn-ghost ed-btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Menu</button>
+              <ul class="dropdown-menu dropdown-menu-end ed-dropdown-menu">
+                <li><h6 class="dropdown-header text-warning small">Pricing Editions</h6></li>
+                <li><a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='ng-ngo') }}">Nigeria NGO (&#8358;)</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='ng-sme') }}">Nigeria SME (&#8358;)</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='uk-ngo') }}">UK NGO (&pound;)</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='uk-sme') }}">UK SME (&pound;)</a></li>
+                <li><hr class="dropdown-divider my-1"></li>
+                <li><h6 class="dropdown-header text-warning small">Solutions</h6></li>
+                <li><a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='ngn-ngo') }}">NGN NGO Solution</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='ngn-sme') }}">NGN SME Solution</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='uk-ngo') }}">UK NGO Solution</a></li>
+                <li><a class="dropdown-item" href="{{ url_for('billing.solution_detail', slug='uk-sme') }}">UK SME Solution</a></li>
+                <li><hr class="dropdown-divider my-1"></li>
+                <li><a class="dropdown-item" href="{{ url_for('referrals.public_landing') }}">Refer &amp; Earn</a></li>
               </ul>
             </div>
-            <div class="dropdown nav-solutions-dropdown d-lg-none">
-              <a href="#" class="btn btn-outline-white btn-pill-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Pricing</a>
-              <ul class="dropdown-menu dropdown-menu-end nav-solutions-menu">
-                <li><a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='ng-ngo') }}"><strong>Nigeria NGO (&#8358;)</strong></a></li>
-                <li><a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='ng-sme') }}"><strong>Nigeria SME (&#8358;)</strong></a></li>
-                <li><a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='uk-ngo') }}"><strong>UK NGO (&pound;)</strong></a></li>
-                <li><a class="dropdown-item" href="{{ url_for('billing.pricing_edition', edition='uk-sme') }}"><strong>UK SME (&pound;)</strong></a></li>
-              </ul>
-            </div>
-            <a href="{{ url_for('auth.login') }}" class="btn btn-outline-white btn-pill-sm">Log in</a>
-            <a href="{{ url_for('auth.signup') }}" class="btn btn-gold btn-pill-sm">Start free trial</a>
+            <a href="{{ url_for('auth.login') }}" class="ed-btn-ghost ed-btn-sm">Log in</a>
+            <a href="{{ url_for('auth.signup') }}" class="ed-btn-primary ed-btn-sm">Start free trial</a>
           </div>
         </nav>
-      </header>
+      </div>
+    </header>
 
-      <!-- Main Hero Content -->
-      <div class="row align-items-center pt-3 pb-4">
-        <!-- Left Column: Copy & Internationalized Positioning -->
-        <div class="col-lg-6 hero-text-col">
-          <div class="hero-badge-group">
-            <div class="hero-badge">
-              <span class="pulse-dot"></span>
-              <span>Nigeria Tax Act 2025 &amp; UK HMRC PAYE (2026/27)</span>
-            </div>
-            <div class="hero-badge-intl">
-              <i class="bi bi-globe2"></i>
-              <span>Multi-Jurisdiction NGOs (NGN &amp; GBP)</span>
+    <div class="ed-hero-body">
+      <div class="container">
+        <div style="max-width:680px;">
+          <h1 class="ed-hero-headline">
+            <span class="ed-line-mask"><span class="ed-hero-line-sans">Clearer accounting.</span></span>
+            <span class="ed-line-mask"><span class="ed-hero-line-serif">Built with Acquiral.</span></span>
+          </h1>
+
+          <p class="ed-hero-sub" data-hero-reveal>
+            The cloud accounting, statutory payroll, and editable Word (<code>.docx</code>) reporting platform
+            purpose-built for <strong>NGOs &amp; SMEs</strong> in Nigeria (NGN) and the United Kingdom (GBP).
+          </p>
+
+          <div class="d-flex flex-wrap align-items-center gap-3" data-hero-reveal>
+            <a href="{{ url_for('auth.signup') }}" class="ed-btn-primary">
+              <span>Start free trial</span>
+              <i class="bi bi-arrow-right"></i>
+            </a>
+            <a href="{{ url_for('billing.pricing') }}" class="ed-btn-ghost">
+              <span>Choose Your Pricing</span>
+            </a>
+            <a href="{{ url_for('try_demo') }}" class="ed-nav-link px-2" style="color:var(--ed-brass-bright);">
+              Live demo &rarr;
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ed-hero-strip">
+      <div class="container">
+        <div class="ed-hero-strip-grid">
+          <div class="ed-hero-strip-cell">
+            <span class="ed-hero-strip-num">01 / STATUTORY</span>
+            <span class="ed-hero-strip-title">Nigeria NTA 2025 &amp; UK HMRC</span>
+            <span class="ed-hero-strip-sub">Automated PAYE, NI, Pension, NHF &amp; P32</span>
+          </div>
+          <div class="ed-hero-strip-cell">
+            <span class="ed-hero-strip-num">02 / WORD REPORTS</span>
+            <span class="ed-hero-strip-title">Financial &amp; Narrative (.docx)</span>
+            <span class="ed-hero-strip-sub">Editable donor, trustees' &amp; board packs</span>
+          </div>
+          <div class="ed-hero-strip-cell">
+            <span class="ed-hero-strip-num">03 / GOVERNANCE</span>
+            <span class="ed-hero-strip-title">SHA-256 Audit Trail</span>
+            <span class="ed-hero-strip-sub">Period Locks &amp; Read-Only Auditor role</span>
+          </div>
+          <div class="ed-hero-strip-cell">
+            <span class="ed-hero-strip-num">04 / FLEXIBLE</span>
+            <span class="ed-hero-strip-title">Cloud or Local Office LAN</span>
+            <span class="ed-hero-strip-sub">Custom logo, colour theme &amp; backups</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main id="main-content">
+    <!-- ===================================================================
+         EDITORIAL MANIFESTO — Warm Archival Paper
+         =================================================================== -->
+    <section class="ed-paper-zone ed-section" id="features">
+      <div class="container">
+        <div class="ed-manifesto-grid">
+          <div data-ed-reveal>
+            <div class="ed-kicker" style="color:var(--ed-brass);">PURPOSE-BUILT FOR ACCOUNTABILITY</div>
+            <h2 class="ed-pullquote">
+              Generic spreadsheets break the moment an <em>auditor</em> or <em>board director</em> asks where every coin went.
+            </h2>
+            <p class="mb-4" style="color:var(--ed-ink-soft);max-width:54ch;">
+              Most accounting tools force charities into fragile workarounds and leave African and British finance teams
+              reformatting spreadsheets into Word for days before every quarterly deadline. Acquiral was architected from
+              the ledger up for institutional clarity &mdash; whether you steward restricted grants or run a growing SME.
+            </p>
+
+            <div class="ed-rule-list" data-ed-stagger>
+              <div class="ed-rule-item" id="fund-accounting" data-ed-item>
+                <div class="ed-mono small fw-semibold" style="color:var(--ed-brass);">01</div>
+                <div>
+                  <h3>Ring-Fenced Fund &amp; Job Accounting</h3>
+                  <p>Separate restricted donor grants by Funder and Project in NGO mode &mdash; or work in SME mode with commercial Jobs, Cost Centres, Quotes, and branded Invoices.</p>
+                </div>
+              </div>
+              <div class="ed-rule-item" id="narrative-reports" data-ed-item>
+                <div class="ed-mono small fw-semibold" style="color:var(--ed-brass);">02</div>
+                <div>
+                  <h3>Financial &amp; Narrative Report Studio (.docx)</h3>
+                  <p>Organisation plan: combine ledger-verified P&amp;L, Budget vs. Actual, Balance Sheet, and Cash Flow with AI-assisted commentary &mdash; exported to editable Microsoft Word (<code>.docx</code>) with your logo.</p>
+                </div>
+              </div>
+              <div class="ed-rule-item" data-ed-item>
+                <div class="ed-mono small fw-semibold" style="color:var(--ed-brass);">03</div>
+                <div>
+                  <h3>Built for Nigeria, Britain &amp; Global Teams</h3>
+                  <p>Native NGN/USD/GBP/EUR ledgers, FIRS 7.5% VAT, UK HMRC 9-Box MTD VAT, Nigeria Tax Act 2025 PAYE, and UK HMRC 2026/27 RTI &mdash; usable worldwide by any organisation.</p>
+                </div>
+              </div>
             </div>
           </div>
 
-          <h1 class="mb-3">
-            International <span class="highlight-text">Fund Accounting</span>, Fixed Assets &amp; NGO Payroll for Nigeria and the United Kingdom.
-          </h1>
+          <div data-ed-plate>
+            <div class="ed-plate-frame">
+              <div class="ed-plate-media">
+                <img src="{{ url_for('static', filename='guide/01_dashboard.png') }}"
+                     alt="Acquiral Executive Dashboard displaying live Cash and Bank balances, Income vs Expense, Receivables, Payables, and Cash Position trend"
+                     loading="lazy">
+              </div>
+              <div class="ed-plate-caption">
+                <span>FIG. 01 &mdash; EXECUTIVE TREASURY WORKSPACE</span>
+                <span>LIVE DOUBLE-ENTRY LEDGER</span>
+              </div>
+            </div>
 
-          <p class="lead mb-4">
-            Manage multi-donor grants in GBP, NGN, USD &amp; EUR with zero fund commingling. Maintain an audit-ready fixed asset register, and run statutory payroll tailored to either the <strong>Nigeria Tax Act 2025</strong> or <strong>UK HMRC PAYE (2026/27)</strong>.
-          </p>
+            <div class="row g-3 mt-4 pt-2" style="border-top:1px solid var(--ed-rule-strong);">
+              <div class="col-4">
+                <div class="ed-serif fs-2 fw-semibold" style="color:var(--ed-obsidian);">100%</div>
+                <div class="small" style="color:var(--ed-ink-muted);">Double-entry balanced</div>
+              </div>
+              <div class="col-4">
+                <div class="ed-serif fs-2 fw-semibold" style="color:var(--ed-obsidian);">4 Editions</div>
+                <div class="small" style="color:var(--ed-ink-muted);">NG &amp; UK &middot; NGO &amp; SME</div>
+              </div>
+              <div class="col-4">
+                <div class="ed-serif fs-2 fw-semibold" style="color:var(--ed-obsidian);">14 Days</div>
+                <div class="small" style="color:var(--ed-ink-muted);">Full-access free trial</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-          <div class="d-flex flex-wrap gap-3 align-items-center mb-3">
-            <a href="{{ url_for('auth.signup') }}" class="btn btn-gold btn-lg px-4 d-inline-flex align-items-center gap-2">
+    <!-- ===================================================================
+         CALM SEMI-OPAQUE PARALLAX INTERLUDE BAND
+         =================================================================== -->
+    <section class="ed-parallax-band" aria-label="Institutional reporting statement">
+      <div class="ed-parallax-bg" data-parallax="18"
+           style="background-image: url('{{ url_for('static', filename='hero.jpg') }}');"
+           aria-hidden="true"></div>
+      <div class="ed-parallax-veil" aria-hidden="true"></div>
+      <div class="container ed-parallax-band-inner">
+        <div class="row align-items-center justify-content-between g-4">
+          <div class="col-lg-8">
+            <div class="ed-kicker mb-2" style="color:var(--ed-brass-bright);">ORGANISATION PLAN &middot; EDITABLE MICROSOFT WORD (.DOCX)</div>
+            <h2 class="ed-serif display-5 fw-semibold mb-3" style="color:#FFFFFF;">
+              From General Ledger to <em style="color:var(--ed-brass-bright);">donor &amp; board Word reports</em> in minutes.
+            </h2>
+            <p class="mb-0" style="color:rgba(255,255,255,0.82);max-width:60ch;">
+              Every figure is computed straight from your verified books &mdash; comparative Income Statement, Project or Job
+              Budget vs. Actual, Balance Sheet, and Direct Cash Flow &mdash; paired with editable narrative chapters your team
+              can refine in Microsoft Word before circulating the final copy.
+            </p>
+          </div>
+          <div class="col-lg-3 text-lg-end">
+            <a href="{{ url_for('billing.pricing') }}" class="ed-btn-primary">
+              See Organisation Plan &rarr;
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         PLATFORM CAPABILITIES — Calm Alternating Editorial Showcase
+         (Zero scroll hijacking, real Acquiral product plates)
+         =================================================================== -->
+    <section class="ed-paper-zone ed-section" id="capabilities">
+      <div class="container">
+        <div class="mb-4">
+          <div class="ed-kicker" style="color:var(--ed-brass);">INSIDE THE WORKSPACE</div>
+          <h2 class="ed-serif display-5 fw-semibold mt-1 mb-0" style="color:var(--ed-obsidian);">
+            Five pillars of <em>financial discipline</em>
+          </h2>
+        </div>
+
+        <!-- Pillar 01 -->
+        <article class="ed-chapter-row" data-ed-reveal>
+          <div class="ed-chapter-copy-col">
+            <span class="ed-kicker" style="color:var(--ed-brass);">01 / MULTI-CURRENCY LEDGER</span>
+            <h3 class="ed-chapter-title">Chart of Accounts &amp; <em>Restricted Funds</em></h3>
+            <p class="mb-4" style="color:var(--ed-ink-soft);">
+              Hold NGN, GBP, USD, and EUR accounts side by side with real-time base-currency conversion.
+              NGOs enforce donor grant restrictions at posting time so restricted funds are never commingled;
+              SMEs track profitability cleanly by client Job or Cost Centre.
+            </p>
+            <ul class="ed-chapter-specs">
+              <li><span>Currencies</span><span>NGN &middot; GBP &middot; USD &middot; EUR</span></li>
+              <li><span>Controls</span><span>Purpose-locked restricted grants</span></li>
+              <li><span>Banking</span><span>CSV, Excel &amp; PDF statement reconciliation</span></li>
+            </ul>
+          </div>
+          <div class="ed-chapter-media-col">
+            <div class="ed-plate-frame">
+              <div class="ed-plate-media">
+                <img src="{{ url_for('static', filename='guide/02_accounts.png') }}"
+                     alt="Acquiral Chart of Accounts with multi-currency balances" loading="lazy">
+              </div>
+              <div class="ed-plate-caption">
+                <span>PLATE 01 &mdash; MULTI-CURRENCY CHART OF ACCOUNTS</span>
+                <span>REAL-TIME FX BASE EQUIVALENT</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Pillar 02 -->
+        <article class="ed-chapter-row is-flipped" id="payroll" data-ed-reveal>
+          <div class="ed-chapter-copy-col">
+            <span class="ed-kicker" style="color:var(--ed-brass);">02 / STATUTORY PAYROLL</span>
+            <h3 class="ed-chapter-title">Nigeria Tax Act 2025 &amp; <em>UK HMRC 2026/27</em></h3>
+            <p class="mb-4" style="color:var(--ed-ink-soft);">
+              Replace fragile payroll spreadsheets with compliant statutory calculation built directly into your ledger.
+              Run Nigerian PAYE, Contributory Pension, and NHF &mdash; or UK Tax Codes, National Insurance, Workplace Pension,
+              Student Loans, P32 PDFs, and RTI FPS CSV exports.
+            </p>
+            <ul class="ed-chapter-specs">
+              <li><span>Nigeria</span><span>NTA 2025 PAYE, Pension (8%/10%) &amp; NHF</span></li>
+              <li><span>United Kingdom</span><span>HMRC PAYE 2026/27, P32 PDF &amp; RTI FPS</span></li>
+              <li><span>Output</span><span>Branded PDF payslips + automatic GL journal</span></li>
+            </ul>
+          </div>
+          <div class="ed-chapter-media-col">
+            <div class="ed-plate-frame">
+              <div class="ed-plate-media">
+                <img src="{{ url_for('static', filename='guide/12_payroll.png') }}"
+                     alt="Acquiral Statutory Payroll run and payslip screen" loading="lazy">
+              </div>
+              <div class="ed-plate-caption">
+                <span>PLATE 02 &mdash; STATUTORY PAYROLL ENGINE</span>
+                <span>AUTO-POSTED TO GENERAL LEDGER</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Pillar 03 -->
+        <article class="ed-chapter-row" id="fixed-assets" data-ed-reveal>
+          <div class="ed-chapter-copy-col">
+            <span class="ed-kicker" style="color:var(--ed-brass);">03 / GOVERNANCE &amp; ASSETS</span>
+            <h3 class="ed-chapter-title">Maker-Checker POs &amp; <em>Fixed Assets</em></h3>
+            <p class="mb-4" style="color:var(--ed-ink-soft);">
+              Prevent budget overruns before cash leaves the bank. Approved Purchase Orders reserve project budgets
+              automatically with Finance Manager and Director approval thresholds, while your Fixed Asset Register posts
+              monthly straight-line depreciation in one click.
+            </p>
+            <ul class="ed-chapter-specs">
+              <li><span>Procurement</span><span>Budget encumbrance + 2-tier PO approval</span></li>
+              <li><span>Fixed Assets</span><span>Grant-linked register &amp; auto depreciation</span></li>
+              <li><span>Commercial</span><span>Quotes &rarr; Invoices, Credit Notes &amp; Aging</span></li>
+            </ul>
+          </div>
+          <div class="ed-chapter-media-col">
+            <div class="ed-plate-frame">
+              <div class="ed-plate-media">
+                <img src="{{ url_for('static', filename='guide/10_purchase_orders.png') }}"
+                     alt="Acquiral Maker-Checker Purchase Orders and budget commitment controls" loading="lazy">
+              </div>
+              <div class="ed-plate-caption">
+                <span>PLATE 03 &mdash; MAKER-CHECKER PURCHASE ORDERS</span>
+                <span>SEGREGATION OF DUTIES</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Pillar 04 -->
+        <article class="ed-chapter-row is-flipped" data-ed-reveal>
+          <div class="ed-chapter-copy-col">
+            <span class="ed-kicker" style="color:var(--ed-brass);">04 / EXECUTIVE REPORTING</span>
+            <h3 class="ed-chapter-title">Statements &amp; <em>Editable Word (.docx)</em></h3>
+            <p class="mb-4" style="color:var(--ed-ink-soft);">
+              Export IAS 7 Cash Flows, Balance Sheets, Comparative P&amp;L, and HMRC 9-Box / FIRS VAT returns anytime.
+              On the Organisation plan, launch the <strong>Financial &amp; Narrative Report Studio</strong> to combine
+              live ledger tables with AI-assisted prose and download an editable Microsoft Word (<code>.docx</code>) report.
+            </p>
+            <ul class="ed-chapter-specs">
+              <li><span>NGO Packs</span><span>Donor Grant, Quarterly Programme &amp; Trustees'</span></li>
+              <li><span>SME Packs</span><span>Management, Board &amp; Investor, Bank / Lender</span></li>
+              <li><span>Delivery</span><span>Editable Word (.docx), branded PDF &amp; Excel</span></li>
+            </ul>
+          </div>
+          <div class="ed-chapter-media-col">
+            <div class="ed-plate-frame">
+              <div class="ed-plate-media">
+                <img src="{{ url_for('static', filename='guide/14_cash_flow.png') }}"
+                     alt="Acquiral IAS 7 Statement of Cash Flows and financial reporting suite" loading="lazy">
+              </div>
+              <div class="ed-plate-caption">
+                <span>PLATE 04 &mdash; STATEMENTS &amp; WORD (.DOCX) STUDIO</span>
+                <span>100% LEDGER-VERIFIED FIGURES</span>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Pillar 05 -->
+        <article class="ed-chapter-row" data-ed-reveal>
+          <div class="ed-chapter-copy-col">
+            <span class="ed-kicker" style="color:var(--ed-brass);">05 / CRYPTOGRAPHIC TRUST</span>
+            <h3 class="ed-chapter-title">SHA-256 Audit Trail &amp; <em>White-Label</em> Control</h3>
+            <p class="mb-4" style="color:var(--ed-ink-soft);">
+              Every login, posting, approval, export, and period lock is chained with verifiable SHA-256 hashes.
+              Grant external reviewers Read-Only Auditor access, upload your organisation's own logo and colour theme,
+              and download cryptographically verified full-organisation backups anytime.
+            </p>
+            <ul class="ed-chapter-specs">
+              <li><span>Audit Chain</span><span>Immutable SHA-256 hash verification</span></li>
+              <li><span>Period Lock</span><span>Freeze closed books against backdating</span></li>
+              <li><span>Branding</span><span>Your logo &amp; palette on app, PDFs &amp; Word</span></li>
+            </ul>
+          </div>
+          <div class="ed-chapter-media-col">
+            <div class="ed-plate-frame">
+              <div class="ed-plate-media">
+                <img src="{{ url_for('static', filename='guide/17_audit_trail.png') }}"
+                     alt="Acquiral Immutable SHA-256 Audit Trail with cryptographic verification" loading="lazy">
+              </div>
+              <div class="ed-plate-caption">
+                <span>PLATE 05 &mdash; IMMUTABLE SHA-256 AUDIT TRAIL</span>
+                <span>TAMPER-EVIDENT GOVERNANCE</span>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         4-EDITION QUICK GATEWAY — Direct 10-Second Navigation
+         =================================================================== -->
+    <section class="ed-paper-zone ed-section" id="editions">
+      <div class="container">
+        <div class="row align-items-end justify-content-between g-3 mb-4">
+          <div class="col-lg-7">
+            <div class="ed-kicker" style="color:var(--ed-brass);">DIRECT EDITION GATEWAY</div>
+            <h2 class="ed-serif display-5 fw-semibold mt-1 mb-0" style="color:var(--ed-obsidian);">
+              Find your exact <em>edition &amp; pricing</em> in one click.
+            </h2>
+          </div>
+          <div class="col-lg-4 text-lg-end">
+            <a href="{{ url_for('billing.pricing', all=1) }}" class="ed-btn-ghost-dark">
+              Open Full Pricing Hub &rarr;
+            </a>
+          </div>
+        </div>
+
+        <div class="ed-edition-grid" data-ed-stagger>
+          <a href="{{ url_for('billing.pricing_edition', edition='ng-ngo') }}" class="ed-edition-tile" data-ed-item>
+            <div>
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="ed-kicker" style="color:var(--ed-brass);">NIGERIA &middot; NGN (&#8358;)</span>
+                <span class="ed-mono small fw-semibold" style="color:var(--ed-emerald);">From &#8358;13,600/mo</span>
+              </div>
+              <h3 class="ed-serif h2 fw-semibold mb-2" style="color:var(--ed-obsidian);">Nigeria NGO &amp; Charity</h3>
+              <p class="small mb-4" style="color:var(--ed-ink-soft);">
+                Restricted donor grants, Funders &amp; Projects, NTA 2025 Payroll, Fixed Assets, and editable Word (<code>.docx</code>) donor &amp; trustees' reports.
+              </p>
+            </div>
+            <div class="d-flex justify-content-between align-items-center pt-3" style="border-top:1px solid var(--ed-rule);">
+              <span class="small fw-semibold" style="color:var(--ed-obsidian);">View Nigeria NGO Pricing</span>
+              <i class="bi bi-arrow-right ed-edition-arrow"></i>
+            </div>
+          </a>
+
+          <a href="{{ url_for('billing.pricing_edition', edition='ng-sme') }}" class="ed-edition-tile" data-ed-item>
+            <div>
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="ed-kicker" style="color:var(--ed-brass);">NIGERIA &middot; NGN (&#8358;)</span>
+                <span class="ed-mono small fw-semibold" style="color:var(--ed-emerald);">From &#8358;13,600/mo</span>
+              </div>
+              <h3 class="ed-serif h2 fw-semibold mb-2" style="color:var(--ed-obsidian);">Nigeria SME &amp; Business</h3>
+              <p class="small mb-4" style="color:var(--ed-ink-soft);">
+                Quotes-to-Invoices, Partial Payments, Credit Notes, FIRS 7.5% VAT Return, NTA 2025 Payroll, and editable Word (<code>.docx</code>) management packs.
+              </p>
+            </div>
+            <div class="d-flex justify-content-between align-items-center pt-3" style="border-top:1px solid var(--ed-rule);">
+              <span class="small fw-semibold" style="color:var(--ed-obsidian);">View Nigeria SME Pricing</span>
+              <i class="bi bi-arrow-right ed-edition-arrow"></i>
+            </div>
+          </a>
+
+          <a href="{{ url_for('billing.pricing_edition', edition='uk-ngo') }}" class="ed-edition-tile" data-ed-item>
+            <div>
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="ed-kicker" style="color:var(--ed-brass);">UNITED KINGDOM &middot; GBP (&pound;)</span>
+                <span class="ed-mono small fw-semibold" style="color:var(--ed-emerald);">From &pound;10.20/mo</span>
+              </div>
+              <h3 class="ed-serif h2 fw-semibold mb-2" style="color:var(--ed-obsidian);">UK Charity &amp; NGO</h3>
+              <p class="small mb-4" style="color:var(--ed-ink-soft);">
+                Restricted fund accounting, UK HMRC PAYE 2026/27 (RTI FPS &amp; P32), 9-Box MTD VAT, GBP/USD/EUR ledgers, and editable Word (<code>.docx</code>) charity reports.
+              </p>
+            </div>
+            <div class="d-flex justify-content-between align-items-center pt-3" style="border-top:1px solid var(--ed-rule);">
+              <span class="small fw-semibold" style="color:var(--ed-obsidian);">View UK NGO Pricing</span>
+              <i class="bi bi-arrow-right ed-edition-arrow"></i>
+            </div>
+          </a>
+
+          <a href="{{ url_for('billing.pricing_edition', edition='uk-sme') }}" class="ed-edition-tile" data-ed-item>
+            <div>
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="ed-kicker" style="color:var(--ed-brass);">UNITED KINGDOM &middot; GBP (&pound;)</span>
+                <span class="ed-mono small fw-semibold" style="color:var(--ed-emerald);">From &pound;10.20/mo</span>
+              </div>
+              <h3 class="ed-serif h2 fw-semibold mb-2" style="color:var(--ed-obsidian);">UK SME &amp; Limited Company</h3>
+              <p class="small mb-4" style="color:var(--ed-ink-soft);">
+                Commercial P&amp;L, Jobs &amp; Cost Centres, 9-Box HMRC MTD VAT, UK HMRC PAYE 2026/27 Payroll, and editable Word (<code>.docx</code>) board &amp; lender packs.
+              </p>
+            </div>
+            <div class="d-flex justify-content-between align-items-center pt-3" style="border-top:1px solid var(--ed-rule);">
+              <span class="small fw-semibold" style="color:var(--ed-obsidian);">View UK SME Pricing</span>
+              <i class="bi bi-arrow-right ed-edition-arrow"></i>
+            </div>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ARCHITECTURAL COMPARISON LEDGER
+         =================================================================== -->
+    <section class="ed-paper-zone ed-section" id="compare">
+      <div class="container">
+        <div class="row justify-content-between align-items-end mb-4">
+          <div class="col-lg-7">
+            <div class="ed-kicker" style="color:var(--ed-brass);">INSTITUTIONAL BENCHMARK</div>
+            <h2 class="ed-serif display-5 fw-semibold mt-1 mb-0" style="color:var(--ed-obsidian);">
+              How Acquiral differs from <em>generic</em> accounting tools.
+            </h2>
+          </div>
+          <div class="col-lg-4 text-lg-end small" style="color:var(--ed-ink-muted);">
+            Engineered for audit-heavy NGOs &amp; regulated SMEs
+          </div>
+        </div>
+
+        <div data-ed-stagger>
+          <div class="ed-ledger-row ed-ledger-head">
+            <div>Capability</div>
+            <div style="color:var(--ed-obsidian);">Acquiral Platform</div>
+            <div>Generic Cloud Software</div>
+          </div>
+          <div class="ed-ledger-row" data-ed-item>
+            <div class="fw-semibold" style="color:var(--ed-obsidian);">Fund Accounting &amp; Ring-Fencing</div>
+            <div style="color:var(--ed-emerald);font-weight:500;"><i class="bi bi-check2-circle me-1"></i>Native multi-donor ring-fencing with separate grant ledgers &amp; SME mode toggle</div>
+            <div class="small" style="color:var(--ed-ink-muted);">Fragile class/tag hacks with high risk of donor fund commingling</div>
+          </div>
+          <div class="ed-ledger-row" data-ed-item>
+            <div class="fw-semibold" style="color:var(--ed-obsidian);">Nigeria &amp; UK Statutory Payroll</div>
+            <div style="color:var(--ed-emerald);font-weight:500;"><i class="bi bi-check2-circle me-1"></i>Automated Nigeria Tax Act 2025 PAYE/Pension/NHF &amp; UK HMRC 2026/27 RTI / P32</div>
+            <div class="small" style="color:var(--ed-ink-muted);">Disconnected third-party add-ons or manual Excel tax tables</div>
+          </div>
+          <div class="ed-ledger-row" data-ed-item>
+            <div class="fw-semibold" style="color:var(--ed-obsidian);">Financial &amp; Narrative Reports (.docx)</div>
+            <div style="color:var(--ed-emerald);font-weight:500;"><i class="bi bi-check2-circle me-1"></i>Combined Financial &amp; Narrative Report Studio in editable Microsoft Word (.docx)</div>
+            <div class="small" style="color:var(--ed-ink-muted);">Raw spreadsheets only &mdash; days of manual formatting before every deadline</div>
+          </div>
+          <div class="ed-ledger-row" data-ed-item>
+            <div class="fw-semibold" style="color:var(--ed-obsidian);">Fixed Assets &amp; PO Encumbrance</div>
+            <div style="color:var(--ed-emerald);font-weight:500;"><i class="bi bi-check2-circle me-1"></i>Grant-linked Asset Register, auto depreciation &amp; maker-checker PO budget reservation</div>
+            <div class="small" style="color:var(--ed-ink-muted);">No budget encumbrance or grant-linked asset custody trail</div>
+          </div>
+          <div class="ed-ledger-row" data-ed-item>
+            <div class="fw-semibold" style="color:var(--ed-obsidian);">Sovereignty &amp; White-Label Control</div>
+            <div style="color:var(--ed-emerald);font-weight:500;"><i class="bi bi-check2-circle me-1"></i>Cloud or Local LAN deployment, SHA-256 Audit Trail, Custom Logo &amp; Brand Theme</div>
+            <div class="small" style="color:var(--ed-ink-muted);">Rigid cloud-only lock-in with generic vendor branding</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         CLOSING SEMI-OPAQUE PARALLAX CTA BAND
+         =================================================================== -->
+    <section class="ed-parallax-band">
+      <div class="ed-parallax-bg" data-parallax="16"
+           style="background-image: url('{{ url_for('static', filename='images/hero-desk.jpg', v=1) }}');"
+           aria-hidden="true"></div>
+      <div class="ed-parallax-veil" aria-hidden="true"></div>
+      <div class="container ed-parallax-band-inner">
+        <div class="row align-items-center justify-content-between g-4">
+          <div class="col-lg-7">
+            <div class="ed-kicker mb-2" style="color:var(--ed-brass-bright);">14-DAY FULL-ACCESS TRIAL &middot; 15% OFF YEAR 1</div>
+            <h2 class="ed-serif display-4 fw-semibold mb-3" style="color:#FFFFFF;">
+              Bring <em style="color:var(--ed-brass-bright);">audit-proof clarity</em> to your books today.
+            </h2>
+            <p class="mb-0" style="color:rgba(255,255,255,0.82);max-width:54ch;">
+              Launch your pre-configured Nigeria (NGN) or United Kingdom (GBP) workspace in under two minutes &mdash; no credit card required, and your data is never locked.
+            </p>
+          </div>
+          <div class="col-lg-4 d-flex flex-column gap-2 align-items-lg-end">
+            <a href="{{ url_for('auth.signup') }}" class="ed-btn-primary w-100" style="max-width:290px;">
               <span>Start 14-day free trial</span>
               <i class="bi bi-arrow-right"></i>
             </a>
-            <a href="{{ url_for('auth.signup', country='GB') }}" class="btn btn-outline-white btn-lg px-4 d-inline-flex align-items-center gap-2">
+            <a href="{{ url_for('auth.signup', country='GB') }}" class="ed-btn-ghost w-100" style="max-width:290px;">
               <i class="bi bi-globe2"></i>
-              <span>Register UK NGO</span>
+              <span>Register UK Workspace (GBP)</span>
             </a>
-          </div>
-
-          <div class="hero-social-proof">
-            <span class="stars">★★★★★</span>
-            <span>IFRS / IPSAS Compliant • USAID &amp; EU Audit Ready • Zero Card Required</span>
-          </div>
-        </div>
-
-        <!-- Right Column: Live Software Console Showcase -->
-        <div class="col-lg-6 hero-visual-col mt-5 mt-lg-0">
-          <div class="position-relative mx-auto" style="max-width: 530px;">
-
-            <!-- Software Console Card Window -->
-            <div class="hero-ui-console">
-              <div class="console-header">
-                <div class="console-dots">
-                  <span class="console-dot red"></span>
-                  <span class="console-dot yellow"></span>
-                  <span class="console-dot green"></span>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                  <span class="text-white-50 small fw-semibold">Acquiral Multi-Ledger Console</span>
-                  <span class="console-badge-currency">USD / EUR / NGN</span>
-                </div>
-              </div>
-
-              <!-- Live Grant 1 -->
-              <div class="console-grant-card">
-                <div class="d-flex justify-content-between align-items-center">
-                  <div>
-                    <div class="grant-title">USAID / Global Health Grant #402</div>
-                    <div class="grant-meta">Restricted Fund • USD Ledger ($350,000)</div>
-                  </div>
-                  <div>
-                    <div class="grant-amount">₦542,500,000</div>
-                    <div class="grant-status"><i class="bi bi-shield-check"></i> 100% Ring-fenced</div>
-                  </div>
-                </div>
-                <div class="grant-progress">
-                  <div class="grant-progress-bar" style="width: 68%;"></div>
-                </div>
-              </div>
-
-              <!-- Live Grant 2 -->
-              <div class="console-grant-card">
-                <div class="d-flex justify-content-between align-items-center">
-                  <div>
-                    <div class="grant-title">EU Human Rights &amp; Civic Initiative</div>
-                    <div class="grant-meta">Restricted Grant • EUR Ledger (€180,000)</div>
-                  </div>
-                  <div>
-                    <div class="grant-amount">₦297,000,000</div>
-                    <div class="grant-status"><i class="bi bi-shield-check"></i> 100% Ring-fenced</div>
-                  </div>
-                </div>
-                <div class="grant-progress">
-                  <div class="grant-progress-bar" style="width: 44%;"></div>
-                </div>
-              </div>
-
-              <!-- Live Grant 3 -->
-              <div class="console-grant-card">
-                <div class="d-flex justify-content-between align-items-center">
-                  <div>
-                    <div class="grant-title">Fixed Asset Register &amp; Depreciation</div>
-                    <div class="grant-meta">14 Project Vehicles &amp; IT Equipment</div>
-                  </div>
-                  <div>
-                    <div class="grant-amount" style="color:#60a5fa;">₦86,400,000</div>
-                    <div class="grant-status" style="color:#93c5fd;"><i class="bi bi-gear-wide-connected"></i> Auto Straight-Line</div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Mini Payroll Banner Underneath -->
-              <div class="console-payroll-banner">
-                <div class="d-flex align-items-center gap-2">
-                  <i class="bi bi-check-circle-fill text-success fs-5"></i>
-                  <div>
-                    <div class="text-white fw-bold small">Nigeria Tax Act 2025 Payroll Engine</div>
-                    <div class="text-white-50" style="font-size:0.72rem;">Automated PAYE, Pension (8%/10%) &amp; NHF (2.5%)</div>
-                  </div>
-                </div>
-                <span class="badge bg-success text-white px-2 py-1" style="font-size:0.7rem;">Verified Batch</span>
-              </div>
-            </div>
-
-            <!-- Floating Widget 1: Top Right "Audit Pass" -->
-            <div class="floating-badge-top">
-              <div class="icon-circle">
-                <i class="bi bi-graph-up-arrow"></i>
-              </div>
-              <div>
-                <div class="badge-text">{% set p = promo() if promo is defined else {} %}
-{% if p.bonus %}{{ p.bonus.name }}: 
-                {{ p.bonus.headline }} on annual plans</div><div class="badge-sub"> — new subscribers, until {{ p.bonus.ends }}<a href="{{ url_for('billing.pricing') }}" style="margin-left:.5rem;font-weight:600;">See pricing</a>{% else %}99.8% Audit Pass{% endif %}</div>
-              </div>
-            </div>
-
-
-            <!-- Floating Widget 2: Bottom Left African Tax Pill -->
-            <div class="floating-badge-left d-none d-sm-block">
-              <div class="tax-head">
-                <i class="bi bi-shield-lock-fill"></i>
-                <span>NTA 2025 &amp; African Payroll</span>
-              </div>
-              <p class="tax-sub">
-                Gross-up, consolidated reliefs &amp; statutory remittals directly mapped to project grant expense lines.
-              </p>
-            </div>
-
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Organic Sweeping Horizon Wave Divider -->
-    <div class="hero-curve-separator">
-      <svg data-name="Layer 1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 120" preserveAspectRatio="none">
-        <path d="M0,0 C300,90 900,90 1200,0 L1200,120 L0,120 Z" class="shape-fill"></path>
-      </svg>
-    </div>
-  </div>
-
-  <!-- 4 TRUST PILLARS BAR -->
-  <div class="container trust-pillars-section">
-    <div class="row g-3 g-lg-4">
-      <div class="col-md-6 col-lg-3">
-        <div class="trust-card-pill">
-          <div class="trust-pill-icon navy">
-            <i class="bi bi-diagram-3-fill"></i>
-          </div>
-          <div>
-            <h6>Multi-Donor Ledgers</h6>
-            <p>Strict ring-fencing with zero commingling across grants.</p>
-          </div>
-        </div>
-      </div>
-      <div class="col-md-6 col-lg-3">
-        <div class="trust-card-pill">
-          <div class="trust-pill-icon gold">
-            <i class="bi bi-cash-coin"></i>
-          </div>
-          <div>
-            <h6>Nigeria Tax Act 2025</h6>
-            <p>Automated PAYE, Pension (8%/10%) &amp; NHF calculations.</p>
-          </div>
-        </div>
-      </div>
-      <div class="col-md-6 col-lg-3">
-        <div class="trust-card-pill">
-          <div class="trust-pill-icon emerald">
-            <i class="bi bi-box-seam-fill"></i>
-          </div>
-          <div>
-            <h6>Fixed Asset Register</h6>
-            <p>Equipment &amp; vehicles tagged to funding grants with auto depreciation.</p>
-          </div>
-        </div>
-      </div>
-      <div class="col-md-6 col-lg-3">
-        <div class="trust-card-pill">
-          <div class="trust-pill-icon purple">
-            <i class="bi bi-file-earmark-bar-graph-fill"></i>
-          </div>
-          <div>
-            <h6>1-Click Donor SOFA</h6>
-            <p>Instant financial statements formatted for USAID, EU, and boards.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- INTERACTIVE TABBED TOUR: SEE ACQUIRAL IN ACTION -->
-  <div class="container section-spacing pt-0" id="tour">
-    <div class="text-center mb-4">
-      <div class="section-pill-tag">
-        <i class="bi bi-laptop-fill text-primary"></i>
-        <span>Interactive Walkthrough</span>
-      </div>
-      <h2 class="section-heading">Designed for International Rigor &amp; Local African Reality</h2>
-      <p class="section-subtitle">Explore how Acquiral seamlessly unifies international multi-donor accounting with African tax and statutory governance.</p>
-    </div>
-{% include 'billing/_promo_banner.html' %}
-    <!-- Tour Tabs Navigation -->
-    <div class="tour-nav-tabs">
-      <button class="tour-nav-btn active" onclick="switchTourTab(event, 'tab-grants')">
-        <i class="bi bi-bank"></i> <span>Multi-Donor Ring-Fencing</span>
-      </button>
-      <button class="tour-nav-btn" onclick="switchTourTab(event, 'tab-payroll')">
-        <i class="bi bi-calculator"></i> <span>Nigeria Tax Act 2025 Payroll</span>
-      </button>
-      <button class="tour-nav-btn" onclick="switchTourTab(event, 'tab-assets')">
-        <i class="bi bi-truck"></i> <span>Fixed Asset Governance</span>
-      </button>
-      <button class="tour-nav-btn" onclick="switchTourTab(event, 'tab-sofa')">
-        <i class="bi bi-file-earmark-text"></i> <span>Donor SOFA &amp; BvA Reports</span>
-      </button>
-    </div>
-
-    <!-- Tour Tab 1: Multi-Donor Grants -->
-    <div id="tab-grants" class="tour-preview-card">
-      <div class="row align-items-center g-4">
-        <div class="col-lg-5">
-          <span class="badge bg-primary-subtle text-primary mb-2">Fund Accounting Module</span>
-          <h4 class="text-white fw-bold mb-3">True Multi-Donor Fund Isolation</h4>
-          <p class="text-white-50" style="line-height: 1.7;">
-            In generic software, grant tracking is just an optional tag. In Acquiral, every transaction is bound to a specific fund. Statements of financial position, cash positions, and trial balances are isolated per grant, ensuring zero donor fund commingling during audits.
-          </p>
-          <ul class="list-unstyled text-white-50 small d-flex flex-column gap-2 mb-0">
-            <li><i class="bi bi-check-circle-fill text-success me-2"></i> Multi-currency accounts in USD, EUR, GBP, and NGN</li>
-            <li><i class="bi bi-check-circle-fill text-success me-2"></i> Automatic indirect cost rate (NICRA) allocation</li>
-            <li><i class="bi bi-check-circle-fill text-success me-2"></i> Real-time exchange rate revaluation tracking</li>
-          </ul>
-        </div>
-        <div class="col-lg-7">
-          <div class="bg-dark rounded-3 p-3 border border-secondary border-opacity-50">
-            <div class="d-flex justify-content-between text-muted small pb-2 border-bottom border-secondary mb-3">
-              <span>PROJECT / GRANT</span>
-              <span>CURRENCY</span>
-              <span>COMMITTED</span>
-              <span>AVAILABLE BALANCE</span>
-            </div>
-            <div class="d-flex justify-content-between align-items-center py-2 border-bottom border-secondary border-opacity-25 small">
-              <div><strong class="text-white">USAID Maternal Care Initiative</strong><br><span class="text-muted">Grant ID: AID-620-A-24</span></div>
-              <span class="badge bg-secondary">USD ($)</span>
-              <span class="text-white-50">$210,000</span>
-              <span class="text-warning fw-bold">$140,000</span>
-            </div>
-            <div class="d-flex justify-content-between align-items-center py-2 border-bottom border-secondary border-opacity-25 small">
-              <div><strong class="text-white">Global Fund TB/HIV Program</strong><br><span class="text-muted">Grant ID: GF-NGA-2025</span></div>
-              <span class="badge bg-secondary">EUR (€)</span>
-              <span class="text-white-50">€125,000</span>
-              <span class="text-warning fw-bold">€75,000</span>
-            </div>
-            <div class="d-flex justify-content-between align-items-center py-2 small">
-              <div><strong class="text-white">Unrestricted Operational Reserve</strong><br><span class="text-muted">General NGO Treasury</span></div>
-              <span class="badge bg-secondary">NGN (₦)</span>
-              <span class="text-white-50">₦38,000,000</span>
-              <span class="text-success fw-bold">₦62,000,000</span>
+            <div class="small mt-2" style="color:rgba(255,255,255,0.78);">
+              Inquiries &amp; demos: <a href="mailto:{{ contact_email }}" class="fw-semibold text-warning text-decoration-none">{{ contact_email }}</a>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </section>
+  </main>
 
-    <!-- Tour Tab 2: Nigerian Payroll (NTA 2025) -->
-    <div id="tab-payroll" class="tour-preview-card" style="display:none;">
-      <div class="row align-items-center g-4">
-        <div class="col-lg-5">
-          <span class="badge bg-success-subtle text-success mb-2">Statutory Payroll Engine</span>
-          <h4 class="text-white fw-bold mb-3">Nigeria Tax Act 2025 &amp; African Payroll</h4>
-          <p class="text-white-50" style="line-height: 1.7;">
-            Stop wrestling with complex Excel macros. Acquiral calculates statutory PAYE tax brackets under the updated Nigeria Tax Act 2025, handles Contributory Pension (8% employee / 10% employer), and National Housing Fund (NHF), posting directly to the ledger by grant.
-          </p>
-          <ul class="list-unstyled text-white-50 small d-flex flex-column gap-2 mb-0">
-            <li><i class="bi bi-check-circle-fill text-success me-2"></i> Automated Consolidated Relief Allowance (CRA)</li>
-            <li><i class="bi bi-check-circle-fill text-success me-2"></i> Adaptable for other African statutory models (Kenya, Ghana)</li>
-            <li><i class="bi bi-check-circle-fill text-success me-2"></i> 1-click PDF payslips delivered directly to staff</li>
-          </ul>
-        </div>
-        <div class="col-lg-7">
-          <div class="bg-dark rounded-3 p-3 border border-secondary border-opacity-50">
-            <div class="d-flex justify-content-between align-items-center pb-2 border-bottom border-secondary mb-3">
-              <span class="text-success fw-bold"><i class="bi bi-shield-check"></i> NTA 2025 Compliance Engine</span>
-              <span class="text-white-50 small">October Payroll Run</span>
-            </div>
-            <div class="row g-2 text-center text-white small mb-3">
-              <div class="col-3 p-2 bg-secondary bg-opacity-25 rounded">
-                <span class="text-muted d-block">Gross Earnings</span>
-                <strong class="fs-6">₦8,450,000</strong>
-              </div>
-              <div class="col-3 p-2 bg-secondary bg-opacity-25 rounded">
-                <span class="text-muted d-block">PAYE Tax</span>
-                <strong class="fs-6 text-danger">₦1,180,400</strong>
-              </div>
-              <div class="col-3 p-2 bg-secondary bg-opacity-25 rounded">
-                <span class="text-muted d-block">Pension (8%)</span>
-                <strong class="fs-6 text-warning">₦676,000</strong>
-              </div>
-              <div class="col-3 p-2 bg-secondary bg-opacity-25 rounded">
-                <span class="text-muted d-block">Net Payable</span>
-                <strong class="fs-6 text-success">₦6,382,350</strong>
-              </div>
-            </div>
-            <div class="small text-white-50 bg-black bg-opacity-40 p-2 rounded">
-              <i class="bi bi-arrow-right-circle text-success me-1"></i> Journal Entry auto-split: <strong>65% USAID Grant #402</strong>, <strong>35% Operational Reserve</strong>.
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Tour Tab 3: Fixed Assets -->
-    <div id="tab-assets" class="tour-preview-card" style="display:none;">
-      <div class="row align-items-center g-4">
-        <div class="col-lg-5">
-          <span class="badge bg-warning-subtle text-warning mb-2">Asset Governance</span>
-          <h4 class="text-white fw-bold mb-3">Grant-Linked Fixed Asset Register</h4>
-          <p class="text-white-50" style="line-height: 1.7;">
-            When international donors audit your operations, they require exact proof of equipment purchases, physical location, and disposal plans. Acquiral ties every vehicle, generator, and computer to its funding donor.
-          </p>
-          <ul class="list-unstyled text-white-50 small d-flex flex-column gap-2 mb-0">
-            <li><i class="bi bi-check-circle-fill text-success me-2"></i> Straight-line &amp; declining balance depreciation schedules</li>
-            <li><i class="bi bi-check-circle-fill text-success me-2"></i> Barcode and QR code asset tagging support</li>
-            <li><i class="bi bi-check-circle-fill text-success me-2"></i> Donor handover &amp; disposal authorization workflows</li>
-          </ul>
-        </div>
-        <div class="col-lg-7">
-          <div class="bg-dark rounded-3 p-3 border border-secondary border-opacity-50">
-            <div class="d-flex justify-content-between text-muted small pb-2 border-bottom border-secondary mb-3">
-              <span>ASSET NAME &amp; TAG</span>
-              <span>GRANT LINK</span>
-              <span>INITIAL COST</span>
-              <span>NET BOOK VALUE</span>
-            </div>
-            <div class="d-flex justify-content-between align-items-center py-2 border-bottom border-secondary border-opacity-25 small">
-              <div><strong class="text-white">Toyota Hilux 4x4 (Field Vehicle)</strong><br><span class="text-muted">TAG: ACQ-VEH-001</span></div>
-              <span class="badge bg-primary bg-opacity-75">USAID #402</span>
-              <span class="text-white-50">₦45,000,000</span>
-              <span class="text-warning fw-bold">₦33,750,000</span>
-            </div>
-            <div class="d-flex justify-content-between align-items-center py-2 small">
-              <div><strong class="text-white">Cold-Chain Vaccine Refrigerators (x4)</strong><br><span class="text-muted">TAG: ACQ-MED-012</span></div>
-              <span class="badge bg-info bg-opacity-75">Global Fund</span>
-              <span class="text-white-50">₦18,400,000</span>
-              <span class="text-warning fw-bold">₦15,640,000</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Tour Tab 4: Donor SOFA Reports -->
-    <div id="tab-sofa" class="tour-preview-card" style="display:none;">
-      <div class="row align-items-center g-4">
-        <div class="col-lg-5">
-          <span class="badge bg-purple-subtle text-purple mb-2">Audit &amp; Compliance</span>
-          <h4 class="text-white fw-bold mb-3">1-Click Statement of Financial Activities</h4>
-          <p class="text-white-50" style="line-height: 1.7;">
-            Prepare quarterly and annual donor reporting packages in minutes instead of weeks. Generate Statement of Financial Activities (SOFA), Statement of Functional Expenses, and Budget vs. Actual (BvA) variance tables.
-          </p>
-          <ul class="list-unstyled text-white-50 small d-flex flex-column gap-2 mb-0">
-            <li><i class="bi bi-check-circle-fill text-success me-2"></i> Export to editable Word (.docx), Excel &amp; PDF donor/board packs</li>
-            <li><i class="bi bi-check-circle-fill text-success me-2"></i> Real-time burn rate velocity &amp; threshold alerts</li>
-            <li><i class="bi bi-check-circle-fill text-success me-2"></i> Full maker-checker approval audit trail</li>
-          </ul>
-        </div>
-        <div class="col-lg-7">
-          <div class="bg-dark rounded-3 p-3 border border-secondary border-opacity-50">
-            <div class="d-flex justify-content-between align-items-center pb-2 border-bottom border-secondary mb-3">
-              <span class="text-white fw-bold small"><i class="bi bi-file-earmark-spreadsheet me-1 text-warning"></i> USAID Budget vs Actual (BvA)</span>
-              <span class="badge bg-success-subtle text-success">On Budget (94%)</span>
-            </div>
-            <div class="d-flex justify-content-between text-muted small pb-1">
-              <span>LINE ITEM</span>
-              <span>APPROVED</span>
-              <span>ACTUAL</span>
-              <span>VARIANCE</span>
-            </div>
-            <div class="d-flex justify-content-between text-white-50 small py-1 border-bottom border-secondary border-opacity-25">
-              <span>Personnel &amp; Field Staff</span>
-              <span>$120,000</span>
-              <span>$114,500</span>
-              <span class="text-success">+$5,500</span>
-            </div>
-            <div class="d-flex justify-content-between text-white-50 small py-1 border-bottom border-secondary border-opacity-25">
-              <span>Travel &amp; Per Diem</span>
-              <span>$45,000</span>
-              <span>$42,800</span>
-              <span class="text-success">+$2,200</span>
-            </div>
-            <div class="d-flex justify-content-between text-white-50 small py-1">
-              <span>Equipment &amp; Supplies</span>
-              <span>$85,000</span>
-              <span>$84,100</span>
-              <span class="text-success">+$900</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- EXPANDED 8-FEATURE BENTO GRID -->
-  <div class="container section-spacing" id="features">
-    <div class="text-center mb-5">
-      <div class="section-pill-tag">
-        <i class="bi bi-grid-3x3-gap-fill text-primary"></i>
-        <span>Full-Stack Capabilities</span>
-      </div>
-      <h2 class="section-heading">Everything modern NGOs and growing enterprises need</h2>
-      <p class="section-subtitle">A comprehensive suite built around fund accounting, asset governance, and statutory law from the ground up.</p>
-    </div>
-
-    <div class="row g-4">
-      <!-- Feature 1 -->
-      <div class="col-lg-4 col-md-6" id="fund-accounting">
-        <div class="bento-card">
-          <div class="bento-icon-wrapper icon-blue">
-            <i class="bi bi-diagram-3"></i>
-          </div>
-          <h5>True Multi-Fund Bookkeeping</h5>
-          <p>Every transaction balances automatically across funds, with real-time reporting by project and funder — zero co-mingling of donor capital.</p>
-          <div class="bento-tag-list">
-            <span class="bento-mini-tag">Ring-Fenced Ledgers</span>
-            <span class="bento-mini-tag">IFRS / IPSAS</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Feature 2 -->
-      <div class="col-lg-4 col-md-6" id="payroll">
-        <div class="bento-card">
-          <div class="bento-icon-wrapper icon-emerald">
-            <i class="bi bi-cash-stack"></i>
-          </div>
-          <h5>Nigeria Tax Act 2025 Payroll Engine</h5>
-          <p>Full statutory PAYE under the Nigeria Tax Act 2025, Contributory Pension (8%/10%), and NHF calculated automatically with 1-click payslips.</p>
-          <div class="bento-tag-list">
-            <span class="bento-mini-tag">NTA 2025 Certified</span>
-            <span class="bento-mini-tag">African Adaptable</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Feature 3 -->
-      <div class="col-lg-4 col-md-6" id="fixed-assets">
-        <div class="bento-card">
-          <div class="bento-icon-wrapper icon-amber">
-            <i class="bi bi-box-seam"></i>
-          </div>
-          <h5>Fixed Asset Lifecycle &amp; Tagging</h5>
-          <p>Register equipment and project vehicles, tag them to the grants that funded them, and let straight-line depreciation post automatically.</p>
-          <div class="bento-tag-list">
-            <span class="bento-mini-tag">Grant Tagging</span>
-            <span class="bento-mini-tag">Auto Depreciation</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Feature 4 -->
-      <div class="col-lg-4 col-md-6">
-        <div class="bento-card">
-          <div class="bento-icon-wrapper icon-purple">
-            <i class="bi bi-currency-exchange"></i>
-          </div>
-          <h5>Multi-Currency &amp; FX Revaluation</h5>
-          <p>Operate simultaneously in USD, EUR, GBP, and NGN with automatic currency gain/loss recognition and exchange rate adjustments.</p>
-          <div class="bento-tag-list">
-            <span class="bento-mini-tag">USD / EUR / GBP / NGN</span>
-            <span class="bento-mini-tag">FX Tracking</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Feature 5 -->
-      <div class="col-lg-4 col-md-6">
-        <div class="bento-card">
-          <div class="bento-icon-wrapper icon-indigo">
-            <i class="bi bi-shield-lock"></i>
-          </div>
-          <h5>Maker-Checker &amp; Multi-Tier Approvals</h5>
-          <p>Strict segregation of duties: Program Officers prepare, Finance Managers review, and Directors approve with tamper-proof audit trails.</p>
-          <div class="bento-tag-list">
-            <span class="bento-mini-tag">Audit Trail</span>
-            <span class="bento-mini-tag">Maker-Checker</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Feature 6 -->
-      <div class="col-lg-4 col-md-6">
-        <div class="bento-card">
-          <div class="bento-icon-wrapper icon-rose">
-            <i class="bi bi-cart-check"></i>
-          </div>
-          <h5>Encumbrance &amp; Commitment Control</h5>
-          <p>Pre-commit funds before cash disbursement. Ensure grant budgets are never exceeded with 3-way purchase order and invoice matching.</p>
-          <div class="bento-tag-list">
-            <span class="bento-mini-tag">Encumbrance Accounting</span>
-            <span class="bento-mini-tag">PO Matching</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Feature 7 -->
-      <div class="col-lg-4 col-md-6">
-        <div class="bento-card">
-          <div class="bento-icon-wrapper icon-teal">
-            <i class="bi bi-file-earmark-ruled"></i>
-          </div>
-          <h5>Donor &amp; Institutional Reporting</h5>
-          <p>Generate Statement of Financial Activities (SOFA), Functional Expenses, and Budget vs. Actual (BvA) reports formatted for international donors.</p>
-          <div class="bento-tag-list">
-            <span class="bento-mini-tag">USAID / EU Format</span>
-            <span class="bento-mini-tag">Burn Rates</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Feature 8 -->
-      <div class="col-lg-4 col-md-6">
-        <div class="bento-card">
-          <div class="bento-icon-wrapper icon-cyan">
-            <i class="bi bi-hdd-network"></i>
-          </div>
-          <h5>Sovereign Deployment (Cloud or Local LAN)</h5>
-          <p>Deploy on one office computer via local LAN for complete data sovereignty, or host in our enterprise cloud with encrypted daily backups.</p>
-          <div class="bento-tag-list">
-            <span class="bento-mini-tag">Air-Gapped LAN</span>
-            <span class="bento-mini-tag">Enterprise Cloud</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Feature 9 -->
-      <div class="col-lg-4 col-md-6" id="narrative-reports">
-        <div class="bento-card">
-          <div class="bento-icon-wrapper icon-blue">
-            <i class="bi bi-file-earmark-word"></i>
-          </div>
-          <h5>Financial &amp; Narrative Report Studio (.docx)</h5>
-          <p>Organisation plan: produce branded Donor Grant, Trustees', Board &amp; Management reports uniting live General Ledger statements with AI-assisted narrative in editable Word (.docx).</p>
-          <div class="bento-tag-list">
-            <span class="bento-mini-tag">Editable Word .docx</span>
-            <span class="bento-mini-tag">NGO &amp; SME Packs</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- COMPARISON TABLE: WHY ACQUIRAL WINS -->
-  <div class="container section-spacing pt-0">
-    <div class="compare-table-card">
-      <div class="text-center mb-4">
-        <h3 class="fw-bold">Why Global &amp; African Organizations Choose Acquiral</h3>
-        <p class="text-muted">How Acquiral compares against generic commercial accounting tools.</p>
-      </div>
-
-      <div class="table-responsive">
-        <table class="table compare-table mb-0">
-          <thead>
-            <tr>
-              <th style="width: 32%;">Capability</th>
-              <th style="width: 34%;" class="compare-highlight text-primary"><i class="bi bi-check-circle-fill me-1 text-success"></i> Acquiral Platform</th>
-              <th style="width: 34%;">Generic Software</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><strong>Fund Accounting &amp; Ring-Fencing</strong></td>
-              <td class="compare-highlight text-success"><i class="bi bi-check2-circle me-1"></i> Native multi-donor ring-fencing; separate ledgers per grant</td>
-              <td class="text-muted">Fragile class/tag hacks; frequent donor commingling</td>
-            </tr>
-            <tr>
-              <td><strong>Nigeria Tax Act 2025 Payroll</strong></td>
-              <td class="compare-highlight text-success"><i class="bi bi-check2-circle me-1"></i> 100% automated NTA 2025 PAYE, Pension (8%) &amp; NHF</td>
-              <td class="text-muted">Manual Excel tax tables; no direct statutory mapping</td>
-            </tr>
-            <tr>
-              <td><strong>Fixed Asset Grant Linkage</strong></td>
-              <td class="compare-highlight text-success"><i class="bi bi-check2-circle me-1"></i> Assets tied to specific donor grants; auto depreciation</td>
-              <td class="text-muted">Generic asset module with no donor handover records</td>
-            </tr>
-            <tr>
-              <td><strong>Institutional Donor &amp; Board Reports</strong></td>
-              <td class="compare-highlight text-success"><i class="bi bi-check2-circle me-1"></i> Combined Financial &amp; Narrative Report Studio in editable Word (.docx) + BvA tables</td>
-              <td class="text-muted">Raw spreadsheets only — days of manual Word formatting before deadlines</td>
-            </tr>
-            <tr>
-              <td><strong>Deployment Flexibility</strong></td>
-              <td class="compare-highlight text-success"><i class="bi bi-check2-circle me-1"></i> Sovereign Local LAN deployment or Secure Cloud</td>
-              <td class="text-muted">Cloud-only with high bandwidth dependency</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- METRICS & IMPACT STATS BAND -->
-  <div class="container section-spacing pt-0">
-    <div class="stats-band">
-      <div class="row g-4 text-center">
-        <div class="col-6 col-md-3">
-          <div class="stat-number">100%</div>
-          <div class="stat-label">Nigeria Tax Act 2025 Ready</div>
-        </div>
-        <div class="col-6 col-md-3">
-          <div class="stat-number">₦41.8m+</div>
-          <div class="stat-label">Donor Grants Tracked</div>
-        </div>
-        <div class="col-6 col-md-3">
-          <div class="stat-number">99.8%</div>
-          <div class="stat-label">Donor Audit Pass Rate</div>
-        </div>
-        <div class="col-6 col-md-3">
-          <div class="stat-number">14 Days</div>
-          <div class="stat-label">Free Full-Access Trial</div>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- CALL TO ACTION BANNER -->
-  <div class="container pb-5">
-    <div class="cta-band">
-      <div class="cta-pill">
-        <i class="bi bi-stars"></i>
-        <span>Experience the modern standard of fund governance</span>
-      </div>
-      <h3>Ready to bring audit-proof clarity to your books?</h3>
-      <p class="cta-desc">
-        Join forward-thinking international NGOs and African enterprises managing multi-donor grants, assets, and payroll with zero stress. Try everything free for 14 days — no card needed.
-      </p>
-      <div class="d-flex flex-wrap justify-content-center gap-3">
-        <a href="{{ url_for('auth.signup') }}" class="btn btn-gold btn-lg px-4 d-inline-flex align-items-center gap-2">
-          <span>Start your 14-day free trial</span>
-          <i class="bi bi-arrow-right"></i>
-        </a>
-        <a href="{{ url_for('auth.login') }}" class="btn btn-outline-white btn-lg px-4">Log in to your account</a>
-      </div>
-      <div class="mt-4 pt-3" style="border-top: 1px solid rgba(255,255,255,0.12); color: rgba(255,255,255,0.85); font-size: 0.96rem;">
-        <i class="bi bi-envelope-fill text-warning me-2"></i>
-        Have questions or need a guided walkthrough? Email us at
-        <a href="mailto:{{ contact_email }}" class="fw-bold text-warning text-decoration-none">{{ contact_email }}</a>
-      </div>
-    </div>
-  </div>
-
-  <!-- FOOTER -->
-  <footer class="app-footer">
+  <!-- ===================================================================
+       CHARCOAL OBSIDIAN EDITORIAL FOOTER (Harmonized with Hero & CTA)
+       =================================================================== -->
+  <footer class="ed-footer">
     <div class="container">
       <div class="row g-4 justify-content-between mb-4">
         <div class="col-lg-5">
-          <div class="d-flex align-items-center gap-2 mb-3">
-            <img src="{{ url_for('static', filename='logo-full.png', v=3) }}" alt="{{ app_name }}" style="height:42px;width:auto;display:block;">
-          </div>
-          <p class="text-muted" style="max-width: 420px; font-size: 0.9rem; line-height: 1.6;">
-            The purpose-built fund accounting, fixed asset governance, and statutory payroll platform engineered for international donor accountability and African compliance.
+          <img src="{{ url_for('static', filename='logo-full-white.png', v=3) }}" alt="{{ app_name }}" style="height:40px;width:auto;display:block;" class="mb-3">
+          <p class="small mb-3" style="max-width:42ch;color:rgba(255,255,255,0.72);">
+            Cloud accounting, restricted fund governance, statutory Nigeria &amp; UK payroll, and editable Word (<code>.docx</code>) reporting engineered by {{ company_name }}.
           </p>
-          <div class="d-inline-flex align-items-center gap-2 mt-2 px-3 py-2 rounded-3" style="background:#f8fafc; border:1px solid rgba(212,160,23,0.45);">
-            <i class="bi bi-envelope-fill" style="color:#B8860B;"></i>
-            <span class="small text-dark fw-semibold">Further Inquiries:</span>
-            <a href="mailto:{{ contact_email }}" class="small fw-bold text-decoration-none" style="color:#081B34;">{{ contact_email }}</a>
+          <div class="ed-footer-inquiry small">
+            <i class="bi bi-envelope-fill" style="color:var(--ed-brass-bright);"></i>
+            <span class="fw-semibold">Further Inquiries:</span>
+            <a href="mailto:{{ contact_email }}" class="fw-bold" style="color:var(--ed-brass-bright);">{{ contact_email }}</a>
           </div>
         </div>
 
         <div class="col-lg-6">
-          <div class="row g-4 footer-links">
+          <div class="row g-4 small">
             <div class="col-6 col-sm-4">
-              <h6 class="fw-bold text-dark mb-3">Platform</h6>
-              <ul class="list-unstyled d-flex flex-column gap-2 small">
-                <li><a href="#fund-accounting">Fund Accounting</a></li>
-                <li><a href="#payroll">African Payroll (NTA 2025)</a></li>
-                <li><a href="#fixed-assets">Fixed Assets</a></li>
-                <li><a href="{{ url_for('billing.pricing') }}">Pricing Plans</a></li>
+              <div class="ed-footer-heading">Pricing</div>
+              <ul class="list-unstyled d-flex flex-column gap-2 mb-0">
+                <li><a href="{{ url_for('billing.pricing_edition', edition='ng-ngo') }}">Nigeria NGO (&#8358;)</a></li>
+                <li><a href="{{ url_for('billing.pricing_edition', edition='ng-sme') }}">Nigeria SME (&#8358;)</a></li>
+                <li><a href="{{ url_for('billing.pricing_edition', edition='uk-ngo') }}">UK NGO (&pound;)</a></li>
+                <li><a href="{{ url_for('billing.pricing_edition', edition='uk-sme') }}">UK SME (&pound;)</a></li>
               </ul>
             </div>
             <div class="col-6 col-sm-4">
-              <h6 class="fw-bold text-dark mb-3">Compliance</h6>
-              <ul class="list-unstyled d-flex flex-column gap-2 small">
-                <li><a href="#">Nigeria Tax Act 2025</a></li>
-                <li><a href="#">Donor Ring-Fencing</a></li>
-                <li><a href="#">IFRS / IPSAS Standards</a></li>
-                <li><a href="#">Audit Preparedness</a></li>
+              <div class="ed-footer-heading">Solutions</div>
+              <ul class="list-unstyled d-flex flex-column gap-2 mb-0">
+                <li><a href="{{ url_for('billing.solution_detail', slug='ngn-ngo') }}">NGN NGO Edition</a></li>
+                <li><a href="{{ url_for('billing.solution_detail', slug='ngn-sme') }}">NGN SME Edition</a></li>
+                <li><a href="{{ url_for('billing.solution_detail', slug='uk-ngo') }}">UK NGO Edition</a></li>
+                <li><a href="{{ url_for('billing.solution_detail', slug='uk-sme') }}">UK SME Edition</a></li>
               </ul>
             </div>
             <div class="col-6 col-sm-4">
-              <h6 class="fw-bold text-dark mb-3">Account</h6>
-              <ul class="list-unstyled d-flex flex-column gap-2 small">
+              <div class="ed-footer-heading">Account</div>
+              <ul class="list-unstyled d-flex flex-column gap-2 mb-0">
                 <li><a href="{{ url_for('auth.login') }}">Log In</a></li>
                 <li><a href="{{ url_for('auth.signup') }}">Start Free Trial</a></li>
-                <li><a href="{{ url_for('billing.pricing') }}">Subscription</a></li>
+                <li><a href="{{ url_for('try_demo') }}">Live Demo</a></li>
                 <li><a href="{{ url_for('referrals.public_landing') }}">Refer &amp; Earn</a></li>
+                <li><a href="{{ url_for('governance.user_guide') }}">User Guide</a></li>
               </ul>
             </div>
           </div>
         </div>
       </div>
 
-      <div class="border-top pt-4 mt-2 d-flex flex-column flex-md-row justify-content-between align-items-center gap-3 text-muted small">
+      <div class="ed-footer-bottom pt-3 mt-2 d-flex flex-column flex-md-row justify-content-between align-items-center gap-2 small">
         <div>
-          {{ app_name }} — a product of <a href="{{ company_url }}" target="_blank" rel="noopener" class="text-decoration-none fw-semibold text-dark">{{ company_name }}</a>. All rights reserved.
+          {{ app_name }} &mdash; a product of <a href="{{ company_url }}" target="_blank" rel="noopener" class="fw-semibold text-white">{{ company_name }}</a>. All rights reserved.
         </div>
-        <div>
-          {% include 'legal/_links.html' %}
-        </div>
+        <div>{% include 'legal/_links.html' %}</div>
       </div>
     </div>
   </footer>
 
-  <!-- Bootstrap JS & Interactive Tab Script -->
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script>
-    function switchTourTab(evt, tabId) {
-      const tabs = ['tab-grants', 'tab-payroll', 'tab-assets', 'tab-sofa'];
-      tabs.forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.style.display = (id === tabId) ? 'block' : 'none';
-      });
-      const buttons = document.querySelectorAll('.tour-nav-btn');
-      buttons.forEach(btn => btn.classList.remove('active'));
-      evt.currentTarget.classList.add('active');
-    }
-  </script>
+  <!-- Self-hosted vendor stack -->
+  <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='vendor/gsap/gsap.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='vendor/gsap/ScrollTrigger.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/acquiral-motion.js', v=3) }}"></script>
   {% include '_assistant_widget.html' %}
 </body>
 </html>

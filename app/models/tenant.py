@@ -44,9 +44,9 @@ ORG_TYPES = {
 
 BRAND_THEMES = {
     "navy_gold": {
-        "label": "Acquiral Classic (Navy & Gold)",
-        "primary": "#081B34",
-        "accent": "#D4A017",
+        "label": "Acquiral Classic (Obsidian & Sunlit Gold)",
+        "primary": "#141518",
+        "accent": "#F4DE76",
     },
     "emerald_slate": {
         "label": "Emerald Trust (Forest & Emerald)",
@@ -243,8 +243,8 @@ class Organization(db.Model):
             "primary_800": _shift_hex(primary, 1.12),
             "primary_700": _shift_hex(primary, 1.24),
             "accent": accent,
-            "accent_dark": _shift_hex(accent, 0.84),
-            "accent_soft": _shift_hex(accent, 1.85),
+            "accent_dark": "#8E6B10" if is_default else _shift_hex(accent, 0.84),
+            "accent_soft": "#FAF2CF" if is_default else _shift_hex(accent, 1.85),
         }
 
 

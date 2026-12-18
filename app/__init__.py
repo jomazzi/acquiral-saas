@@ -202,7 +202,7 @@ def create_app():
             base_currency="NGN",
             currency_sym="₦",
             currency_name="Nigerian Naira",
-            org_brand_colors={"theme": "navy_gold", "is_default": True, "primary": "#081B34", "primary_800": "#0F2D52", "primary_700": "#163B66", "accent": "#D4A017", "accent_dark": "#B8860B", "accent_soft": "#FBF1DA"},
+            org_brand_colors={"theme": "navy_gold", "is_default": True, "primary": "#141518", "primary_800": "#1F2127", "primary_700": "#2C2F38", "accent": "#F4DE76", "accent_dark": "#8E6B10", "accent_soft": "#FAF2CF"},
             org_has_logo=False,
             org_logo_url=None,
             org_tagline="",
