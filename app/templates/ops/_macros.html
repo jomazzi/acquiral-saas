@@ -1,4 +1,32 @@
 {% macro badge(s) %}
-{% set cls = {"active":"success","comped":"info","trialing":"primary","canceling":"warning","past_due":"warning","expired":"danger","canceled":"secondary"}.get(s, "secondary") %}
-<span class="badge bg-{{ cls }}">{{ s }}</span>
+{% set cls = {
+  "active": "success",
+  "comped": "info text-dark",
+  "trialing": "primary",
+  "canceling": "warning text-dark",
+  "past_due": "warning text-dark",
+  "expired": "danger",
+  "canceled": "secondary",
+  "suspended": "danger",
+  "paid": "success",
+  "pending": "warning text-dark",
+  "rejected": "danger"
+}.get(s, "secondary") %}
+<span class="badge rounded-pill bg-{{ cls }}">{{ s|replace('_', ' ') }}</span>
+{% endmacro %}
+
+{% macro action_badge(a) %}
+{% if a in ('login_failed', 'login_blocked', '2fa_failed', 'stepup_failed', 'ops_password_failed') %}
+  <span class="badge rounded-pill bg-danger">{{ a }}</span>
+{% elif a in ('login', 'logout', 'ops_password_changed') %}
+  <span class="badge rounded-pill bg-dark">{{ a }}</span>
+{% elif a.startswith('sub_') or a.startswith('user_') %}
+  <span class="badge rounded-pill bg-primary">{{ a }}</span>
+{% elif a.startswith('pricing_') or a.startswith('campaign_') or a.startswith('bonus_') %}
+  <span class="badge rounded-pill bg-warning text-dark">{{ a }}</span>
+{% elif a.startswith('referral_') %}
+  <span class="badge rounded-pill bg-success">{{ a }}</span>
+{% else %}
+  <span class="badge rounded-pill bg-secondary">{{ a }}</span>
+{% endif %}
 {% endmacro %}

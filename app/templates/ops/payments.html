@@ -1,19 +1,88 @@
 {% extends "ops/_layout.html" %}
-{% block title %}Payments{% endblock %}
+{% block title %}Payments Ledger{% endblock %}
+{% block heading %}Subscription Payments{% endblock %}
+{% block subtitle %}<div class="text-muted small">All automated Paystack/Paddle charges and manual bank-transfer activations across tenants.</div>{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('ops.payments_csv', currency=currency, month=month, plan_key=plan_key) }}" class="btn btn-sm btn-outline-dark">
+  <i class="bi bi-download me-1"></i>Export CSV
+</a>
+{% endblock %}
+
 {% block body %}
-<h1 class="h4 mb-3">Subscription payments</h1>
-<form class="row g-2 mb-3" method="get">
-  <div class="col-md-3"><select class="form-select" name="currency"><option value="">All currencies</option>{% for c in currencies %}<option value="{{ c }}" {{ 'selected' if c == currency }}>{{ c }}</option>{% endfor %}</select></div>
-  <div class="col-md-3"><input class="form-control" name="month" value="{{ month }}" placeholder="Month, e.g. 2026-11"></div>
-  <div class="col-md-2"><button class="btn btn-dark w-100">Filter</button></div>
-</form>
-<div class="mb-3">{% for r in totals %}<span class="me-4"><strong>{{ r.total|opsmoney(r.currency) }}</strong> <span class="text-muted small">{{ r.n }} payments</span></span>{% else %}<span class="text-muted">No payments for this filter.</span>{% endfor %}</div>
-<table class="table table-sm bg-white">
-  <thead><tr><th>Date</th><th>Organisation</th><th>Plan</th><th>Reference</th><th class="text-end">Amount</th></tr></thead>
-  <tbody>{% for p in items %}<tr><td>{{ p.paid_at|opsdt }}</td><td><a href="{{ url_for('ops.subscriber', org_id=p.org_id) }}">{{ p.name }}</a></td><td>{{ p.plan_key }} {{ p.plan_interval }}</td><td><code>{{ p.reference }}</code></td><td class="text-end">{{ p.amount_minor|opsmoney(p.currency) }}</td></tr>{% endfor %}</tbody>
-</table>
-<div class="d-flex gap-3">
-  {% if page > 1 %}<a href="{{ url_for('ops.payments', currency=currency, month=month, page=page-1) }}">&larr; Newer</a>{% endif %}
-  {% if more %}<a href="{{ url_for('ops.payments', currency=currency, month=month, page=page+1) }}">Older &rarr;</a>{% endif %}
+<div class="ops-card p-3 mb-3">
+  <form class="row g-2 align-items-end" method="get">
+    <div class="col-6 col-md-3">
+      <label class="form-label small fw-semibold mb-1">Currency</label>
+      <select class="form-select form-select-sm" name="currency">
+        <option value="">All currencies</option>
+        {% for c in currencies %}<option value="{{ c }}" {{ 'selected' if c == currency }}>{{ c }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small fw-semibold mb-1">Plan</label>
+      <select class="form-select form-select-sm" name="plan_key">
+        <option value="">All plans</option>
+        {% for k, p in plans.PLANS.items() %}<option value="{{ k }}" {{ 'selected' if k == plan_key }}>{{ p.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small fw-semibold mb-1">Month (YYYY-MM)</label>
+      <input class="form-control form-control-sm" name="month" value="{{ month }}" placeholder="e.g. 2026-12">
+    </div>
+    <div class="col-6 col-md-3 d-flex gap-1">
+      <button class="btn btn-sm btn-ops-primary flex-grow-1"><i class="bi bi-funnel me-1"></i>Filter</button>
+      {% if currency or month or plan_key %}
+      <a href="{{ url_for('ops.payments') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x-lg"></i></a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<div class="row g-3 mb-3">
+  {% for r in totals %}
+  <div class="col-6 col-md-4 col-lg-3">
+    <div class="ops-kpi accent-gold">
+      <div class="ops-kpi-label">{{ r.currency }} Total</div>
+      <div class="ops-kpi-value">{{ r.total|opsmoney(r.currency) }}</div>
+      <div class="small text-muted mt-1">{{ r.n }} payment{{ '' if r.n == 1 else 's' }}</div>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12"><div class="ops-card p-3 small text-muted">No subscription payments match the current filter.</div></div>
+  {% endfor %}
+</div>
+
+<div class="ops-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table ops-table">
+      <thead><tr><th>Date (UTC)</th><th>Organisation</th><th>Plan</th><th>Reference</th><th class="text-end">Amount</th></tr></thead>
+      <tbody>
+        {% for p in items %}
+        <tr>
+          <td class="ops-mono small">{{ p.paid_at|opsdt }}</td>
+          <td><a href="{{ url_for('ops.subscriber', org_id=p.org_id) }}" class="fw-semibold text-decoration-none text-dark">{{ p.name }}</a></td>
+          <td>
+            <span class="badge bg-light text-dark border">{{ (p.plan_key or '—')|title }}</span>
+            <span class="small text-muted ms-1">{{ p.plan_interval or '' }}</span>
+            {% if p.bonus_months %}<span class="badge bg-info text-dark ms-1">+{{ p.bonus_months }}m</span>{% endif %}
+          </td>
+          <td><code class="ops-mono small">{{ p.reference }}</code></td>
+          <td class="text-end ops-mono fw-semibold">{{ p.amount_minor|opsmoney(p.currency) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted py-4">No payments to display.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mt-3 small">
+  <div class="text-muted">Page {{ page }}</div>
+  <div class="d-flex gap-2">
+    {% if page > 1 %}<a class="btn btn-sm btn-outline-dark" href="{{ url_for('ops.payments', currency=currency, month=month, plan_key=plan_key, page=page-1) }}">&larr; Newer</a>{% endif %}
+    {% if more %}<a class="btn btn-sm btn-outline-dark" href="{{ url_for('ops.payments', currency=currency, month=month, plan_key=plan_key, page=page+1) }}">Older &rarr;</a>{% endif %}
+  </div>
 </div>
 {% endblock %}

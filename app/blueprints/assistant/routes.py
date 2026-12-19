@@ -135,8 +135,9 @@ def welcome_pref():
     payload = request.get_json(silent=True) or {}
     enabled = bool(payload.get("enabled"))
 
-    # Shared demo tenant is read-only — acknowledge cleanly without mutating DB
+    # Shared demo tenant is read-only — store preference only in the ephemeral cookie session (zero DB writes)
     if current_user.organization and current_user.organization.is_demo:
+        session["demo_mivon_welcome"] = enabled
         return jsonify({"enabled": enabled, "demo": True}), 200
 
     current_user.show_mivon_welcome = enabled

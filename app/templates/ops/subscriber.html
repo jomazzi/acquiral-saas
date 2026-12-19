@@ -1,30 +1,334 @@
 {% extends "ops/_layout.html" %}
-{% from "ops/_macros.html" import badge %}
+{% from "ops/_macros.html" import badge, action_badge %}
 {% block title %}{{ o.name }}{% endblock %}
+{% block heading %}{{ o.name }}{% endblock %}
+{% block subtitle %}
+<div class="d-flex flex-wrap align-items-center gap-2 mt-1 small">
+  {{ badge(o.state) }}
+  {% if o.is_demo %}<span class="badge bg-secondary">Public Demo</span>{% endif %}
+  {% if not o.active %}<span class="badge bg-danger">Suspended</span>{% endif %}
+  <span class="badge bg-light text-dark border">{{ o.country }} &middot; {{ o.base_currency }}</span>
+  <span class="badge bg-light text-dark border">{{ o.org_type|upper }}</span>
+  <span class="text-muted ops-mono">{{ o.slug }}</span>
+</div>
+{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('ops.subscribers') }}" class="btn btn-sm btn-outline-dark">&larr; All Subscribers</a>
+{% endblock %}
+
 {% block body %}
-<p><a href="{{ url_for('ops.subscribers') }}">&larr; Subscribers</a></p>
-<h1 class="h4 mb-3">{{ o.name }} {{ badge(o.state) }}{% if o.is_demo %} <span class="badge bg-secondary">demo</span>{% endif %}</h1>
-<table class="table table-sm bg-white mb-4"><tbody>
-  <tr><td>Slug</td><td>{{ o.slug }}</td></tr>
-  <tr><td>Created</td><td>{{ o.created_at|opsdt }}</td></tr>
-  <tr><td>Billing status</td><td>{{ o.billing_status }}</td></tr>
-  <tr><td>Billing email</td><td>{{ o.billing_email or '—' }}</td></tr>
-  <tr><td>Plan</td><td>{{ o.plan_key or '—' }} {{ o.plan_interval or '' }} {{ o.plan_currency or '' }}</td></tr>
-  <tr><td>Trial ends</td><td>{{ o.trial_ends_at|opsdt }}</td></tr>
-  <tr><td>Current period ends</td><td>{{ o.current_period_end|opsdt }}</td></tr>
-  <tr><td>Paystack customer / subscription</td><td><code>{{ o.paystack_customer_code or '—' }}</code> / <code>{{ o.paystack_subscription_code or '—' }}</code></td></tr>
-</tbody></table>
+<div class="row g-3">
+  <!-- Left Column: Account Profile, Users, Payments, Audit -->
+  <div class="col-lg-7">
+    <div class="ops-card mb-3">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-building me-2" style="color:var(--ops-gold-dark);"></i>Workspace &amp; Billing Metadata</h2>
+        <span class="small text-muted">Created {{ o.created_at|opsdt }}</span>
+      </div>
+      <table class="table ops-table">
+        <tbody>
+          <tr><td class="text-muted" style="width:38%">Billing Status</td><td>{{ badge(o.billing_status) }} <span class="text-muted small ms-1">(access: {{ o.state }})</span></td></tr>
+          <tr><td class="text-muted">Plan &amp; Interval</td><td><strong>{{ (o.plan_key or '—')|title }}</strong> {{ o.plan_interval or '' }} {{ o.plan_currency or '' }}</td></tr>
+          <tr><td class="text-muted">Billing Email</td><td>{{ o.billing_email or '—' }}</td></tr>
+          <tr><td class="text-muted">Trial Ends (UTC)</td><td class="ops-mono small">{{ o.trial_ends_at|opsdt }}</td></tr>
+          <tr><td class="text-muted">Current Period Ends (UTC)</td><td class="ops-mono small">{{ o.current_period_end|opsdt }}</td></tr>
+          <tr><td class="text-muted">Referral Code / Wallet</td><td><code class="ops-mono">{{ o.referral_code or '—' }}</code> &middot; <strong class="ops-mono">{{ o.wallet_credit_minor|opsmoney(o.base_currency) }}</strong></td></tr>
+          <tr><td class="text-muted">Paystack IDs</td><td class="ops-mono small">{{ o.paystack_customer_code or '—' }} / {{ o.paystack_subscription_code or '—' }}</td></tr>
+          <tr><td class="text-muted">Paddle IDs</td><td class="ops-mono small">{{ o.paddle_customer_id or '—' }} / {{ o.paddle_subscription_id or '—' }}</td></tr>
+        </tbody>
+      </table>
+    </div>
 
-<h2 class="h6">Users (account details only)</h2>
-<table class="table table-sm bg-white mb-4">
-  <thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Active</th><th>Email</th><th>Verified</th><th>Terms</th></tr></thead>
-  <tbody>{% for u in users %}<tr><td>{{ u.username }}</td><td>{{ u.full_name or '' }}</td><td>{{ u.role }}</td><td>{{ 'yes' if u.active else 'no' }}</td><td>{{ u.email or '—' }}</td><td>{{ 'yes' if u.email_verified else 'no' }}</td><td>{{ u.terms_version or '—' }}</td></tr>{% endfor %}</tbody>
-</table>
+    <!-- Users Table with Inline Support Actions -->
+    <div class="ops-card mb-3">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-people me-2" style="color:var(--ops-gold-dark);"></i>Users ({{ users|length }})</h2>
+        <span class="small text-muted">Password hashes are never visible to Ops</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table ops-table">
+          <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Email</th><th>Support Action (2FA)</th></tr></thead>
+          <tbody>
+            {% for u in users %}
+            <tr>
+              <td>
+                <div class="fw-semibold">{{ u.username }}</div>
+                <div class="small text-muted">{{ u.full_name or '' }}</div>
+              </td>
+              <td><span class="badge bg-light text-dark border">{{ u.role }}</span></td>
+              <td>
+                {% if u.active %}<span class="badge bg-success">active</span>{% else %}<span class="badge bg-danger">disabled</span>{% endif %}
+                {% if u.email_verified %}
+                  <span class="badge bg-light text-success border"><i class="bi bi-check-circle-fill"></i> verified</span>
+                {% else %}
+                  <span class="badge bg-warning text-dark">unverified</span>
+                {% endif %}
+              </td>
+              <td class="small">{{ u.email or '—' }}</td>
+              <td>
+                {% if not o.is_demo %}
+                <details>
+                  <summary class="btn btn-sm btn-outline-dark">Manage</summary>
+                  <div class="border rounded bg-light p-2 mt-2" style="min-width:230px">
+                    {% if not u.email_verified %}
+                    <form method="post" action="{{ url_for('ops.subscriber_user_action', org_id=o.id, uid=u.id) }}" class="mb-2 pb-2 border-bottom">
+                      <input type="hidden" name="csrf" value="{{ csrf }}">
+                      <input type="hidden" name="action" value="verify_email">
+                      <div class="small fw-semibold mb-1">Confirm Email Manually</div>
+                      <div class="d-flex gap-1">
+                        <input class="form-control form-control-sm ops-totp-input" name="code" inputmode="numeric" maxlength="8" placeholder="2FA code" required>
+                        <button class="btn btn-sm btn-success text-nowrap">Verify</button>
+                      </div>
+                    </form>
+                    {% endif %}
+                    <form method="post" action="{{ url_for('ops.subscriber_user_action', org_id=o.id, uid=u.id) }}" class="mb-2 pb-2 border-bottom">
+                      <input type="hidden" name="csrf" value="{{ csrf }}">
+                      <input type="hidden" name="action" value="set_role">
+                      <div class="small fw-semibold mb-1">Change Role</div>
+                      <select class="form-select form-select-sm mb-1" name="role">
+                        {% for r in user_roles %}<option value="{{ r }}" {{ 'selected' if r == u.role }}>{{ r }}</option>{% endfor %}
+                      </select>
+                      <div class="d-flex gap-1">
+                        <input class="form-control form-control-sm ops-totp-input" name="code" inputmode="numeric" maxlength="8" placeholder="2FA code" required>
+                        <button class="btn btn-sm btn-ops-primary text-nowrap">Set</button>
+                      </div>
+                    </form>
+                    <form method="post" action="{{ url_for('ops.subscriber_user_action', org_id=o.id, uid=u.id) }}">
+                      <input type="hidden" name="csrf" value="{{ csrf }}">
+                      <input type="hidden" name="action" value="toggle_active">
+                      <div class="d-flex gap-1">
+                        <input class="form-control form-control-sm ops-totp-input" name="code" inputmode="numeric" maxlength="8" placeholder="2FA code" required>
+                        <button class="btn btn-sm {{ 'btn-outline-danger' if u.active else 'btn-outline-success' }} text-nowrap">{{ 'Disable' if u.active else 'Enable' }}</button>
+                      </div>
+                    </form>
+                  </div>
+                </details>
+                {% else %}
+                <span class="text-muted small">Protected demo</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-muted text-center py-3">No users found.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
 
-<h2 class="h6">Subscription payments</h2>
-<table class="table table-sm bg-white">
-  <thead><tr><th>Date</th><th>Plan</th><th>Reference</th><th class="text-end">Amount</th></tr></thead>
-  <tbody>{% for p in payments %}<tr><td>{{ p.paid_at|opsdt }}</td><td>{{ p.plan_key }} {{ p.plan_interval }}</td><td><code>{{ p.reference }}</code></td><td class="text-end">{{ p.amount_minor|opsmoney(p.currency) }}</td></tr>{% else %}<tr><td colspan="4" class="text-muted">No payments.</td></tr>{% endfor %}</tbody>
-</table>
-<p class="text-muted small">Accounting, payroll and bank records are not visible to this console.</p>
+    <!-- Payments -->
+    <div class="ops-card mb-3">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-credit-card me-2" style="color:var(--ops-gold-dark);"></i>Subscription Payments</h2>
+      </div>
+      <div class="table-responsive">
+        <table class="table ops-table">
+          <thead><tr><th>Date</th><th>Plan</th><th>Reference</th><th class="text-end">Amount</th></tr></thead>
+          <tbody>
+            {% for p in payments %}
+            <tr>
+              <td class="ops-mono small">{{ p.paid_at|opsdt }}</td>
+              <td>{{ p.plan_key }} {{ p.plan_interval }}{% if p.bonus_months %} <span class="badge bg-info text-dark">+{{ p.bonus_months }}m</span>{% endif %}</td>
+              <td><code class="ops-mono small">{{ p.reference }}</code></td>
+              <td class="text-end ops-mono fw-semibold">{{ p.amount_minor|opsmoney(p.currency) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-muted text-center py-3">No subscription payments yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Subscriber Audit Trail -->
+    <div class="ops-card">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-clock-history me-2" style="color:var(--ops-gold-dark);"></i>Recent Ops Activity</h2>
+      </div>
+      <div class="table-responsive">
+        <table class="table ops-table">
+          <thead><tr><th>When</th><th>Admin</th><th>Action</th><th>Detail</th></tr></thead>
+          <tbody>
+            {% for a in org_audit %}
+            <tr>
+              <td class="ops-mono small">{{ a.created_at|opsdt }}</td>
+              <td class="small">{{ a.admin_username or '—' }}</td>
+              <td>{{ action_badge(a.action) }}</td>
+              <td class="small">{{ a.detail or '' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-muted text-center py-3">No Ops actions logged yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Step-Up 2FA Admin Actions -->
+  <div class="col-lg-5">
+    {% if o.is_demo %}
+    <div class="ops-card p-4">
+      <h2 class="ops-card-title mb-2"><i class="bi bi-shield-lock-fill me-2"></i>Public Demo Protection</h2>
+      <p class="small text-muted mb-0">This is the shared read-only demo workspace. Lifecycle mutations are locked here to prevent accidental disruption of the public sandbox.</p>
+    </div>
+    {% else %}
+    <div class="alert alert-light border small mb-3" style="border-left:3px solid var(--ops-gold-mid) !important;">
+      <i class="bi bi-key-fill me-1" style="color:var(--ops-gold-dark);"></i>
+      Every administrative change below requires a <strong>fresh 6-digit Authenticator code</strong> and is permanently logged. Customer accounting, payroll &amp; bank data remains invisible to this console.
+    </div>
+
+    <!-- 1. Manual / Bank Transfer Activation -->
+    <div class="ops-card mb-3">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-bank2 me-2 text-success"></i>Record Manual / Bank Payment &amp; Activate</h2>
+      </div>
+      <form method="post" action="{{ url_for('ops.subscriber_manual_activate', org_id=o.id) }}" class="p-3">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold mb-1">Plan</label>
+            <select class="form-select form-select-sm" name="plan_key">
+              {% for k, p in plans.PLANS.items() %}
+              <option value="{{ k }}" {{ 'selected' if o.plan_key == k }}>{{ p.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold mb-1">Billing Interval</label>
+            <select class="form-select form-select-sm" name="interval">
+              <option value="annual" {{ 'selected' if o.plan_interval == 'annual' }}>Annual (365 days)</option>
+              <option value="monthly" {{ 'selected' if o.plan_interval == 'monthly' }}>Monthly (30 days)</option>
+            </select>
+          </div>
+          <div class="col-5">
+            <label class="form-label small fw-semibold mb-1">Currency</label>
+            <select class="form-select form-select-sm" name="currency">
+              {% for c in currencies %}<option value="{{ c }}" {{ 'selected' if (o.plan_currency or o.base_currency) == c }}>{{ c }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-7">
+            <label class="form-label small fw-semibold mb-1">Amount Received</label>
+            <input class="form-control form-control-sm" name="amount" placeholder="e.g. 244800.00" required>
+          </div>
+          <div class="col-8">
+            <label class="form-label small fw-semibold mb-1">Bank / Invoice Reference</label>
+            <input class="form-control form-control-sm" name="reference" placeholder="e.g. WISE-UK-2026-0041" required>
+          </div>
+          <div class="col-4">
+            <label class="form-label small fw-semibold mb-1">Bonus Months</label>
+            <input class="form-control form-control-sm" type="number" min="0" max="6" name="bonus_months" value="0">
+          </div>
+        </div>
+        <div class="d-flex gap-2 mt-2">
+          <input class="form-control form-control-sm ops-totp-input" name="code" inputmode="numeric" maxlength="8" placeholder="6-digit 2FA" required style="max-width:140px;">
+          <button class="btn btn-sm btn-success flex-grow-1 fw-semibold">Record Payment &amp; Activate</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- 2. Extend Free Trial -->
+    <div class="ops-card mb-3">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-hourglass-top me-2 text-primary"></i>Extend Free Trial</h2>
+      </div>
+      <form method="post" action="{{ url_for('ops.subscriber_extend_trial', org_id=o.id) }}" class="p-3">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="row g-2 mb-2">
+          <div class="col-5">
+            <label class="form-label small fw-semibold mb-1">Add Days</label>
+            <select class="form-select form-select-sm" name="days">
+              <option value="7">+7 days</option>
+              <option value="14" selected>+14 days</option>
+              <option value="30">+30 days</option>
+              <option value="60">+60 days</option>
+              <option value="90">+90 days</option>
+            </select>
+          </div>
+          <div class="col-7">
+            <label class="form-label small fw-semibold mb-1">Reason (audit note)</label>
+            <input class="form-control form-control-sm" name="reason" placeholder="e.g. Board review pending">
+          </div>
+        </div>
+        <div class="d-flex gap-2">
+          <input class="form-control form-control-sm ops-totp-input" name="code" inputmode="numeric" maxlength="8" placeholder="6-digit 2FA" required style="max-width:140px;">
+          <button class="btn btn-sm btn-ops-primary flex-grow-1">Extend Trial</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- 3. Comped Access -->
+    <div class="ops-card mb-3">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-award me-2" style="color:var(--ops-gold-dark);"></i>Comped / Partner Access</h2>
+      </div>
+      <form method="post" action="{{ url_for('ops.subscriber_comp', org_id=o.id) }}" class="p-3">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% if o.billing_status == 'comped' %}
+          <input type="hidden" name="mode" value="revoke">
+          <p class="small text-muted mb-2">This organisation currently has free <strong>comped</strong> access.</p>
+          <input class="form-control form-control-sm mb-2" name="reason" placeholder="Reason for revoking comped access">
+          <div class="d-flex gap-2">
+            <input class="form-control form-control-sm ops-totp-input" name="code" inputmode="numeric" maxlength="8" placeholder="6-digit 2FA" required style="max-width:140px;">
+            <button class="btn btn-sm btn-outline-warning text-dark fw-semibold flex-grow-1">Revoke Comped Access</button>
+          </div>
+        {% else %}
+          <input type="hidden" name="mode" value="grant">
+          <div class="row g-2 mb-2">
+            <div class="col-5">
+              <label class="form-label small fw-semibold mb-1">Plan Tier</label>
+              <select class="form-select form-select-sm" name="plan_key">
+                <option value="organisation" selected>Organisation</option>
+                <option value="starter">Starter</option>
+              </select>
+            </div>
+            <div class="col-7">
+              <label class="form-label small fw-semibold mb-1">Reason</label>
+              <input class="form-control form-control-sm" name="reason" placeholder="e.g. Founding NGO partner">
+            </div>
+          </div>
+          <div class="d-flex gap-2">
+            <input class="form-control form-control-sm ops-totp-input" name="code" inputmode="numeric" maxlength="8" placeholder="6-digit 2FA" required style="max-width:140px;">
+            <button class="btn btn-sm btn-ops-gold flex-grow-1">Grant Comped Access</button>
+          </div>
+        {% endif %}
+      </form>
+    </div>
+
+    <!-- 4. Edition Mode & Suspension -->
+    <div class="ops-card mb-3">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-sliders me-2"></i>Edition &amp; Workspace Status</h2>
+      </div>
+      <div class="p-3">
+        <form method="post" action="{{ url_for('ops.subscriber_org_type', org_id=o.id) }}" class="pb-3 mb-3 border-bottom">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label class="form-label small fw-semibold mb-1">Edition Mode (NGO / SME)</label>
+          <div class="d-flex gap-2">
+            <select class="form-select form-select-sm" name="org_type" style="max-width:130px;">
+              <option value="ngo" {{ 'selected' if o.org_type == 'ngo' }}>NGO / Charity</option>
+              <option value="sme" {{ 'selected' if o.org_type == 'sme' }}>SME / Business</option>
+            </select>
+            <input class="form-control form-control-sm ops-totp-input" name="code" inputmode="numeric" maxlength="8" placeholder="2FA" required style="max-width:110px;">
+            <button class="btn btn-sm btn-outline-dark flex-grow-1">Switch</button>
+          </div>
+        </form>
+
+        <form method="post" action="{{ url_for('ops.subscriber_suspend', org_id=o.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label class="form-label small fw-semibold mb-1">{{ 'Suspend Organisation' if o.active else 'Reactivate Organisation' }}</label>
+          <input class="form-control form-control-sm mb-2" name="reason" placeholder="Reason (logged in Ops Audit)">
+          <div class="d-flex gap-2">
+            <input class="form-control form-control-sm ops-totp-input" name="code" inputmode="numeric" maxlength="8" placeholder="6-digit 2FA" required style="max-width:140px;">
+            <button class="btn btn-sm {{ 'btn-danger' if o.active else 'btn-success' }} flex-grow-1 fw-semibold">
+              {{ 'Suspend Workspace' if o.active else 'Reactivate Workspace' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
 {% endblock %}

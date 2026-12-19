@@ -1,42 +1,247 @@
 {% extends "ops/_layout.html" %}
-{% from "ops/_macros.html" import badge %}
-{% block title %}Dashboard{% endblock %}
+{% from "ops/_macros.html" import badge, action_badge %}
+{% block title %}Command Dashboard{% endblock %}
+{% block heading %}Command Dashboard{% endblock %}
+{% block subtitle %}<div class="text-muted small">Live platform health, subscriber pipeline &amp; revenue overview (public demo excluded from counts).</div>{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('ops.subscribers') }}" class="btn btn-sm btn-ops-primary"><i class="bi bi-buildings me-1"></i>Manage Subscribers</a>
+{% endblock %}
+
 {% block body %}
-<h1 class="h4 mb-3">Dashboard</h1>
-<div class="row g-3 mb-2">
-  {% for label, value in [("Organisations", t.orgs), ("Trialing", t.trialing), ("Active", t.active), ("Past due", t.past_due), ("Canceled", t.canceled), ("Comped", t.comped), ("Users", users_n)] %}
-  <div class="col-6 col-md-3 col-lg"><div class="card p-3 text-center"><div class="text-muted small">{{ label }}</div><div class="h3 mb-0">{{ value }}</div></div></div>
-  {% endfor %}
-</div>
-<p class="text-muted small">Organisation counts exclude the public demo.</p>
-
+<!-- Primary KPI Row -->
 <div class="row g-3 mb-4">
-  <div class="col-md-6"><div class="card p-3"><h2 class="h6">Subscription revenue this month</h2>
-    {% for r in month %}<div>{{ r.total|opsmoney(r.currency) }} <span class="text-muted small">({{ r.n }} payments)</span></div>{% else %}<div class="text-muted">No payments yet.</div>{% endfor %}</div></div>
-  <div class="col-md-6"><div class="card p-3"><h2 class="h6">All time</h2>
-    {% for r in alltime %}<div>{{ r.total|opsmoney(r.currency) }} <span class="text-muted small">({{ r.n }} payments)</span></div>{% else %}<div class="text-muted">No payments yet.</div>{% endfor %}</div></div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ops-kpi accent-gold">
+      <div class="ops-kpi-label">Organisations</div>
+      <div class="ops-kpi-value">{{ t.orgs }}</div>
+      <div class="small text-muted mt-1">{{ t.ng_orgs }} NG &middot; {{ t.gb_orgs }} UK</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ops-kpi accent-green">
+      <div class="ops-kpi-label">Active Paid</div>
+      <div class="ops-kpi-value">{{ t.active }}</div>
+      <div class="small text-muted mt-1">{{ t.comped }} comped</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ops-kpi">
+      <div class="ops-kpi-label">Free Trials</div>
+      <div class="ops-kpi-value">{{ t.trialing }}</div>
+      <div class="small text-muted mt-1">{{ ending|length }} ending in 7d</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ops-kpi accent-amber">
+      <div class="ops-kpi-label">Needs Attention</div>
+      <div class="ops-kpi-value">{{ attention|length }}</div>
+      <div class="small text-muted mt-1">{{ t.past_due }} past due &middot; {{ t.suspended }} suspended</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ops-kpi">
+      <div class="ops-kpi-label">Total Users</div>
+      <div class="ops-kpi-value">{{ users_row.total }}</div>
+      <div class="small text-muted mt-1">{{ users_row.unverified }} unverified email</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="ops-kpi {{ 'accent-amber' if ops_pending_payouts else 'accent-green' }}">
+      <div class="ops-kpi-label">Pending Payouts</div>
+      <div class="ops-kpi-value">{{ ops_pending_payouts }}</div>
+      <div class="small mt-1"><a href="{{ url_for('ops.referrals') }}" class="text-decoration-none fw-semibold" style="color:var(--ops-gold-dark);">Review queue &rarr;</a></div>
+    </div>
+  </div>
 </div>
 
-<h2 class="h6">Trials ending in the next 7 days</h2>
-<table class="table table-sm bg-white mb-4"><tbody>
-  {% for o in ending %}<tr><td><a href="{{ url_for('ops.subscriber', org_id=o.id) }}">{{ o.name }}</a></td><td>{{ o.trial_ends_at|opsdt }}</td></tr>{% else %}<tr><td class="text-muted">None.</td></tr>{% endfor %}
-</tbody></table>
+<!-- Revenue + Mix Row -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-4">
+    <div class="ops-card h-100">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-calendar-check me-2" style="color:var(--ops-gold-dark);"></i>Revenue This Month</h2>
+      </div>
+      <div class="p-3">
+        {% for r in month %}
+          <div class="d-flex justify-content-between align-items-baseline py-1 border-bottom">
+            <span class="ops-mono fs-5 fw-semibold">{{ r.total|opsmoney(r.currency) }}</span>
+            <span class="badge bg-light text-dark border">{{ r.n }} payment{{ '' if r.n == 1 else 's' }}</span>
+          </div>
+        {% else %}
+          <div class="text-muted small">No subscription payments recorded this month.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="ops-card h-100">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-graph-up-arrow me-2" style="color:var(--ops-gold-dark);"></i>All-Time Revenue</h2>
+        <a href="{{ url_for('ops.payments') }}" class="small text-decoration-none fw-semibold">Ledger &rarr;</a>
+      </div>
+      <div class="p-3">
+        {% for r in alltime %}
+          <div class="d-flex justify-content-between align-items-baseline py-1 border-bottom">
+            <span class="ops-mono fs-5 fw-semibold">{{ r.total|opsmoney(r.currency) }}</span>
+            <span class="badge bg-light text-dark border">{{ r.n }} payment{{ '' if r.n == 1 else 's' }}</span>
+          </div>
+        {% else %}
+          <div class="text-muted small">No subscription payments recorded yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="ops-card h-100">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-pie-chart me-2" style="color:var(--ops-gold-dark);"></i>Edition &amp; Region Mix</h2>
+      </div>
+      <div class="p-3">
+        <div class="d-flex justify-content-between py-1 border-bottom small">
+          <span>NGO / Charity workspaces</span><strong class="ops-mono">{{ t.ngo_orgs }}</strong>
+        </div>
+        <div class="d-flex justify-content-between py-1 border-bottom small">
+          <span>SME / Commercial workspaces</span><strong class="ops-mono">{{ t.sme_orgs }}</strong>
+        </div>
+        <div class="d-flex justify-content-between py-1 border-bottom small">
+          <span>Nigeria (NGN)</span><strong class="ops-mono">{{ t.ng_orgs }}</strong>
+        </div>
+        <div class="d-flex justify-content-between py-1 small">
+          <span>United Kingdom (GBP)</span><strong class="ops-mono">{{ t.gb_orgs }}</strong>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-<h2 class="h6">Needs attention (past due, lapsed or expired trial)</h2>
-<table class="table table-sm bg-white mb-4"><tbody>
-  {% for o in attention %}<tr><td><a href="{{ url_for('ops.subscriber', org_id=o.id) }}">{{ o.name }}</a></td><td>{{ badge(o.billing_status) }}</td><td>{{ (o.current_period_end or o.trial_ends_at)|opsdt }}</td></tr>{% else %}<tr><td class="text-muted">Nothing needs attention.</td></tr>{% endfor %}
-</tbody></table>
+<!-- Actionable Queues -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="ops-card h-100">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-hourglass-split me-2 text-primary"></i>Trials Ending in Next 7 Days</h2>
+        <span class="badge bg-primary rounded-pill">{{ ending|length }}</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table ops-table">
+          <thead><tr><th>Organisation</th><th>Edition</th><th>Trial Ends (UTC)</th></tr></thead>
+          <tbody>
+            {% for o in ending %}
+            <tr>
+              <td><a href="{{ url_for('ops.subscriber', org_id=o.id) }}" class="fw-semibold text-decoration-none">{{ o.name }}</a></td>
+              <td><span class="badge bg-light text-dark border">{{ (o.country or 'NG') }} &middot; {{ (o.org_type or 'ngo')|upper }}</span></td>
+              <td class="ops-mono small">{{ o.trial_ends_at|opsdt }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-muted text-center py-3">No trials expiring in the next 7 days.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
 
-<h2 class="h6">Latest payments</h2>
-<table class="table table-sm bg-white mb-4"><tbody>
-  {% for p in recent %}<tr><td>{{ p.paid_at|opsdt }}</td><td><a href="{{ url_for('ops.subscriber', org_id=p.org_id) }}">{{ p.name }}</a></td><td>{{ p.plan_key }} {{ p.plan_interval }}</td><td class="text-end">{{ p.amount_minor|opsmoney(p.currency) }}</td></tr>{% else %}<tr><td class="text-muted">No payments yet.</td></tr>{% endfor %}
-</tbody></table>
+  <div class="col-lg-6">
+    <div class="ops-card h-100">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-exclamation-triangle-fill me-2 text-warning"></i>Needs Attention</h2>
+        <span class="badge bg-warning text-dark rounded-pill">{{ attention|length }}</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table ops-table">
+          <thead><tr><th>Organisation</th><th>Status</th><th>Date</th></tr></thead>
+          <tbody>
+            {% for o in attention %}
+            <tr>
+              <td>
+                <a href="{{ url_for('ops.subscriber', org_id=o.id) }}" class="fw-semibold text-decoration-none">{{ o.name }}</a>
+                {% if not o.active %}<span class="badge bg-danger ms-1">suspended</span>{% endif %}
+              </td>
+              <td>{{ badge(o.billing_status) }}</td>
+              <td class="ops-mono small">{{ (o.current_period_end or o.trial_ends_at)|opsdt }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-muted text-center py-3">All workspaces are in good standing.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
 
-<h2 class="h6">System</h2>
-<table class="table table-sm bg-white"><tbody>
-  <tr><td>Database migration</td><td><code>{{ system.head }}</code></td></tr>
-  <tr><td>Paystack</td><td>{{ system.paystack }}</td></tr>
-  <tr><td>Email sending</td><td>{{ system.mail }}</td></tr>
-  <tr><td>Server time (UTC)</td><td>{{ system.now|opsdt }}</td></tr>
-</tbody></table>
+<!-- Payments + Security Alerts + System Health -->
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="ops-card mb-3">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-receipt me-2" style="color:var(--ops-gold-dark);"></i>Latest Subscription Payments</h2>
+        <a href="{{ url_for('ops.payments') }}" class="small text-decoration-none fw-semibold">View all &rarr;</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table ops-table">
+          <thead><tr><th>Date</th><th>Organisation</th><th>Plan</th><th class="text-end">Amount</th></tr></thead>
+          <tbody>
+            {% for p in recent %}
+            <tr>
+              <td class="ops-mono small">{{ p.paid_at|opsdt }}</td>
+              <td><a href="{{ url_for('ops.subscriber', org_id=p.org_id) }}" class="fw-semibold text-decoration-none">{{ p.name }}</a></td>
+              <td>{{ p.plan_key }} {{ p.plan_interval }}</td>
+              <td class="text-end ops-mono fw-semibold">{{ p.amount_minor|opsmoney(p.currency) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-muted text-center py-3">No payments recorded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="ops-card">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-shield-exclamation me-2 text-danger"></i>Recent Security Alerts (14 Days)</h2>
+        <a href="{{ url_for('ops.audit', category='security') }}" class="small text-decoration-none fw-semibold">Security log &rarr;</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table ops-table">
+          <thead><tr><th>When</th><th>User</th><th>Event</th><th>IP</th></tr></thead>
+          <tbody>
+            {% for s in sec_alerts %}
+            <tr>
+              <td class="ops-mono small">{{ s.created_at|opsdt }}</td>
+              <td>{{ s.admin_username or '—' }}</td>
+              <td>{{ action_badge(s.action) }}</td>
+              <td class="ops-mono small">{{ s.ip or '—' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-muted text-center py-3"><i class="bi bi-check-circle-fill text-success me-1"></i>No failed logins, lockouts, or 2FA failures in the last 14 days.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="ops-card">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-hdd-rack me-2" style="color:var(--ops-gold-dark);"></i>System &amp; Integrations Health</h2>
+        <a href="{{ url_for('ops.security') }}" class="small text-decoration-none fw-semibold">Details &rarr;</a>
+      </div>
+      <table class="table ops-table">
+        <tbody>
+          <tr><td class="text-muted">DB Migration Head</td><td class="text-end"><code class="ops-mono">{{ system.head }}</code></td></tr>
+          <tr><td class="text-muted">Paystack (Nigeria)</td><td class="text-end"><span class="badge {{ 'bg-success' if system.paystack == 'LIVE' else ('bg-warning text-dark' if system.paystack == 'TEST' else 'bg-secondary') }}">{{ system.paystack }}</span></td></tr>
+          <tr><td class="text-muted">Paddle (UK)</td><td class="text-end"><span class="badge {{ 'bg-success' if system.paddle == 'LIVE' else ('bg-warning text-dark' if system.paddle == 'SANDBOX' else 'bg-secondary') }}">{{ system.paddle }}</span></td></tr>
+          <tr><td class="text-muted">Transactional Email (SMTP)</td><td class="text-end"><span class="badge {{ 'bg-success' if system.mail == 'Configured' else 'bg-secondary' }}">{{ system.mail }}</span></td></tr>
+          <tr><td class="text-muted">Mivon AI (Gemini)</td><td class="text-end"><span class="badge {{ 'bg-success' if system.gemini == 'Live API' else 'bg-secondary' }}">{{ system.gemini }}</span></td></tr>
+          <tr><td class="text-muted">Cloudflare Turnstile</td><td class="text-end"><span class="badge {{ 'bg-success' if system.turnstile == 'Active' else 'bg-secondary' }}">{{ system.turnstile }}</span></td></tr>
+          <tr><td class="text-muted">Live Demo Sandbox</td><td class="text-end small fw-semibold">{{ system.demo }}</td></tr>
+          <tr><td class="text-muted">Server Time (UTC)</td><td class="text-end ops-mono small">{{ system.now|opsdt }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
 {% endblock %}

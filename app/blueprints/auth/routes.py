@@ -101,7 +101,8 @@ def _verify_turnstile(token):
 VERIFY_EXEMPT = {"auth.verify_pending", "auth.verify_email", "auth.resend_verification",
                  "auth.change_email", "auth.logout", "static", "landing", "billing.pricing",
                  "billing.solution_detail", "assistant.chat", "referrals.public_landing",
-                 "referrals.referral_redirect",
+                 "referrals.referral_redirect", "try_demo", "demo_pending", "demo_resend", "demo_confirm",
+                 "pwa_manifest", "pwa_sw", "pwa_offline",
                  "legal.terms", "legal.privacy", "legal.dpa", "legal.sla"}
 
 
@@ -372,6 +373,10 @@ def login():
         # matched.
         user = User.query.filter_by(username=username).first()
         if user and user.active and user.check_password(password):
+            # Shared demo accounts must enter via the registered & email-confirmed /demo flow
+            if user.organization and user.organization.is_demo:
+                flash("To access the Acquiral Live Demo, please register and confirm your email address first.", "info")
+                return redirect(url_for("try_demo"))
             login_user(user)
             session["mivon_welcome_pending"] = True
             from app import set_tenant
@@ -391,13 +396,20 @@ def login():
 @auth_bp.route("/logout")
 @login_required
 def logout():
-    record_audit(
-        "Auth", "logout",
-        entity_type="User", entity_id=current_user.id, entity_label=current_user.username,
-        details=f"User {current_user.username} logged out.",
-        commit=True,
-    )
+    was_demo = bool(current_user.organization and current_user.organization.is_demo)
+    if not was_demo:
+        record_audit(
+            "Auth", "logout",
+            entity_type="User", entity_id=current_user.id, entity_label=current_user.username,
+            details=f"User {current_user.username} logged out.",
+            commit=True,
+        )
+    from app.blueprints.auth.demo_gate import clear_demo_session
     logout_user()
+    clear_demo_session()
+    if was_demo:
+        flash("You have signed out of the Live Demo sandbox. Your session details have been cleared.", "info")
+        return redirect(url_for("landing"))
     return redirect(url_for("auth.login"))
 
 

@@ -1,45 +1,44 @@
 {% extends "ops/_layout.html" %}
+{% from "ops/_macros.html" import badge %}
 {% block title %}Referrals &amp; Payouts{% endblock %}
+{% block heading %}Refer &amp; Earn Administration{% endblock %}
+{% block subtitle %}<div class="text-muted small">Approve bank payouts or decline &amp; refund credits — every payout decision requires a fresh Authenticator code.</div>{% endblock %}
+
 {% block body %}
-<h4 class="mb-3">Refer &amp; Earn — Referrals &amp; Payout Approvals</h4>
-
-{% with messages = get_flashed_messages(with_categories=true) %}
-  {% for cat, msg in messages %}
-    <div class="alert alert-{{ 'danger' if cat == 'error' else cat }} py-2 small">{{ msg }}</div>
-  {% endfor %}
-{% endwith %}
-
 <div class="row g-3 mb-4">
-  <div class="col-md-3">
-    <div class="card p-3">
-      <div class="small text-muted">Total Referrals</div>
-      <div class="fs-4 fw-bold">{{ stats.total_refs }}</div>
+  <div class="col-6 col-md-3">
+    <div class="ops-kpi">
+      <div class="ops-kpi-label">Total Referrals</div>
+      <div class="ops-kpi-value">{{ stats.total_refs }}</div>
     </div>
   </div>
-  <div class="col-md-3">
-    <div class="card p-3">
-      <div class="small text-muted">Verified Signups</div>
-      <div class="fs-4 fw-bold text-primary">{{ stats.qualified_refs }}</div>
+  <div class="col-6 col-md-3">
+    <div class="ops-kpi accent-gold">
+      <div class="ops-kpi-label">Verified Signups</div>
+      <div class="ops-kpi-value">{{ stats.qualified_refs }}</div>
     </div>
   </div>
-  <div class="col-md-3">
-    <div class="card p-3">
-      <div class="small text-muted">Paid Conversions (15%)</div>
-      <div class="fs-4 fw-bold text-success">{{ stats.converted_refs }}</div>
+  <div class="col-6 col-md-3">
+    <div class="ops-kpi accent-green">
+      <div class="ops-kpi-label">Paid Conversions (15%)</div>
+      <div class="ops-kpi-value">{{ stats.converted_refs }}</div>
     </div>
   </div>
-  <div class="col-md-3">
-    <div class="card p-3">
-      <div class="small text-muted">Pending Payout Requests</div>
-      <div class="fs-4 fw-bold text-warning">{{ pending_count }}</div>
+  <div class="col-6 col-md-3">
+    <div class="ops-kpi {{ 'accent-amber' if pending_count else 'accent-green' }}">
+      <div class="ops-kpi-label">Pending Payouts</div>
+      <div class="ops-kpi-value">{{ pending_count }}</div>
     </div>
   </div>
 </div>
 
-<div class="card mb-4">
-  <div class="card-header fw-semibold">Payout Requests</div>
+<div class="ops-card overflow-hidden mb-4">
+  <div class="ops-card-header">
+    <h2 class="ops-card-title"><i class="bi bi-cash-coin me-2" style="color:var(--ops-gold-dark);"></i>Cash Payout Requests</h2>
+    <span class="small text-muted"><i class="bi bi-key-fill me-1"></i>2FA step-up required</span>
+  </div>
   <div class="table-responsive">
-    <table class="table table-sm align-middle mb-0 small">
+    <table class="table ops-table">
       <thead>
         <tr>
           <th>Date</th>
@@ -47,60 +46,58 @@
           <th>Amount</th>
           <th>Bank Details</th>
           <th>Status</th>
-          <th>Action</th>
+          <th>Action (Step-Up 2FA)</th>
         </tr>
       </thead>
       <tbody>
         {% for p in payouts %}
         <tr>
-          <td class="text-nowrap">{{ p.created_at | opsdt }}</td>
-          <td class="fw-semibold">{{ p.org_name }}</td>
-          <td class="fw-bold">{{ p.amount_minor | opsmoney(p.currency) }}</td>
-          <td>
+          <td class="ops-mono small text-nowrap">{{ p.created_at|opsdt }}</td>
+          <td><a href="{{ url_for('ops.subscriber', org_id=p.organization_id) }}" class="fw-semibold text-decoration-none text-dark">{{ p.org_name }}</a></td>
+          <td class="ops-mono fw-bold">{{ p.amount_minor|opsmoney(p.currency) }}</td>
+          <td class="small">
             <div>{{ p.bank_name }} &middot; <strong>{{ p.account_name }}</strong></div>
-            <div class="text-muted">Acct: {{ p.account_number }}{% if p.routing_or_sort_code %} &middot; Sort/Routing: {{ p.routing_or_sort_code }}{% endif %}</div>
+            <div class="text-muted ops-mono">Acct: {{ p.account_number }}{% if p.routing_or_sort_code %} &middot; Sort/Routing: {{ p.routing_or_sort_code }}{% endif %}</div>
           </td>
           <td>
-            {% if p.status == 'paid' %}
-              <span class="badge bg-success">Paid</span>
-              <div class="text-muted" style="font-size:0.72rem;">Ref: {{ p.payout_reference }}</div>
-            {% elif p.status == 'rejected' %}
-              <span class="badge bg-danger">Rejected</span>
-              <div class="text-muted" style="font-size:0.72rem;">{{ p.admin_notes or '' }}</div>
-            {% else %}
-              <span class="badge bg-warning text-dark">Pending</span>
-            {% endif %}
+            {{ badge(p.status) }}
+            {% if p.payout_reference %}<div class="text-muted ops-mono mt-1" style="font-size:0.72rem;">Ref: {{ p.payout_reference }}</div>{% endif %}
+            {% if p.admin_notes and p.status == 'rejected' %}<div class="text-muted mt-1" style="font-size:0.72rem;">{{ p.admin_notes }}</div>{% endif %}
           </td>
           <td>
             {% if p.status == 'pending' %}
-            <form method="post" action="{{ url_for('ops.referral_payout_approve', pid=p.id) }}" class="d-flex gap-1 mb-1">
+            <form method="post" action="{{ url_for('ops.referral_payout_approve', pid=p.id) }}" class="d-flex flex-wrap gap-1 mb-2">
               <input type="hidden" name="csrf" value="{{ csrf }}">
-              <input type="text" name="payout_reference" class="form-control form-control-sm" placeholder="Transfer ref *" required style="max-width:150px;">
+              <input type="text" name="payout_reference" class="form-control form-control-sm" placeholder="Bank transfer ref *" required style="max-width:140px;">
+              <input type="text" name="code" class="form-control form-control-sm ops-totp-input" inputmode="numeric" maxlength="8" placeholder="2FA" required style="max-width:90px;">
               <button class="btn btn-sm btn-success text-nowrap">Mark Paid</button>
             </form>
-            <form method="post" action="{{ url_for('ops.referral_payout_reject', pid=p.id) }}" class="d-flex gap-1"
-                  onsubmit="return confirm('Reject payout and refund credits to the organisation wallet?');">
+            <form method="post" action="{{ url_for('ops.referral_payout_reject', pid=p.id) }}" class="d-flex flex-wrap gap-1"
+                  onsubmit="return confirm('Reject payout and refund credits back to the organisation wallet?');">
               <input type="hidden" name="csrf" value="{{ csrf }}">
-              <input type="text" name="admin_notes" class="form-control form-control-sm" placeholder="Reason (optional)" style="max-width:150px;">
+              <input type="text" name="admin_notes" class="form-control form-control-sm" placeholder="Reason (optional)" style="max-width:140px;">
+              <input type="text" name="code" class="form-control form-control-sm ops-totp-input" inputmode="numeric" maxlength="8" placeholder="2FA" required style="max-width:90px;">
               <button class="btn btn-sm btn-outline-danger text-nowrap">Reject &amp; Refund</button>
             </form>
             {% else %}
-              <span class="text-muted">{{ p.processed_by or '—' }}</span>
+              <span class="small text-muted">{{ p.processed_by or '—' }} &middot; {{ p.processed_at|opsdt }}</span>
             {% endif %}
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="6" class="text-center text-muted py-3">No payout requests yet.</td></tr>
+        <tr><td colspan="6" class="text-center text-muted py-4">No payout requests yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
 </div>
 
-<div class="card">
-  <div class="card-header fw-semibold">Recent Referrals</div>
+<div class="ops-card overflow-hidden">
+  <div class="ops-card-header">
+    <h2 class="ops-card-title"><i class="bi bi-diagram-3 me-2" style="color:var(--ops-gold-dark);"></i>Recent Referrals</h2>
+  </div>
   <div class="table-responsive">
-    <table class="table table-sm align-middle mb-0 small">
+    <table class="table ops-table">
       <thead>
         <tr>
           <th>Date</th>
@@ -115,16 +112,16 @@
       <tbody>
         {% for r in refs %}
         <tr>
-          <td class="text-nowrap">{{ r.created_at | opsdt }}</td>
+          <td class="ops-mono small text-nowrap">{{ r.created_at|opsdt }}</td>
           <td class="fw-semibold">{{ r.referrer_name }}</td>
           <td>{{ r.referred_name }}</td>
-          <td><code>{{ r.referral_code_used }}</code></td>
-          <td><span class="badge {{ 'bg-success' if r.status == 'converted' else ('bg-primary' if r.status == 'qualified' else 'bg-secondary') }}">{{ r.status }}</span></td>
-          <td class="text-end">{{ r.signup_bonus_minor | opsmoney(r.signup_bonus_currency) if r.signup_bonus_minor else '—' }}</td>
-          <td class="text-end fw-semibold text-success">{{ r.conversion_commission_minor | opsmoney(r.conversion_commission_currency or 'NGN') if r.conversion_commission_minor else '—' }}</td>
+          <td><code class="ops-mono small">{{ r.referral_code_used }}</code></td>
+          <td><span class="badge rounded-pill {{ 'bg-success' if r.status == 'converted' else ('bg-primary' if r.status == 'qualified' else 'bg-secondary') }}">{{ r.status|replace('_', ' ') }}</span></td>
+          <td class="text-end ops-mono">{{ r.signup_bonus_minor|opsmoney(r.signup_bonus_currency) if r.signup_bonus_minor else '—' }}</td>
+          <td class="text-end ops-mono fw-semibold text-success">{{ r.conversion_commission_minor|opsmoney(r.conversion_commission_currency or 'NGN') if r.conversion_commission_minor else '—' }}</td>
         </tr>
         {% else %}
-        <tr><td colspan="7" class="text-center text-muted py-3">No referrals recorded yet.</td></tr>
+        <tr><td colspan="7" class="text-center text-muted py-4">No referrals recorded yet.</td></tr>
         {% endfor %}
       </tbody>
     </table>

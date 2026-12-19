@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Confirm Your Email for Live Demo — {{ app_name }}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png', v=2) }}">
+  <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico', v=2) }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+  <link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=3) }}">
+  <style>
+    body.demo-gate-body {
+      background:
+        radial-gradient(circle at 18% 15%, rgba(244, 222, 118, 0.10), transparent 46%),
+        #141518;
+      min-height: 100vh;
+      font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    }
+    .demo-gate-card {
+      background: #F6F4EF;
+      border-radius: 16px;
+      border: 1px solid rgba(244, 222, 118, 0.28);
+      box-shadow: 0 28px 60px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+    .demo-gate-top {
+      background: #1C1E24;
+      color: #F6F4EF;
+      padding: 1.5rem 1.75rem 1.35rem;
+      border-bottom: 2px solid #DFC04B;
+    }
+    .demo-gate-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 2rem;
+      line-height: 1.1;
+      font-weight: 600;
+      color: #FFFFFF;
+      margin: 0.35rem 0 0.35rem;
+    }
+    .demo-steps-pill {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-top: 0.85rem;
+    }
+    .demo-step-chip {
+      font-size: 0.73rem;
+      padding: 0.24rem 0.65rem;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(246, 244, 239, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .demo-step-chip.done {
+      background: rgba(244, 222, 118, 0.18);
+      color: #F4DE76;
+      border-color: rgba(244, 222, 118, 0.35);
+    }
+    .demo-step-chip.active {
+      background: #F4DE76;
+      color: #141518;
+      font-weight: 700;
+      border-color: #F4DE76;
+    }
+    .demo-gate-btn {
+      background: #141518;
+      color: #F4DE76;
+      border: 1px solid #141518;
+      font-weight: 700;
+      padding: 0.68rem 1.1rem;
+      border-radius: 999px;
+    }
+    .demo-gate-btn:hover {
+      background: #23262E;
+      color: #F4DE76;
+    }
+  </style>
+</head>
+<body class="demo-gate-body d-flex align-items-center py-5">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-md-6 col-lg-5">
+        <div class="text-center mb-4">
+          <a href="{{ url_for('landing') }}" class="d-inline-flex align-items-center gap-2 text-decoration-none">
+            <img src="{{ url_for('static', filename='logo-full-white.png', v=3) }}" alt="{{ app_name }}" style="height:48px;width:auto;display:block;">
+          </a>
+        </div>
+
+        <div class="demo-gate-card">
+          <div class="demo-gate-top">
+            <div style="font-size:0.72rem;letter-spacing:0.14em;text-transform:uppercase;color:#F4DE76;font-weight:600;">
+              <i class="bi bi-envelope-paper-fill me-1"></i>Email Confirmation Required
+            </div>
+            <h1 class="demo-gate-title">Check your inbox to unlock the demo</h1>
+            <div class="demo-steps-pill">
+              <span class="demo-step-chip done"><i class="bi bi-check-lg me-1"></i>1. Registered</span>
+              <span class="demo-step-chip active">2. Confirm Email</span>
+              <span class="demo-step-chip">3. Explore Sandbox</span>
+            </div>
+          </div>
+
+          <div class="p-4">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+              {% if messages %}
+                {% for category, msg in messages %}
+                  <div class="alert alert-{{ 'danger' if category == 'error' else ('info' if category == 'info' else 'success') }} small py-2">{{ msg }}</div>
+                {% endfor %}
+              {% endif %}
+            {% endwith %}
+
+            <p class="mb-2">
+              We sent a signed Live Demo confirmation link to <strong>{{ email }}</strong>
+              {% if org_name %}<span class="text-muted">({{ org_name }})</span>{% endif %}.
+            </p>
+            <p class="small text-muted mb-3">
+              Click the link in your email to enter the read-only Acquiral sandbox. The link is valid for <strong>24 hours</strong>.
+              If you don't see it within a minute, please check your Spam or Junk folder.
+            </p>
+
+            {% if dev_confirm_url %}
+            <div class="alert alert-warning small border-0 mb-3" style="background:#FAF2CF;color:#141518;">
+              <div class="fw-bold mb-1"><i class="bi bi-wrench-adjustable me-1"></i>Local Development Preview (SMTP not configured)</div>
+              <div class="mb-2">Click below to simulate clicking the confirmation email link:</div>
+              <a href="{{ dev_confirm_url }}" class="btn btn-sm fw-bold" style="background:#141518;color:#F4DE76;border-radius:999px;">
+                Confirm Email &amp; Enter Live Demo &rarr;
+              </a>
+            </div>
+            {% endif %}
+
+            <form method="post" action="{{ url_for('demo_resend') }}" class="mb-2">
+              <button type="submit" class="btn demo-gate-btn w-100">
+                <i class="bi bi-arrow-repeat me-1"></i>Resend Confirmation Email
+              </button>
+            </form>
+
+            <div class="text-center mt-3">
+              <a href="{{ url_for('try_demo') }}" class="small fw-semibold text-decoration-none" style="color:#141518;">
+                <i class="bi bi-pencil-square me-1"></i>Use a different email address
+              </a>
+            </div>
+
+            <div class="text-center small text-muted mt-3 pt-3 border-top">
+              Need help? Contact <a href="mailto:{{ contact_email }}" class="fw-semibold" style="color:#8E6B10;">{{ contact_email }}</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="text-center mt-3">
+          <a href="{{ url_for('landing') }}" style="color: rgba(246,244,239,0.72); font-size: 0.85rem; text-decoration:none;">
+            <i class="bi bi-arrow-left me-1"></i>Back to home
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% include '_assistant_widget.html' %}
+</body>
+</html>

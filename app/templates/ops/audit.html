@@ -1,9 +1,79 @@
 {% extends "ops/_layout.html" %}
-{% block title %}Audit log{% endblock %}
+{% from "ops/_macros.html" import action_badge %}
+{% block title %}Audit Log{% endblock %}
+{% block heading %}Ops Audit &amp; Security Log{% endblock %}
+{% block subtitle %}<div class="text-muted small">Immutable record of every operator login, 2FA verification, failed attempt, subscriber action, pricing edit &amp; export.</div>{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('ops.audit_csv', category=category, admin=admin, q=q) }}" class="btn btn-sm btn-outline-dark">
+  <i class="bi bi-download me-1"></i>Export CSV
+</a>
+{% endblock %}
+
 {% block body %}
-<h1 class="h4 mb-3">Audit log <span class="text-muted small">(latest 200)</span></h1>
-<table class="table table-sm bg-white">
-  <thead><tr><th>When (UTC)</th><th>Admin</th><th>Action</th><th>Organisation</th><th>Detail</th><th>IP</th></tr></thead>
-  <tbody>{% for e in entries %}<tr><td>{{ e.created_at|opsdt }}</td><td>{{ e.admin_username or '—' }}</td><td>{{ e.action }}</td><td>{% if e.org_id %}<a href="{{ url_for('ops.subscriber', org_id=e.org_id) }}">{{ e.org_id[:8] }}</a>{% endif %}</td><td>{{ e.detail or '' }}</td><td>{{ e.ip or '' }}</td></tr>{% endfor %}</tbody>
-</table>
+<div class="ops-card p-3 mb-3">
+  <form class="row g-2 align-items-end" method="get">
+    <div class="col-6 col-md-3">
+      <label class="form-label small fw-semibold mb-1">Category</label>
+      <select class="form-select form-select-sm" name="category">
+        <option value="">All events</option>
+        <option value="security" {{ 'selected' if category == 'security' }}>Security &amp; Logins</option>
+        <option value="subscribers" {{ 'selected' if category == 'subscribers' }}>Subscribers &amp; Users</option>
+        <option value="pricing" {{ 'selected' if category == 'pricing' }}>Pricing &amp; Promos</option>
+        <option value="payouts" {{ 'selected' if category == 'payouts' }}>Referral Payouts</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label small fw-semibold mb-1">Operator</label>
+      <select class="form-select form-select-sm" name="admin">
+        <option value="">All operators</option>
+        {% for a in admins %}<option value="{{ a.username }}" {{ 'selected' if a.username == admin }}>{{ a.username }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold mb-1">Search detail, action or IP</label>
+      <input class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="e.g. stepup_failed or 129.121...">
+    </div>
+    <div class="col-md-2 d-flex gap-1">
+      <button class="btn btn-sm btn-ops-primary flex-grow-1"><i class="bi bi-funnel me-1"></i>Filter</button>
+      {% if category or admin or q %}
+      <a href="{{ url_for('ops.audit') }}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x-lg"></i></a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<div class="ops-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table ops-table">
+      <thead><tr><th>When (UTC)</th><th>Admin</th><th>Action</th><th>Organisation</th><th>Detail</th><th>IP</th></tr></thead>
+      <tbody>
+      {% for e in entries %}
+        <tr>
+          <td class="ops-mono small text-nowrap">{{ e.created_at|opsdt }}</td>
+          <td class="fw-semibold small">{{ e.admin_username or '—' }}</td>
+          <td>{{ action_badge(e.action) }}</td>
+          <td class="small">
+            {% if e.org_id %}
+              <a href="{{ url_for('ops.subscriber', org_id=e.org_id) }}" class="text-decoration-none fw-semibold">{{ e.org_name or e.org_id[:8] }}</a>
+            {% else %}&mdash;{% endif %}
+          </td>
+          <td class="small">{{ e.detail or '' }}</td>
+          <td class="ops-mono small text-muted">{{ e.ip or '' }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-4">No audit entries match this filter.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mt-3 small">
+  <div class="text-muted">Page {{ page }}</div>
+  <div class="d-flex gap-2">
+    {% if page > 1 %}<a class="btn btn-sm btn-outline-dark" href="{{ url_for('ops.audit', category=category, admin=admin, q=q, page=page-1) }}">&larr; Newer</a>{% endif %}
+    {% if more %}<a class="btn btn-sm btn-outline-dark" href="{{ url_for('ops.audit', category=category, admin=admin, q=q, page=page+1) }}">Older &rarr;</a>{% endif %}
+  </div>
+</div>
 {% endblock %}

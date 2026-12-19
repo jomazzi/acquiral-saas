@@ -6,8 +6,8 @@ import subprocess
 import sys
 import uuid
 
-from flask import Flask, abort, g, has_request_context, render_template, redirect, session, url_for, request, flash
-from flask_login import current_user, login_user
+from flask import Flask, abort, g, has_request_context, render_template, redirect, send_from_directory, session, url_for, request, flash
+from flask_login import current_user, login_user, logout_user
 from sqlalchemy import event
 from sqlalchemy.orm import Session, with_loader_criteria
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -210,10 +210,14 @@ def create_app():
 
     @app.context_processor
     def inject_demo_flag():
-        # Drives the read-only banner in base.html -- kept as a template
-        # flag rather than templates guessing from the org name/slug.
-        is_demo_org = bool(current_user.is_authenticated and current_user.organization.is_demo)
-        return dict(is_demo_org=is_demo_org)
+        # Drives the read-only sandbox banner and UI lock in base.html -- kept
+        # as a template flag rather than templates guessing from org name/slug.
+        is_demo_org = bool(current_user.is_authenticated and current_user.organization and current_user.organization.is_demo)
+        return dict(
+            is_demo_org=is_demo_org,
+            demo_visitor_name=(session.get("demo_visitor_name") or "") if is_demo_org else "",
+            demo_visitor_org=(session.get("demo_visitor_org") or "") if is_demo_org else "",
+        )
 
     @app.context_processor
     def inject_assistant_defaults():
@@ -227,8 +231,13 @@ def create_app():
         welcome_show = False
         first_name = ""
         if current_user.is_authenticated:
-            welcome_enabled = bool(getattr(current_user, "show_mivon_welcome", True))
-            raw_name = (current_user.full_name or current_user.username or "").strip()
+            is_demo_user = bool(current_user.organization and current_user.organization.is_demo)
+            if is_demo_user:
+                welcome_enabled = bool(session.get("demo_mivon_welcome", True))
+                raw_name = (session.get("demo_visitor_name") or "").strip()
+            else:
+                welcome_enabled = bool(getattr(current_user, "show_mivon_welcome", True))
+                raw_name = (current_user.full_name or current_user.username or "").strip()
             first_name = raw_name.split()[0] if raw_name else "there"
             ep = request.endpoint or ""
             is_portal_page = (
@@ -265,28 +274,227 @@ def create_app():
             org_has_narrative_reports=has_narr,
         )
 
+    @app.route("/manifest.webmanifest")
+    def pwa_manifest():
+        resp = send_from_directory(app.static_folder, "manifest.webmanifest", mimetype="application/manifest+json")
+        resp.headers["Cache-Control"] = "public, max-age=3600"
+        return resp
+
+    @app.route("/sw.js")
+    def pwa_sw():
+        resp = send_from_directory(app.static_folder, "sw.js", mimetype="application/javascript")
+        resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+        resp.headers["Service-Worker-Allowed"] = "/"
+        return resp
+
+    @app.route("/offline")
+    def pwa_offline():
+        return render_template("offline.html")
+
     @app.route("/")
     def landing():
         if current_user.is_authenticated:
             return redirect(url_for("accounting.dashboard"))
         return render_template("landing.html")
 
-    @app.route("/demo")
+    @app.route("/demo", methods=["GET", "POST"])
     def try_demo():
-        """One-click entry point for a marketing link (e.g. from
-        admiralsentinel.com) straight into the shared, read-only demo
-        organization -- no credentials to type or remember. Logs the
-        visitor in as that organization's admin user; the before_request
-        guard below is what actually makes the visit read-only."""
+        """Gated Live Demo entry point: requires registration with strictly
+        screened inputs and email confirmation before granting access to the
+        read-only shared demo sandbox. Zero visitor data is ever written to
+        the database."""
+        import time as _time
+        from app.blueprints.auth.demo_gate import (
+            DEMO_INTERESTS,
+            _rate_limited,
+            _turnstile_site_key,
+            _verify_turnstile,
+            send_demo_confirmation_email,
+            validate_demo_registration,
+        )
+
+        if current_user.is_authenticated:
+            if not (current_user.organization and current_user.organization.is_demo):
+                return redirect(url_for("accounting.dashboard"))
+            if session.get("demo_verified"):
+                return redirect(url_for("accounting.dashboard"))
+
+        form_values = {
+            "full_name": "",
+            "email": "",
+            "org_name": "",
+            "interest": (request.args.get("interest") or "ng_ngo").strip().lower(),
+        }
+        if form_values["interest"] not in DEMO_INTERESTS:
+            form_values["interest"] = "ng_ngo"
+
+        def _render_form(error_msg=None):
+            if error_msg:
+                flash(error_msg, "error")
+            return render_template(
+                "auth/demo_register.html",
+                interests=DEMO_INTERESTS,
+                form_values=form_values,
+                turnstile_site_key=_turnstile_site_key(),
+                form_ts=int(_time.time()),
+            )
+
+        if request.method == "POST":
+            form_values["full_name"] = (request.form.get("full_name") or "").strip()
+            form_values["email"] = (request.form.get("email") or "").strip().lower()
+            form_values["org_name"] = (request.form.get("org_name") or "").strip()
+            raw_int = (request.form.get("interest") or "ng_ngo").strip().lower()
+            form_values["interest"] = raw_int if raw_int in DEMO_INTERESTS else "ng_ngo"
+
+            # Anti-bot defenses: honeypot, minimum fill time, IP rate limit, Turnstile
+            if (request.form.get("website") or "").strip():
+                return _render_form("Unable to process your demo request. Please try again.")
+            if not app.config.get("TESTING"):
+                try:
+                    started = int(request.form.get("form_ts") or 0)
+                    if started and (_time.time() - started) < 2:
+                        return _render_form("Please take a moment to review your details and submit again.")
+                except ValueError:
+                    pass
+            if _rate_limited("demo_register", max_hits=5, window_seconds=3600):
+                return _render_form("Too many demo registration attempts from this network. Please wait an hour and try again.")
+            if not _verify_turnstile(request.form.get("cf-turnstile-response", "")):
+                return _render_form("Please complete the human verification check and try again.")
+            if not request.form.get("accept_terms"):
+                return _render_form("Please accept the Terms and Privacy Policy to receive your demo confirmation link.")
+
+            cleaned, err = validate_demo_registration(
+                form_values["full_name"],
+                form_values["email"],
+                form_values["org_name"],
+                form_values["interest"],
+            )
+            if err or not cleaned:
+                return _render_form(err or "Please check your details and try again.")
+
+            ok, confirm_url, used_dev_fallback = send_demo_confirmation_email(cleaned)
+            if not ok:
+                return _render_form(
+                    f"We couldn't send the confirmation email right now. Please try again shortly or contact {CONTACT_EMAIL}."
+                )
+
+            session["demo_pending"] = {
+                **cleaned,
+                "sent_at": int(_time.time()),
+            }
+            if used_dev_fallback:
+                session["demo_dev_confirm_url"] = confirm_url
+            else:
+                session.pop("demo_dev_confirm_url", None)
+
+            flash(f"Confirmation link sent to {cleaned['email']}. Click it to unlock the Live Demo sandbox.", "success")
+            return redirect(url_for("demo_pending"))
+
+        return _render_form()
+
+    @app.route("/demo/pending")
+    def demo_pending():
+        pending = session.get("demo_pending")
+        if not pending or not isinstance(pending, dict) or not pending.get("email"):
+            flash("Please register your email below to receive a Live Demo confirmation link.", "info")
+            return redirect(url_for("try_demo"))
+        return render_template(
+            "auth/demo_pending.html",
+            email=pending.get("email", ""),
+            visitor_name=pending.get("name", ""),
+            org_name=pending.get("org", ""),
+            dev_confirm_url=session.get("demo_dev_confirm_url"),
+        )
+
+    @app.route("/demo/resend", methods=["POST"])
+    def demo_resend():
+        import time as _time
+        from app.blueprints.auth.demo_gate import (
+            DEMO_RESEND_COOLDOWN_SEC,
+            _rate_limited,
+            send_demo_confirmation_email,
+            validate_demo_registration,
+        )
+
+        pending = session.get("demo_pending")
+        if not pending or not isinstance(pending, dict):
+            flash("Your demo request expired. Please register again.", "error")
+            return redirect(url_for("try_demo"))
+
+        last_sent = int(pending.get("sent_at") or 0)
+        if last_sent and (_time.time() - last_sent) < DEMO_RESEND_COOLDOWN_SEC:
+            flash("Please wait a minute before requesting another confirmation email.", "error")
+            return redirect(url_for("demo_pending"))
+        if _rate_limited("demo_resend", max_hits=5, window_seconds=3600):
+            flash("Too many resend attempts from this network. Please wait before trying again.", "error")
+            return redirect(url_for("demo_pending"))
+
+        cleaned, err = validate_demo_registration(
+            pending.get("name", ""),
+            pending.get("email", ""),
+            pending.get("org", ""),
+            pending.get("interest", "ng_ngo"),
+        )
+        if err or not cleaned:
+            return redirect(url_for("try_demo"))
+
+        ok, confirm_url, used_dev_fallback = send_demo_confirmation_email(cleaned)
+        if ok:
+            pending["sent_at"] = int(_time.time())
+            session["demo_pending"] = pending
+            if used_dev_fallback:
+                session["demo_dev_confirm_url"] = confirm_url
+            flash(f"A fresh confirmation link has been sent to {cleaned['email']}.", "success")
+        else:
+            flash("We couldn't send the email right now. Please try again shortly.", "error")
+        return redirect(url_for("demo_pending"))
+
+    @app.route("/demo/confirm/<token>")
+    def demo_confirm(token):
+        """Validates the signed email confirmation token and opens the
+        read-only shared demo sandbox. Zero visitor data is written to DB."""
+        from app.blueprints.auth.demo_gate import (
+            notify_owner_demo_confirmed,
+            parse_demo_token,
+        )
         from app.models.tenant import Organization, User
+
+        cleaned, err = parse_demo_token(token)
+        if err or not cleaned:
+            flash(err or "Invalid or expired confirmation link.", "error")
+            return redirect(url_for("try_demo"))
+
         demo_org = Organization.query.filter_by(is_demo=True, active=True).first()
-        demo_user = User.query.filter_by(organization_id=demo_org.id).order_by(User.username).first() if demo_org else None
+        demo_user = (
+            User.query.filter_by(organization_id=demo_org.id).order_by(User.username).first()
+            if demo_org
+            else None
+        )
         if not demo_user:
-            flash("The demo isn't set up yet — check back soon.", "error")
+            flash("The demo sandbox isn't set up yet — please check back soon.", "error")
             return redirect(url_for("landing"))
+
+        # Log into the shared read-only demo workspace (verified via email)
         login_user(demo_user)
+        session["demo_verified"] = True
+        session["demo_visitor_name"] = cleaned["name"]
+        session["demo_visitor_email"] = cleaned["email"]
+        session["demo_visitor_org"] = cleaned["org"]
+        session["demo_visitor_interest"] = cleaned["interest"]
+        session["demo_mivon_welcome"] = True
         session["mivon_welcome_pending"] = True
-        flash("You're in the shared Acquiral demo — explore freely, nothing you change here is saved.", "success")
+        session.pop("demo_pending", None)
+        session.pop("demo_dev_confirm_url", None)
+
+        notify_owner_demo_confirmed(cleaned)
+
+        first_name = cleaned["name"].split()[0]
+        flash(
+            f"Email confirmed! Welcome, {first_name}. You are in the read-only Acquiral Live Demo sandbox — "
+            "explore accounts, reports, payroll, and sample exports freely. Data entry is disabled to protect the sandbox, "
+            "and your session details clear automatically when you sign out.",
+            "success",
+        )
         return redirect(url_for("accounting.dashboard"))
 
     @app.route("/internal/seed-demo", methods=["GET", "POST"])
@@ -424,26 +632,36 @@ def create_app():
     @app.before_request
     def apply_tenant_context():
         g.tenant_set = False
+        if (request.endpoint or "").startswith("ops."):
+            return None
         if current_user.is_authenticated:
             set_tenant(current_user.organization_id)
             g.tenant_set = True
-            # Read-only enforcement for the shared public demo tenant:
-            # block every request that isn't a plain GET, so a visitor
-            # can click through the whole app but can never mutate the
-            # shared demo data (no reset job needed, and no route has to
-            # remember to protect itself individually -- the same
-            # deny-by-default philosophy as the RLS setup elsewhere in
-            # this app). GET-only means downloads (invoice/payslip PDFs)
-            # still work, since those are GET requests.
-            if current_user.organization.is_demo and request.method != "GET" and request.endpoint not in ("assistant.chat", "assistant.welcome_pref"):
-                # Redirect to a fixed internal page rather than
-                # request.referrer -- that header is attacker-controlled
-                # (an off-site page can still set an arbitrary Referer),
-                # so using it as a redirect target would be an open
-                # redirect. Not a place to cut that corner.
-                flash("This is the shared demo — it's read-only, so that change wasn't saved. "
-                      "Sign up to try this for real.", "error")
-                return redirect(url_for("accounting.dashboard"))
+            if current_user.organization and current_user.organization.is_demo:
+                # 1. Require confirmed email session for every demo request
+                demo_gate_endpoints = ("auth.logout", "static", "try_demo", "demo_pending", "demo_resend", "demo_confirm", "pwa_manifest", "pwa_sw", "pwa_offline")
+                if not session.get("demo_verified") and (request.endpoint or "") not in demo_gate_endpoints:
+                    from app.blueprints.auth.demo_gate import clear_demo_session
+                    clear_demo_session()
+                    logout_user()
+                    flash("Please register and confirm your email address to access the Live Demo.", "info")
+                    return redirect(url_for("try_demo"))
+
+                # 2. Database-engine-level read-only lock on PostgreSQL:
+                # PostgreSQL physically refuses any INSERT/UPDATE/DELETE/DDL
+                # during this request, even on GET routes.
+                if db.engine.dialect.name == "postgresql":
+                    db.session.execute(db.text("SET LOCAL transaction_read_only = on"))
+
+                # 3. HTTP-method deny-by-default guard: block every non-GET
+                # request except the zero-DB-write Mivon guide endpoints.
+                if request.method != "GET" and request.endpoint not in ("assistant.chat", "assistant.welcome_pref"):
+                    flash(
+                        "The Live Demo sandbox is strictly read-only — data entry and edits are disabled to protect the sandbox. "
+                        "Start a free trial to enter your own organisation's data.",
+                        "error",
+                    )
+                    return redirect(url_for("accounting.dashboard"))
 
             # Lapsed trial/subscription -> read-only (never locked out).
             billing_redirect = enforce_billing()

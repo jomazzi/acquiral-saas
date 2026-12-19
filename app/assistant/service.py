@@ -493,7 +493,7 @@ def _build_knowledge_base(ctx: dict[str, Any]) -> list[dict[str, Any]]:
                 "**Email Verification & Sign-In Help:**\n"
                 "- **Didn't receive your confirmation email?** Check your Spam/Junk folder first, then click **Resend email** on the confirmation screen (links are valid for 24 hours). If there was a typo in your email, use **Change email and resend** right below the button.\n"
                 "- **Forgot password?** Use **Forgot password?** on the Log In page to receive a secure reset link.\n"
-                "- **Exploring the Shared Demo (`/demo`)?** The public demo is intentionally **read-only** so visitors can explore safely — click **Sign up** to create your own writable 14-day free trial workspace.\n"
+                "- **Exploring the Live Demo (`/demo`)?** Register with your email and click the confirmation link sent to your inbox to enter the **read-only sandbox**. You can explore sample data, filter reports, and export PDF/Word packs safely — click **Sign up** to create your own writable 14-day free trial workspace.\n"
                 "- **Still stuck?** Email our team at **" + _contact_email() + "** with your workspace name and email address."
             ),
             "links": _compact_links([
@@ -573,7 +573,7 @@ def _build_knowledge_base(ctx: dict[str, Any]) -> list[dict[str, Any]]:
                 + (
                     "- **In-App Illustrated User Guide (`/guide`):** Browse 12 step-by-step illustrated chapters, watch the **4-minute narrated HD video walkthrough**, or download the full **Acquiral User Guide PDF** (`/guide/pdf`)."
                     if is_auth else
-                    "- **Interactive Demo (`/demo`):** Explore Acquiral live right away with no signup required. Once signed in, you also get our full 12-chapter Illustrated User Guide, downloadable PDF Manual, and narrated HD Video Walkthrough."
+                    "- **Interactive Demo (`/demo`):** Register your email and confirm via the link sent to your inbox to unlock our read-only sandbox with realistic sample data, reports, and exports. Once signed in, you also get our full 12-chapter Illustrated User Guide, downloadable PDF Manual, and narrated HD Video Walkthrough."
                 )
             ),
             "links": _compact_links([

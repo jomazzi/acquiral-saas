@@ -1,25 +1,126 @@
 {% extends "ops/_layout.html" %}
 {% from "ops/_macros.html" import badge %}
 {% block title %}Subscribers{% endblock %}
+{% block heading %}Subscribers{% endblock %}
+{% block subtitle %}<div class="text-muted small">Search, filter, inspect and administer every Acquiral organisation workspace.</div>{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('ops.subscribers_csv', q=q, status=status, country=country, org_type=org_type) }}" class="btn btn-sm btn-outline-dark">
+  <i class="bi bi-download me-1"></i>Export CSV
+</a>
+{% endblock %}
+
 {% block body %}
-<h1 class="h4 mb-3">Subscribers</h1>
-<form class="row g-2 mb-3" method="get">
-  <div class="col-md-5"><input class="form-control" name="q" value="{{ q }}" placeholder="Search name, slug or billing email"></div>
-  <div class="col-md-3"><select class="form-select" name="status"><option value="">All statuses</option>{% for s in statuses %}<option value="{{ s }}" {{ 'selected' if s == status }}>{{ s }}</option>{% endfor %}</select></div>
-  <div class="col-md-2"><button class="btn btn-dark w-100">Filter</button></div>
-</form>
-<div class="table-responsive"><table class="table table-sm table-hover bg-white">
-  <thead><tr><th>Organisation</th><th>State</th><th>Plan</th><th>Users</th><th>Trial ends</th><th>Period ends</th><th>Created</th></tr></thead>
-  <tbody>
-  {% for o in orgs %}<tr>
-    <td><a href="{{ url_for('ops.subscriber', org_id=o.id) }}">{{ o.name }}</a>{% if o.is_demo %} <span class="badge bg-secondary">demo</span>{% endif %}</td>
-    <td>{{ badge(o.state) }}</td>
-    <td>{{ o.plan_key or '—' }} {{ o.plan_interval or '' }} {{ o.plan_currency or '' }}</td>
-    <td>{{ o.users }}</td><td>{{ o.trial_ends_at|opsdt }}</td><td>{{ o.current_period_end|opsdt }}</td><td>{{ o.created_at|opsdt }}</td>
-  </tr>{% else %}<tr><td colspan="7" class="text-muted">No subscribers match.</td></tr>{% endfor %}
-  </tbody></table></div>
-<div class="d-flex gap-3">
-  {% if page > 1 %}<a href="{{ url_for('ops.subscribers', q=q, status=status, page=page-1) }}">&larr; Newer</a>{% endif %}
-  {% if more %}<a href="{{ url_for('ops.subscribers', q=q, status=status, page=page+1) }}">Older &rarr;</a>{% endif %}
+<div class="ops-card p-3 mb-3">
+  <form class="row g-2 align-items-end" method="get">
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold mb-1">Search</label>
+      <input class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="Org name, slug, billing email, or user">
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small fw-semibold mb-1">Status</label>
+      <select class="form-select form-select-sm" name="status">
+        <option value="">All statuses</option>
+        {% for s in statuses %}
+        <option value="{{ s }}" {{ 'selected' if s == status }}>{{ s|replace('_', ' ')|title }}</option>
+        {% endfor %}
+        <option value="suspended" {{ 'selected' if status == 'suspended' }}>Suspended</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small fw-semibold mb-1">Country</label>
+      <select class="form-select form-select-sm" name="country">
+        <option value="">All countries</option>
+        <option value="NG" {{ 'selected' if country == 'NG' }}>Nigeria (NGN)</option>
+        <option value="GB" {{ 'selected' if country == 'GB' }}>United Kingdom (GBP)</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small fw-semibold mb-1">Edition</label>
+      <select class="form-select form-select-sm" name="org_type">
+        <option value="">NGO &amp; SME</option>
+        <option value="ngo" {{ 'selected' if org_type == 'ngo' }}>NGO / Charity</option>
+        <option value="sme" {{ 'selected' if org_type == 'sme' }}>SME / Business</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-2 d-flex gap-1">
+      <button class="btn btn-sm btn-ops-primary flex-grow-1"><i class="bi bi-funnel me-1"></i>Filter</button>
+      {% if q or status or country or org_type %}
+      <a href="{{ url_for('ops.subscribers') }}" class="btn btn-sm btn-outline-secondary" title="Reset"><i class="bi bi-x-lg"></i></a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<div class="ops-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table ops-table">
+      <thead>
+        <tr>
+          <th>Organisation</th>
+          <th>Region / Mode</th>
+          <th>State</th>
+          <th>Plan</th>
+          <th>Users</th>
+          <th>Trial / Period End</th>
+          <th>Created</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for o in orgs %}
+        <tr>
+          <td>
+            <a href="{{ url_for('ops.subscriber', org_id=o.id) }}" class="fw-semibold text-decoration-none text-dark">{{ o.name }}</a>
+            {% if o.is_demo %}<span class="badge bg-secondary ms-1">demo</span>{% endif %}
+            {% if not o.active %}<span class="badge bg-danger ms-1">suspended</span>{% endif %}
+            <div class="text-muted ops-mono" style="font-size:0.74rem;">{{ o.slug }}</div>
+          </td>
+          <td>
+            <span class="badge bg-light text-dark border">{{ o.country }}</span>
+            <span class="badge bg-light text-dark border">{{ o.org_type|upper }}</span>
+          </td>
+          <td>{{ badge(o.state) }}</td>
+          <td class="small">
+            {% if o.plan_key %}
+              <strong>{{ o.plan_key|title }}</strong> <span class="text-muted">{{ o.plan_interval or '' }} {{ o.plan_currency or '' }}</span>
+            {% else %}
+              <span class="text-muted">&mdash;</span>
+            {% endif %}
+          </td>
+          <td class="ops-mono small">
+            {{ o.users }}
+            {% if o.unverified_users %}<span class="badge bg-warning text-dark ms-1" title="Unverified email users">{{ o.unverified_users }} unverified</span>{% endif %}
+          </td>
+          <td class="ops-mono small">
+            {% if o.current_period_end %}
+              {{ o.current_period_end|opsdt }}
+            {% elif o.trial_ends_at %}
+              <span class="text-muted">Trial:</span> {{ o.trial_ends_at|opsdt }}
+            {% else %}&mdash;{% endif %}
+          </td>
+          <td class="ops-mono small text-muted">{{ o.created_at|opsdt }}</td>
+          <td class="text-end">
+            <a href="{{ url_for('ops.subscriber', org_id=o.id) }}" class="btn btn-sm btn-outline-dark">Manage &rarr;</a>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No subscribers match the current filter.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mt-3 small">
+  <div class="text-muted">Page {{ page }}</div>
+  <div class="d-flex gap-2">
+    {% if page > 1 %}
+    <a class="btn btn-sm btn-outline-dark" href="{{ url_for('ops.subscribers', q=q, status=status, country=country, org_type=org_type, page=page-1) }}">&larr; Newer</a>
+    {% endif %}
+    {% if more %}
+    <a class="btn btn-sm btn-outline-dark" href="{{ url_for('ops.subscribers', q=q, status=status, country=country, org_type=org_type, page=page+1) }}">Older &rarr;</a>
+    {% endif %}
+  </div>
 </div>
 {% endblock %}

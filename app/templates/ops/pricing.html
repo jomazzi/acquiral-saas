@@ -1,144 +1,286 @@
 {% extends "ops/_layout.html" %}
-{% block title %}Pricing{% endblock %}
+{% from "ops/_macros.html" import action_badge %}
+{% block title %}Pricing &amp; Promotions{% endblock %}
+{% block heading %}Pricing &amp; Promotions Studio{% endblock %}
+{% block subtitle %}<div class="text-muted small">Changes apply to <strong>new</strong> subscriptions; existing subscribers keep their locked rate. Every change requires a fresh Authenticator code. Times are WAT.</div>{% endblock %}
+
 {% block body %}
-<h1 class="h4 mb-1">Pricing</h1>
-<p class="text-muted small">Changes apply to <strong>new</strong> subscriptions; existing subscribers keep the price they signed up at. Every change needs a fresh authenticator code (if you just signed in, wait for the next code) and is written to the audit log. Times are West Africa Time.</p>
+<div class="ops-tabs">
+  <a class="ops-tab {{ 'active' if active_tab == 'plans' }}" href="{{ url_for('ops.pricing', tab='plans') }}"><i class="bi bi-table"></i>Plans &amp; Discounts</a>
+  <a class="ops-tab {{ 'active' if active_tab == 'taxes' }}" href="{{ url_for('ops.pricing', tab='taxes') }}"><i class="bi bi-currency-exchange"></i>Currencies &amp; VAT</a>
+  <a class="ops-tab {{ 'active' if active_tab == 'campaigns' }}" href="{{ url_for('ops.pricing', tab='campaigns') }}"><i class="bi bi-megaphone"></i>Campaigns ({{ camps|length }})</a>
+  <a class="ops-tab {{ 'active' if active_tab == 'bonuses' }}" href="{{ url_for('ops.pricing', tab='bonuses') }}"><i class="bi bi-gift"></i>Bonus Months ({{ bonuses|length }})</a>
+  <a class="ops-tab {{ 'active' if active_tab == 'history' }}" href="{{ url_for('ops.pricing', tab='history') }}"><i class="bi bi-clock-history"></i>Change History</a>
+</div>
 
-<h2 class="h6 mt-4">Prices and standing discounts</h2>
-<p class="text-muted small">The list price is what a plan costs before any discount. The standing discount is shown to customers as a discount line (for example 15% off annual). Campaigns sit on top of it.</p>
-<div class="table-responsive"><table class="table table-sm bg-white align-middle">
-  <thead><tr><th>Plan</th><th>Period</th><th>Cur.</th><th class="text-end">List price</th><th class="text-end">Discount</th><th class="text-end">Customer pays now (ex-VAT)</th><th></th></tr></thead>
-  <tbody>
-  {% for r in rows %}
-  <tr>
-    <td>{{ r.plan_name }}</td><td>{{ r.interval }}</td><td>{{ r.currency }}</td>
-    <td class="text-end">{{ r.amount_minor|opsmoney(r.currency) }}</td>
-    <td class="text-end">{{ '%g'|format(r.discount_bp / 100) }}%</td>
-    <td class="text-end">{{ r.q.net_minor|opsmoney(r.currency) }}
-      {% if r.q.campaign_name %}<span class="badge bg-warning text-dark">{{ r.q.campaign_name }}</span>{% endif %}
-      <div class="small text-muted">{% if r.q.vat_bp %}with VAT {{ r.q.total_minor|opsmoney(r.currency) }}{% else %}VAT off{% endif %}</div></td>
-    <td><details><summary class="btn btn-sm btn-outline-secondary">Edit</summary>
-      <form method="post" action="{{ url_for('ops.pricing_price') }}" class="border rounded bg-light p-2 mt-2" style="min-width:250px" data-vat="{{ vat_pct.get(r.currency, 0) }}">
+{% if active_tab == 'plans' %}
+<div class="ops-card overflow-hidden">
+  <div class="ops-card-header">
+    <h2 class="ops-card-title">Plan List Prices &amp; Standing Discounts</h2>
+    <span class="small text-muted">Standing discounts appear as a line item; active campaigns apply on top</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table ops-table">
+      <thead>
+        <tr>
+          <th>Plan</th>
+          <th>Period</th>
+          <th>Currency</th>
+          <th class="text-end">List Price</th>
+          <th class="text-end">Standing Discount</th>
+          <th class="text-end">Customer Pays Now (ex-VAT)</th>
+          <th>Edit (2FA)</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="fw-semibold">{{ r.plan_name }}</td>
+        <td><span class="badge bg-light text-dark border">{{ r.interval }}</span></td>
+        <td class="ops-mono">{{ r.currency }}</td>
+        <td class="text-end ops-mono">{{ r.amount_minor|opsmoney(r.currency) }}</td>
+        <td class="text-end ops-mono">{{ '%g'|format(r.discount_bp / 100) }}%</td>
+        <td class="text-end">
+          <span class="ops-mono fw-bold">{{ r.q.net_minor|opsmoney(r.currency) }}</span>
+          {% if r.q.campaign_name %}<span class="badge bg-warning text-dark ms-1">{{ r.q.campaign_name }}</span>{% endif %}
+          <div class="small text-muted">{% if r.q.vat_bp %}with VAT {{ r.q.total_minor|opsmoney(r.currency) }}{% else %}VAT off{% endif %}</div>
+        </td>
+        <td>
+          <details>
+            <summary class="btn btn-sm btn-outline-dark">Edit</summary>
+            <form method="post" action="{{ url_for('ops.pricing_price') }}" class="border rounded bg-light p-3 mt-2" style="min-width:270px" data-vat="{{ vat_pct.get(r.currency, 0) }}">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="plan_key" value="{{ r.plan_key }}">
+              <input type="hidden" name="interval" value="{{ r.interval }}">
+              <input type="hidden" name="currency" value="{{ r.currency }}">
+              <label class="form-label small fw-semibold mb-0">List price ({{ r.currency }})</label>
+              <input class="form-control form-control-sm mb-2" name="amount" value="{{ '%.2f'|format(r.amount_minor / 100) }}" required>
+              <label class="form-label small fw-semibold mb-0">Standing discount (%)</label>
+              <input class="form-control form-control-sm mb-2" name="discount" value="{{ '%g'|format(r.discount_bp / 100) }}" required>
+              <div class="small text-success fw-semibold mb-2" data-preview></div>
+              <input class="form-control form-control-sm ops-totp-input mb-2" name="code" inputmode="numeric" maxlength="8" placeholder="6-digit 2FA code" autocomplete="off" required>
+              <div class="form-check small mb-2">
+                <input class="form-check-input" type="checkbox" name="confirm_large" id="cl-{{ loop.index }}">
+                <label class="form-check-label" for="cl-{{ loop.index }}">Confirm large change (&gt;30% price move or &gt;50% discount)</label>
+              </div>
+              <button class="btn btn-sm btn-ops-primary w-100">Save Price</button>
+            </form>
+          </details>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% elif active_tab == 'taxes' %}
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="ops-card overflow-hidden">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title">Sellable Currencies</h2>
+        <span class="small text-muted">Customers only see currencies set On Sale</span>
+      </div>
+      <table class="table ops-table">
+        <thead><tr><th>Currency</th><th>Visibility</th><th>Toggle (2FA)</th></tr></thead>
+        <tbody>
+        {% for t in taxes %}
+        <tr>
+          <td class="ops-mono fw-bold">{{ t.currency }}</td>
+          <td>{% if t.sellable %}<span class="badge rounded-pill bg-success">on sale</span>{% else %}<span class="badge rounded-pill bg-secondary">hidden</span>{% endif %}</td>
+          <td>
+            <form method="post" action="{{ url_for('ops.pricing_currency') }}" class="d-flex gap-2 align-items-center">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="currency" value="{{ t.currency }}">
+              {% if not t.sellable %}<input type="hidden" name="sellable" value="on">{% endif %}
+              <input class="form-control form-control-sm ops-totp-input" style="width:110px" name="code" inputmode="numeric" maxlength="8" placeholder="2FA" autocomplete="off" required>
+              <button class="btn btn-sm btn-outline-dark text-nowrap">{{ 'Hide' if t.sellable else 'Put on sale' }}</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="ops-card overflow-hidden">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title">Checkout VAT Settings</h2>
+        <span class="small text-muted">Applied after discounts on new signups</span>
+      </div>
+      <table class="table ops-table">
+        <thead><tr><th>Currency</th><th>Rate</th><th>Status</th><th>Edit (2FA)</th></tr></thead>
+        <tbody>
+        {% for t in taxes %}
+        <tr>
+          <td class="ops-mono fw-bold">{{ t.currency }}</td>
+          <td class="ops-mono">{{ '%g'|format(t.vat_bp / 100) }}%</td>
+          <td>{% if t.enabled %}<span class="badge rounded-pill bg-success">ON</span>{% else %}<span class="badge rounded-pill bg-secondary">off</span>{% endif %}</td>
+          <td>
+            <details>
+              <summary class="btn btn-sm btn-outline-dark">Edit</summary>
+              <form method="post" action="{{ url_for('ops.pricing_vat') }}" class="border rounded bg-light p-2 mt-2" style="max-width:240px">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <input type="hidden" name="currency" value="{{ t.currency }}">
+                <label class="form-label small fw-semibold mb-0">VAT rate (%)</label>
+                <input class="form-control form-control-sm mb-2" name="rate" value="{{ '%g'|format(t.vat_bp / 100) }}" required>
+                <div class="form-check small mb-2">
+                  <input class="form-check-input" type="checkbox" name="enabled" id="vat-{{ t.currency }}" {{ 'checked' if t.enabled }}>
+                  <label class="form-check-label" for="vat-{{ t.currency }}">Charge VAT</label>
+                </div>
+                <input class="form-control form-control-sm ops-totp-input mb-2" name="code" inputmode="numeric" maxlength="8" placeholder="2FA code" autocomplete="off" required>
+                <button class="btn btn-sm btn-ops-primary w-100">Save VAT</button>
+              </form>
+            </details>
+          </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% elif active_tab == 'campaigns' %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="ops-card overflow-hidden">
+      <div class="ops-card-header"><h2 class="ops-card-title">Promotional Discount Campaigns</h2></div>
+      <div class="table-responsive">
+        <table class="table ops-table">
+          <thead><tr><th>Name</th><th>Discount</th><th>Scope</th><th>Window (WAT)</th><th>Status</th><th>Toggle (2FA)</th></tr></thead>
+          <tbody>
+          {% for c in camps %}
+          <tr>
+            <td class="fw-semibold">{{ c.name }}</td>
+            <td class="ops-mono">{{ '%g'|format(c.discount_bp / 100) }}%{% if c.stacks %} <span class="badge bg-info text-dark">stacks</span>{% endif %}</td>
+            <td class="small">{{ c.plan_key or 'all' }} / {{ c.interval or 'all' }} / {{ c.currency or 'all' }}</td>
+            <td class="small ops-mono">{{ c.starts_at|opswat }} &rarr; {{ c.ends_at|opswat }}</td>
+            <td>{% set cls = {'running':'success','scheduled':'primary','ended':'secondary','off':'secondary'}[c.status] %}<span class="badge rounded-pill bg-{{ cls }}">{{ c.status }}</span></td>
+            <td>
+              <form method="post" action="{{ url_for('ops.campaign_toggle', cid=c.id) }}" class="d-flex gap-1">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <input class="form-control form-control-sm ops-totp-input" style="width:95px" name="code" inputmode="numeric" maxlength="8" placeholder="2FA" autocomplete="off" required>
+                <button class="btn btn-sm btn-outline-dark text-nowrap">{{ 'On' if not c.active else 'Off' }}</button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-muted text-center py-4">No campaigns yet.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="ops-card">
+      <div class="ops-card-header"><h2 class="ops-card-title">Create Campaign</h2></div>
+      <form method="post" action="{{ url_for('ops.campaign_create') }}" class="p-3">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <input type="hidden" name="plan_key" value="{{ r.plan_key }}"><input type="hidden" name="interval" value="{{ r.interval }}"><input type="hidden" name="currency" value="{{ r.currency }}">
-        <label class="form-label small mb-0">List price ({{ r.currency }})</label>
-        <input class="form-control form-control-sm mb-2" name="amount" value="{{ '%.2f'|format(r.amount_minor / 100) }}" required>
-        <label class="form-label small mb-0">Standing discount (%)</label>
-        <input class="form-control form-control-sm mb-2" name="discount" value="{{ '%g'|format(r.discount_bp / 100) }}" required>
-        <div class="small text-success mb-2" data-preview></div>
-        <input class="form-control form-control-sm mb-2" name="code" inputmode="numeric" maxlength="8" placeholder="Authenticator code" autocomplete="off" required>
-        <div class="form-check small mb-2"><input class="form-check-input" type="checkbox" name="confirm_large" id="cl-{{ loop.index }}"><label class="form-check-label" for="cl-{{ loop.index }}">Confirm a large change (price moves over 30%, or discount above 50%)</label></div>
-        <button class="btn btn-sm btn-dark w-100">Save</button>
-      </form></details></td>
-  </tr>
-  {% endfor %}
-  </tbody></table></div>
-<h2 class="h6 mt-4">Currencies</h2>
-<p class="text-muted small">Customers only see currencies that are on sale. Put USD on sale once Paystack has enabled it for your live account.</p>
-<table class="table table-sm bg-white align-middle"><tbody>
-  {% for t in taxes %}
-  <tr><td>{{ t.currency }}</td>
-    <td>{% if t.sellable %}<span class="badge bg-success">on sale</span>{% else %}<span class="badge bg-secondary">hidden</span>{% endif %}</td>
-    <td><form method="post" action="{{ url_for('ops.pricing_currency') }}" class="d-flex gap-2 align-items-center">
-      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="currency" value="{{ t.currency }}">
-      {% if not t.sellable %}<input type="hidden" name="sellable" value="on">{% endif %}
-      <input class="form-control form-control-sm" style="width:120px" name="code" inputmode="numeric" maxlength="8" placeholder="Code" autocomplete="off" required>
-      <button class="btn btn-sm btn-outline-dark">{{ 'Hide' if t.sellable else 'Put on sale' }}</button>
-    </form></td></tr>
-  {% endfor %}
-</tbody></table>
-<h2 class="h6 mt-4">VAT</h2>
-<p class="text-muted small">Added at checkout on the billing page, on the price after discounts. Switch it on only after your accountant confirms registration and the rate.</p>
-<table class="table table-sm bg-white align-middle"><tbody>
-  {% for t in taxes %}
-  <tr><td>{{ t.currency }}</td><td>{{ '%g'|format(t.vat_bp / 100) }}%</td><td>{% if t.enabled %}<span class="badge bg-success">ON</span>{% else %}<span class="badge bg-secondary">off</span>{% endif %}</td>
-    <td><details><summary class="btn btn-sm btn-outline-secondary">Edit</summary>
-      <form method="post" action="{{ url_for('ops.pricing_vat') }}" class="border rounded bg-light p-2 mt-2" style="max-width:260px">
-        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="currency" value="{{ t.currency }}">
-        <label class="form-label small mb-0">VAT rate (%)</label>
-        <input class="form-control form-control-sm mb-2" name="rate" value="{{ '%g'|format(t.vat_bp / 100) }}" required>
-        <div class="form-check small mb-2"><input class="form-check-input" type="checkbox" name="enabled" id="vat-{{ t.currency }}" {{ 'checked' if t.enabled }}><label class="form-check-label" for="vat-{{ t.currency }}">Charge VAT</label></div>
-        <input class="form-control form-control-sm mb-2" name="code" inputmode="numeric" maxlength="8" placeholder="Authenticator code" autocomplete="off" required>
-        <button class="btn btn-sm btn-dark w-100">Save</button>
-      </form></details></td></tr>
-  {% endfor %}
-</tbody></table>
-
-<h2 class="h6 mt-4">Campaigns (for example Black Friday)</h2>
-<div class="table-responsive"><table class="table table-sm bg-white align-middle">
-  <thead><tr><th>Name</th><th>Discount</th><th>Applies to</th><th>Window</th><th>Status</th><th></th></tr></thead>
-  <tbody>
-  {% for c in camps %}
-  <tr><td>{{ c.name }}</td>
-    <td>{{ '%g'|format(c.discount_bp / 100) }}%{% if c.stacks %} <span class="badge bg-info text-dark">stacks</span>{% endif %}</td>
-    <td class="small">{{ c.plan_key or 'all plans' }} / {{ c.interval or 'all periods' }} / {{ c.currency or 'all currencies' }}</td>
-    <td class="small">{{ c.starts_at|opswat }} &rarr; {{ c.ends_at|opswat }}</td>
-    <td>{% set cls = {'running':'success','scheduled':'primary','ended':'secondary','off':'secondary'}[c.status] %}<span class="badge bg-{{ cls }}">{{ c.status }}</span></td>
-    <td><form method="post" action="{{ url_for('ops.campaign_toggle', cid=c.id) }}" class="d-flex gap-1">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input class="form-control form-control-sm" style="width:110px" name="code" inputmode="numeric" maxlength="8" placeholder="Code" autocomplete="off" required>
-      <button class="btn btn-sm btn-outline-dark">{{ 'Switch on' if not c.active else 'Switch off' }}</button></form></td></tr>
-  {% else %}<tr><td colspan="6" class="text-muted">No campaigns yet.</td></tr>{% endfor %}
-  </tbody></table></div>
-
-<details class="mb-4"><summary class="btn btn-sm btn-dark">New campaign</summary>
-  <form method="post" action="{{ url_for('ops.campaign_create') }}" class="border rounded bg-white p-3 mt-2" style="max-width:640px">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <div class="row g-2">
-      <div class="col-md-8"><label class="form-label small mb-0">Name (shown to customers)</label><input class="form-control form-control-sm" name="name" placeholder="Black Friday" required></div>
-      <div class="col-md-4"><label class="form-label small mb-0">Discount (%)</label><input class="form-control form-control-sm" name="percent" placeholder="20" required></div>
-      <div class="col-md-4"><label class="form-label small mb-0">Plan</label><select class="form-select form-select-sm" name="plan_key"><option value="">All plans</option>{% for k, p in plans.PLANS.items() %}<option value="{{ k }}">{{ p.name }}</option>{% endfor %}</select></div>
-      <div class="col-md-4"><label class="form-label small mb-0">Period</label><select class="form-select form-select-sm" name="interval"><option value="">All periods</option><option value="monthly">Monthly</option><option value="annual">Annual</option></select></div>
-      <div class="col-md-4"><label class="form-label small mb-0">Currency</label><select class="form-select form-select-sm" name="currency"><option value="">All currencies</option>{% for cur in plans.CURRENCIES %}<option value="{{ cur }}">{{ cur }}</option>{% endfor %}</select></div>
-      <div class="col-md-6"><label class="form-label small mb-0">Starts (WAT)</label><input class="form-control form-control-sm" type="datetime-local" name="starts" required></div>
-      <div class="col-md-6"><label class="form-label small mb-0">Ends (WAT)</label><input class="form-control form-control-sm" type="datetime-local" name="ends" required></div>
+        <div class="mb-2"><label class="form-label small fw-semibold mb-1">Campaign Name</label><input class="form-control form-control-sm" name="name" placeholder="e.g. Year-End Special" required></div>
+        <div class="mb-2"><label class="form-label small fw-semibold mb-1">Discount (%)</label><input class="form-control form-control-sm" name="percent" placeholder="15" required></div>
+        <div class="row g-2 mb-2">
+          <div class="col-4"><label class="form-label small mb-1">Plan</label><select class="form-select form-select-sm" name="plan_key"><option value="">All</option>{% for k, p in plans.PLANS.items() %}<option value="{{ k }}">{{ p.name }}</option>{% endfor %}</select></div>
+          <div class="col-4"><label class="form-label small mb-1">Period</label><select class="form-select form-select-sm" name="interval"><option value="">All</option><option value="monthly">Monthly</option><option value="annual">Annual</option></select></div>
+          <div class="col-4"><label class="form-label small mb-1">Currency</label><select class="form-select form-select-sm" name="currency"><option value="">All</option>{% for cur in plans.CURRENCIES %}<option value="{{ cur }}">{{ cur }}</option>{% endfor %}</select></div>
+        </div>
+        <div class="mb-2"><label class="form-label small mb-1">Starts (WAT)</label><input class="form-control form-control-sm" type="datetime-local" name="starts" required></div>
+        <div class="mb-2"><label class="form-label small mb-1">Ends (WAT)</label><input class="form-control form-control-sm" type="datetime-local" name="ends" required></div>
+        <div class="form-check small mb-1"><input class="form-check-input" type="checkbox" name="stacks" id="stacks"><label class="form-check-label" for="stacks">Stack on top of standing discount</label></div>
+        <div class="form-check small mb-2"><input class="form-check-input" type="checkbox" name="confirm_large" id="cl-camp"><label class="form-check-label" for="cl-camp">Confirm discount above 50%</label></div>
+        <div class="d-flex gap-2">
+          <input class="form-control form-control-sm ops-totp-input" style="max-width:125px" name="code" inputmode="numeric" maxlength="8" placeholder="2FA code" autocomplete="off" required>
+          <button class="btn btn-sm btn-ops-primary flex-grow-1">Create</button>
+        </div>
+      </form>
     </div>
-    <div class="form-check small mt-2"><input class="form-check-input" type="checkbox" name="stacks" id="stacks"><label class="form-check-label" for="stacks">Add to the standing discount (otherwise the bigger of the two applies, for example 20% instead of 15%, not 35%)</label></div>
-    <div class="form-check small"><input class="form-check-input" type="checkbox" name="confirm_large" id="cl-camp"><label class="form-check-label" for="cl-camp">Confirm a discount above 50%</label></div>
-    <p class="small text-muted mt-2 mb-2">A campaign discount is locked in for subscribers who join during it, for as long as they stay subscribed.</p>
-    <input class="form-control form-control-sm mb-2" style="max-width:200px" name="code" inputmode="numeric" maxlength="8" placeholder="Authenticator code" autocomplete="off" required>
-    <button class="btn btn-sm btn-dark">Create campaign</button>
-  </form></details>
+  </div>
+</div>
 
-<h2 class="h6 mt-4">Bonus months for new subscribers</h2>
-<p class="text-muted small">Free extra months added after a new subscriber's first payment (for example, pay for 12 months and get 15). Only organisations that have never paid qualify, and it can sit alongside discounts. It is advertised on the pricing page, and on the landing page if you've added the banner.</p>
-<div class="table-responsive"><table class="table table-sm bg-white align-middle">
-  <thead><tr><th>Name</th><th>Free months</th><th>Applies to</th><th>Window</th><th>Status</th><th></th></tr></thead>
-  <tbody>
-  {% for b in bonuses %}
-  <tr><td>{{ b.name }}</td><td>+{{ b.bonus_months }}</td>
-    <td class="small">{{ b.plan_key or 'all plans' }} / {{ b.interval or 'all periods' }} / {{ b.currency or 'all currencies' }}</td>
-    <td class="small">{{ b.starts_at|opswat }} &rarr; {{ b.ends_at|opswat }}</td>
-    <td>{% set cls = {'running':'success','scheduled':'primary','ended':'secondary','off':'secondary'}[b.status] %}<span class="badge bg-{{ cls }}">{{ b.status }}</span></td>
-    <td><form method="post" action="{{ url_for('ops.bonus_toggle', bid=b.id) }}" class="d-flex gap-1">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input class="form-control form-control-sm" style="width:110px" name="code" inputmode="numeric" maxlength="8" placeholder="Code" autocomplete="off" required>
-      <button class="btn btn-sm btn-outline-dark">{{ 'Switch on' if not b.active else 'Switch off' }}</button></form></td></tr>
-  {% else %}<tr><td colspan="6" class="text-muted">No bonuses yet.</td></tr>{% endfor %}
-  </tbody></table></div>
-
-<details class="mb-4"><summary class="btn btn-sm btn-dark">New bonus</summary>
-  <form method="post" action="{{ url_for('ops.bonus_create') }}" class="border rounded bg-white p-3 mt-2" style="max-width:640px">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <div class="row g-2">
-      <div class="col-md-8"><label class="form-label small mb-0">Name (shown to customers)</label><input class="form-control form-control-sm" name="name" placeholder="November bonus" required></div>
-      <div class="col-md-4"><label class="form-label small mb-0">Free months</label><input class="form-control form-control-sm" name="months" placeholder="3" required></div>
-      <div class="col-md-4"><label class="form-label small mb-0">Plan</label><select class="form-select form-select-sm" name="plan_key"><option value="">All plans</option>{% for k, p in plans.PLANS.items() %}<option value="{{ k }}">{{ p.name }}</option>{% endfor %}</select></div>
-      <div class="col-md-4"><label class="form-label small mb-0">Period</label><select class="form-select form-select-sm" name="interval"><option value="annual" selected>Annual</option><option value="monthly">Monthly</option><option value="">All periods</option></select></div>
-      <div class="col-md-4"><label class="form-label small mb-0">Currency</label><select class="form-select form-select-sm" name="currency"><option value="">All currencies</option>{% for cur in plans.CURRENCIES %}<option value="{{ cur }}">{{ cur }}</option>{% endfor %}</select></div>
-      <div class="col-md-6"><label class="form-label small mb-0">Starts (WAT)</label><input class="form-control form-control-sm" type="datetime-local" name="starts" required></div>
-      <div class="col-md-6"><label class="form-label small mb-0">Ends (WAT)</label><input class="form-control form-control-sm" type="datetime-local" name="ends" required></div>
+{% elif active_tab == 'bonuses' %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="ops-card overflow-hidden">
+      <div class="ops-card-header"><h2 class="ops-card-title">Bonus Free Months</h2></div>
+      <div class="table-responsive">
+        <table class="table ops-table">
+          <thead><tr><th>Name</th><th>Free Months</th><th>Scope</th><th>Window (WAT)</th><th>Status</th><th>Toggle (2FA)</th></tr></thead>
+          <tbody>
+          {% for b in bonuses %}
+          <tr>
+            <td class="fw-semibold">{{ b.name }}</td>
+            <td class="ops-mono fw-bold">+{{ b.bonus_months }}</td>
+            <td class="small">{{ b.plan_key or 'all' }} / {{ b.interval or 'all' }} / {{ b.currency or 'all' }}</td>
+            <td class="small ops-mono">{{ b.starts_at|opswat }} &rarr; {{ b.ends_at|opswat }}</td>
+            <td>{% set cls = {'running':'success','scheduled':'primary','ended':'secondary','off':'secondary'}[b.status] %}<span class="badge rounded-pill bg-{{ cls }}">{{ b.status }}</span></td>
+            <td>
+              <form method="post" action="{{ url_for('ops.bonus_toggle', bid=b.id) }}" class="d-flex gap-1">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <input class="form-control form-control-sm ops-totp-input" style="width:95px" name="code" inputmode="numeric" maxlength="8" placeholder="2FA" autocomplete="off" required>
+                <button class="btn btn-sm btn-outline-dark text-nowrap">{{ 'On' if not b.active else 'Off' }}</button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-muted text-center py-4">No bonus offers yet.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </div>
-    <div class="form-check small mt-2"><input class="form-check-input" type="checkbox" name="confirm_large" id="cl-bonus"><label class="form-check-label" for="cl-bonus">Confirm more than 6 free months</label></div>
-    <p class="small text-muted mt-2 mb-2">The bonus is added to the end of the first paid period. Someone who joins during the window keeps it, even after the window ends.</p>
-    <input class="form-control form-control-sm mb-2" style="max-width:200px" name="code" inputmode="numeric" maxlength="8" placeholder="Authenticator code" autocomplete="off" required>
-    <button class="btn btn-sm btn-dark">Create bonus</button>
-  </form></details>
-<h2 class="h6">Recent pricing changes</h2>
-<table class="table table-sm bg-white"><tbody>
-  {% for h in history %}<tr><td class="small">{{ h.created_at|opsdt }}</td><td>{{ h.admin_username }}</td><td class="small">{{ h.action }}</td><td class="small">{{ h.detail }}</td></tr>{% else %}<tr><td class="text-muted">No changes yet.</td></tr>{% endfor %}
-</tbody></table>
+  </div>
+  <div class="col-lg-4">
+    <div class="ops-card">
+      <div class="ops-card-header"><h2 class="ops-card-title">Create Bonus Offer</h2></div>
+      <form method="post" action="{{ url_for('ops.bonus_create') }}" class="p-3">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="mb-2"><label class="form-label small fw-semibold mb-1">Bonus Name</label><input class="form-control form-control-sm" name="name" placeholder="e.g. +2 Free Months Annual" required></div>
+        <div class="mb-2"><label class="form-label small fw-semibold mb-1">Free Months (1–12)</label><input class="form-control form-control-sm" name="months" placeholder="2" required></div>
+        <div class="row g-2 mb-2">
+          <div class="col-4"><label class="form-label small mb-1">Plan</label><select class="form-select form-select-sm" name="plan_key"><option value="">All</option>{% for k, p in plans.PLANS.items() %}<option value="{{ k }}">{{ p.name }}</option>{% endfor %}</select></div>
+          <div class="col-4"><label class="form-label small mb-1">Period</label><select class="form-select form-select-sm" name="interval"><option value="annual" selected>Annual</option><option value="monthly">Monthly</option><option value="">All</option></select></div>
+          <div class="col-4"><label class="form-label small mb-1">Currency</label><select class="form-select form-select-sm" name="currency"><option value="">All</option>{% for cur in plans.CURRENCIES %}<option value="{{ cur }}">{{ cur }}</option>{% endfor %}</select></div>
+        </div>
+        <div class="mb-2"><label class="form-label small mb-1">Starts (WAT)</label><input class="form-control form-control-sm" type="datetime-local" name="starts" required></div>
+        <div class="mb-2"><label class="form-label small mb-1">Ends (WAT)</label><input class="form-control form-control-sm" type="datetime-local" name="ends" required></div>
+        <div class="form-check small mb-2"><input class="form-check-input" type="checkbox" name="confirm_large" id="cl-bonus"><label class="form-check-label" for="cl-bonus">Confirm more than 6 free months</label></div>
+        <div class="d-flex gap-2">
+          <input class="form-control form-control-sm ops-totp-input" style="max-width:125px" name="code" inputmode="numeric" maxlength="8" placeholder="2FA code" autocomplete="off" required>
+          <button class="btn btn-sm btn-ops-primary flex-grow-1">Create</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
 
+{% else %}
+<div class="ops-card overflow-hidden">
+  <div class="ops-card-header"><h2 class="ops-card-title">Recent Pricing, VAT &amp; Promo Changes</h2></div>
+  <div class="table-responsive">
+    <table class="table ops-table">
+      <thead><tr><th>When (UTC)</th><th>Admin</th><th>Action</th><th>Detail</th></tr></thead>
+      <tbody>
+        {% for h in history %}
+        <tr>
+          <td class="ops-mono small">{{ h.created_at|opsdt }}</td>
+          <td class="fw-semibold">{{ h.admin_username }}</td>
+          <td>{{ action_badge(h.action) }}</td>
+          <td class="small">{{ h.detail }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="text-muted text-center py-4">No pricing changes logged yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
 <script>
 document.querySelectorAll('form[data-vat]').forEach(function (f) {
   var out = f.querySelector('[data-preview]');

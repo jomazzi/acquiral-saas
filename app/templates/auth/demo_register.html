@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Register for Live Demo — {{ app_name }}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png', v=2) }}">
+  <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico', v=2) }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+  <link href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}" rel="stylesheet">
+  <link href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=3) }}">
+  <style>
+    body.demo-gate-body {
+      background:
+        radial-gradient(circle at 18% 15%, rgba(244, 222, 118, 0.10), transparent 46%),
+        radial-gradient(circle at 82% 85%, rgba(223, 192, 75, 0.08), transparent 44%),
+        #141518;
+      min-height: 100vh;
+      font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    }
+    .demo-gate-card {
+      background: #F6F4EF;
+      border-radius: 16px;
+      border: 1px solid rgba(244, 222, 118, 0.28);
+      box-shadow: 0 28px 60px rgba(0, 0, 0, 0.45);
+      overflow: hidden;
+    }
+    .demo-gate-top {
+      background: #1C1E24;
+      color: #F6F4EF;
+      padding: 1.5rem 1.75rem 1.35rem;
+      border-bottom: 2px solid #DFC04B;
+    }
+    .demo-gate-eyebrow {
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #F4DE76;
+      font-weight: 600;
+    }
+    .demo-gate-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 2rem;
+      line-height: 1.1;
+      font-weight: 600;
+      color: #FFFFFF;
+      margin: 0.35rem 0 0.45rem;
+    }
+    .demo-steps-pill {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      margin-top: 0.85rem;
+    }
+    .demo-step-chip {
+      font-size: 0.73rem;
+      padding: 0.24rem 0.65rem;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(246, 244, 239, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .demo-step-chip.active {
+      background: #F4DE76;
+      color: #141518;
+      font-weight: 700;
+      border-color: #F4DE76;
+    }
+    .demo-gate-form {
+      padding: 1.65rem 1.75rem 1.75rem;
+    }
+    .demo-safety-box {
+      background: #FFFFFF;
+      border: 1px solid rgba(20, 21, 24, 0.10);
+      border-left: 3px solid #DFC04B;
+      border-radius: 10px;
+      padding: 0.75rem 0.95rem;
+      font-size: 0.82rem;
+      color: #2C2F38;
+      margin-bottom: 1.15rem;
+    }
+    .demo-gate-btn {
+      background: #141518;
+      color: #F4DE76;
+      border: 1px solid #141518;
+      font-weight: 700;
+      padding: 0.72rem 1.1rem;
+      border-radius: 999px;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+    .demo-gate-btn:hover {
+      background: #23262E;
+      color: #F4DE76;
+      transform: translateY(-1px);
+      box-shadow: 0 10px 22px rgba(20, 21, 24, 0.25);
+    }
+  </style>
+  {% if turnstile_site_key %}
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+  {% endif %}
+</head>
+<body class="demo-gate-body d-flex align-items-center py-5">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-md-6 col-lg-5">
+        <div class="text-center mb-4">
+          <a href="{{ url_for('landing') }}" class="d-inline-flex align-items-center gap-2 text-decoration-none">
+            <img src="{{ url_for('static', filename='logo-full-white.png', v=3) }}" alt="{{ app_name }}" style="height:48px;width:auto;display:block;">
+          </a>
+        </div>
+
+        <div class="demo-gate-card">
+          <div class="demo-gate-top">
+            <div class="demo-gate-eyebrow"><i class="bi bi-shield-lock-fill me-1"></i>Verified Live Demo Access</div>
+            <h1 class="demo-gate-title">Explore Acquiral in our protected sandbox</h1>
+            <p class="small mb-0" style="color:rgba(246,244,239,0.78);">
+              Register your email below to receive a one-click confirmation link straight into the interactive Acquiral sandbox.
+            </p>
+            <div class="demo-steps-pill">
+              <span class="demo-step-chip active">1. Register</span>
+              <span class="demo-step-chip">2. Confirm Email</span>
+              <span class="demo-step-chip">3. Explore Sandbox</span>
+            </div>
+          </div>
+
+          <div class="demo-gate-form">
+            <div class="demo-safety-box">
+              <i class="bi bi-lock-fill me-1" style="color:#8E6B10;"></i>
+              <strong>Protected Read-Only Sandbox:</strong> Explore preloaded ledgers, payroll, fixed assets, filters, and PDF/Word exports freely.
+              Data entry is disabled to safeguard the sandbox, and your details are <strong>never stored in the demo database</strong> and clear automatically on sign out.
+            </div>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+              {% if messages %}
+                {% for category, msg in messages %}
+                  <div class="alert alert-{{ 'danger' if category == 'error' else ('info' if category == 'info' else 'success') }} small py-2">{{ msg }}</div>
+                {% endfor %}
+              {% endif %}
+            {% endwith %}
+
+            <form method="post" action="{{ url_for('try_demo') }}" novalidate>
+              <input type="hidden" name="form_ts" value="{{ form_ts or '' }}">
+              <div style="position:absolute; left:-9999px; opacity:0;" aria-hidden="true">
+                <label for="website">Website</label>
+                <input type="text" name="website" id="website" tabindex="-1" autocomplete="off">
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label fw-semibold small" for="demo-full-name">Full Name</label>
+                <input type="text" class="form-control" id="demo-full-name" name="full_name"
+                       value="{{ form_values.full_name }}" required minlength="2" maxlength="80"
+                       placeholder="e.g. Amina Bello" autocomplete="name">
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label fw-semibold small" for="demo-email">Work or Organisation Email</label>
+                <input type="email" class="form-control" id="demo-email" name="email"
+                       value="{{ form_values.email }}" required maxlength="120"
+                       placeholder="name@organisation.org" autocomplete="email">
+                <div class="form-text">We'll send a 24-hour confirmation link to this address. Disposable addresses are not accepted.</div>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label fw-semibold small" for="demo-org-name">Organisation / Business Name</label>
+                <input type="text" class="form-control" id="demo-org-name" name="org_name"
+                       value="{{ form_values.org_name }}" required minlength="2" maxlength="100"
+                       placeholder="e.g. HopeBridge Foundation" autocomplete="organization">
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label fw-semibold small" for="demo-interest">Edition You're Exploring</label>
+                <select class="form-select" id="demo-interest" name="interest">
+                  {% for code, label in interests.items() %}
+                  <option value="{{ code }}" {% if form_values.interest == code %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              {% if turnstile_site_key %}
+              <div class="mb-3">
+                <div class="cf-turnstile" data-sitekey="{{ turnstile_site_key }}"></div>
+              </div>
+              {% endif %}
+
+              <div class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" name="accept_terms" value="1" id="demo-accept-terms" required>
+                <label class="form-check-label small text-muted" for="demo-accept-terms">
+                  I agree to the <a href="{{ url_for('legal.terms') }}" target="_blank" rel="noopener">Terms</a> and
+                  <a href="{{ url_for('legal.privacy') }}" target="_blank" rel="noopener">Privacy Policy</a> to receive my one-time demo confirmation email.
+                </label>
+              </div>
+
+              <button type="submit" class="btn demo-gate-btn w-100">
+                <i class="bi bi-envelope-check me-1"></i>Send Confirmation Link &rarr;
+              </button>
+            </form>
+
+            <div class="text-center mt-3 pt-3 border-top small text-muted">
+              Want your own writable workspace?
+              <a href="{{ url_for('auth.signup') }}" class="fw-semibold" style="color:#141518;">Start 14-day free trial</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="text-center mt-3">
+          <a href="{{ url_for('landing') }}" style="color: rgba(246,244,239,0.72); font-size: 0.85rem; text-decoration:none;">
+            <i class="bi bi-arrow-left me-1"></i>Back to home
+          </a>
+          <span class="mx-2" style="color:rgba(246,244,239,0.35);">&middot;</span>
+          <a href="mailto:{{ contact_email }}" style="color: #F4DE76; font-size: 0.85rem; text-decoration:none; font-weight:600;">{{ contact_email }}</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% include '_assistant_widget.html' %}
+</body>
+</html>

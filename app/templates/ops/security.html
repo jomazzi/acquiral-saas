@@ -1,0 +1,133 @@
+{% extends "ops/_layout.html" %}
+{% from "ops/_macros.html" import action_badge %}
+{% block title %}System &amp; Security{% endblock %}
+{% block heading %}System &amp; Security Center{% endblock %}
+{% block subtitle %}<div class="text-muted small">Integrations status, operator roster, security controls, and self-service Ops password rotation.</div>{% endblock %}
+
+{% block body %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <!-- Security Posture -->
+    <div class="ops-card mb-3">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-shield-fill-check me-2 text-success"></i>Active Security Controls</h2>
+      </div>
+      <div class="p-3 small">
+        <div class="row g-2">
+          <div class="col-md-6"><i class="bi bi-check-circle-fill text-success me-1"></i>Dedicated Host Isolation (<code>{{ system.ops_host }}</code>)</div>
+          <div class="col-md-6"><i class="bi bi-check-circle-fill text-success me-1"></i>RFC 6238 TOTP + Replay Guard (<code>last_totp_step</code>)</div>
+          <div class="col-md-6"><i class="bi bi-check-circle-fill text-success me-1"></i>Step-Up 2FA on Every State Mutation</div>
+          <div class="col-md-6"><i class="bi bi-check-circle-fill text-success me-1"></i>Fernet-Encrypted TOTP Secrets at Rest</div>
+          <div class="col-md-6"><i class="bi bi-check-circle-fill text-success me-1"></i>5-Failure / 15-Min Account Lockout</div>
+          <div class="col-md-6"><i class="bi bi-check-circle-fill text-success me-1"></i>30-Min Idle &amp; 12-Hour Session Expiry</div>
+          <div class="col-md-6"><i class="bi bi-check-circle-fill text-success me-1"></i>Least-Privilege <code>acquiral_ops</code> DB Role</div>
+          <div class="col-md-6"><i class="bi bi-check-circle-fill text-success me-1"></i>Strict CSP, <code>no-store</code>, <code>X-Frame-Options: DENY</code></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Operator Roster -->
+    <div class="ops-card mb-3 overflow-hidden">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-person-badge me-2" style="color:var(--ops-gold-dark);"></i>Ops Administrators ({{ admins|length }})</h2>
+        <span class="small text-muted">Managed via CLI: <code>flask ops-admin-create</code></span>
+      </div>
+      <div class="table-responsive">
+        <table class="table ops-table">
+          <thead><tr><th>Username</th><th>Status</th><th>Failed Attempts</th><th>Last Login (UTC)</th><th>Created</th></tr></thead>
+          <tbody>
+          {% for a in admins %}
+          <tr>
+            <td class="fw-semibold">{{ a.username }}{% if a.username == g.ops.username %} <span class="badge bg-warning text-dark ms-1">you</span>{% endif %}</td>
+            <td>
+              {% if not a.active %}<span class="badge bg-secondary">disabled</span>
+              {% elif a.locked_until and a.locked_until > system.now %}<span class="badge bg-danger">locked</span>
+              {% else %}<span class="badge bg-success">active</span>{% endif %}
+            </td>
+            <td class="ops-mono">{{ a.failed_attempts }}</td>
+            <td class="ops-mono small">{{ a.last_login_at|opsdt }}</td>
+            <td class="ops-mono small text-muted">{{ a.created_at|opsdt }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Recent Security Events -->
+    <div class="ops-card overflow-hidden">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-activity me-2" style="color:var(--ops-gold-dark);"></i>Recent Auth &amp; Security Events</h2>
+        <a href="{{ url_for('ops.audit', category='security') }}" class="small text-decoration-none fw-semibold">Full log &rarr;</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table ops-table">
+          <thead><tr><th>When (UTC)</th><th>Admin</th><th>Event</th><th>Detail</th><th>IP</th></tr></thead>
+          <tbody>
+          {% for e in sec_events %}
+          <tr>
+            <td class="ops-mono small">{{ e.created_at|opsdt }}</td>
+            <td class="small fw-semibold">{{ e.admin_username or '—' }}</td>
+            <td>{{ action_badge(e.action) }}</td>
+            <td class="small">{{ e.detail or '' }}</td>
+            <td class="ops-mono small text-muted">{{ e.ip or '' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="text-muted text-center py-3">No security events logged yet.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <!-- Integrations Matrix -->
+    <div class="ops-card mb-3 overflow-hidden">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-cpu me-2" style="color:var(--ops-gold-dark);"></i>Environment &amp; Integrations</h2>
+      </div>
+      <table class="table ops-table">
+        <tbody>
+          <tr><td class="text-muted">Environment</td><td class="text-end ops-mono small">{{ system.app_env }}</td></tr>
+          <tr><td class="text-muted">DB Migration Head</td><td class="text-end"><code class="ops-mono">{{ system.head }}</code></td></tr>
+          <tr><td class="text-muted">Paystack (Nigeria)</td><td class="text-end"><span class="badge {{ 'bg-success' if system.paystack == 'LIVE' else ('bg-warning text-dark' if system.paystack == 'TEST' else 'bg-secondary') }}">{{ system.paystack }}</span></td></tr>
+          <tr><td class="text-muted">Paddle (UK)</td><td class="text-end"><span class="badge {{ 'bg-success' if system.paddle == 'LIVE' else ('bg-warning text-dark' if system.paddle == 'SANDBOX' else 'bg-secondary') }}">{{ system.paddle }}</span></td></tr>
+          <tr><td class="text-muted">SMTP Email</td><td class="text-end"><span class="badge {{ 'bg-success' if system.mail == 'Configured' else 'bg-secondary' }}">{{ system.mail }}</span></td></tr>
+          <tr><td class="text-muted">Gemini AI (Mivon)</td><td class="text-end"><span class="badge {{ 'bg-success' if system.gemini == 'Live API' else 'bg-secondary' }}">{{ system.gemini }}</span></td></tr>
+          <tr><td class="text-muted">Turnstile Bot Shield</td><td class="text-end"><span class="badge {{ 'bg-success' if system.turnstile == 'Active' else 'bg-secondary' }}">{{ system.turnstile }}</span></td></tr>
+          <tr><td class="text-muted">Live Demo Sandbox</td><td class="text-end small fw-semibold">{{ system.demo }}</td></tr>
+          <tr><td class="text-muted">Server Time (UTC)</td><td class="text-end ops-mono small">{{ system.now|opsdt }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Self-Service Password Rotation -->
+    <div class="ops-card">
+      <div class="ops-card-header">
+        <h2 class="ops-card-title"><i class="bi bi-key me-2" style="color:var(--ops-gold-dark);"></i>Rotate My Ops Password</h2>
+      </div>
+      <form method="post" action="{{ url_for('ops.change_password') }}" class="p-3">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold mb-1">Current Password</label>
+          <input class="form-control form-control-sm" type="password" name="current_password" autocomplete="current-password" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold mb-1">New Password (12+ chars, letters &amp; digits)</label>
+          <input class="form-control form-control-sm" type="password" name="new_password" minlength="12" autocomplete="new-password" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold mb-1">Confirm New Password</label>
+          <input class="form-control form-control-sm" type="password" name="confirm_password" minlength="12" autocomplete="new-password" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold mb-1">Fresh 6-Digit Authenticator Code</label>
+          <input class="form-control form-control-sm ops-totp-input" name="code" inputmode="numeric" maxlength="8" placeholder="000 000" autocomplete="off" required>
+        </div>
+        <button class="btn btn-sm btn-ops-primary w-100">Update Ops Password</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

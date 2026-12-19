@@ -7,6 +7,7 @@
   <meta name="description" content="Enterprise cloud accounting, restricted fund governance, statutory payroll (Nigeria Tax Act 2025 &amp; UK HMRC PAYE 2026/27), and editable Word (.docx) financial &amp; narrative reports for NGOs and SMEs.">
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png', v=2) }}">
   <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico', v=2) }}">
+{% include '_pwa_head.html' %}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -168,6 +169,9 @@
             <a href="{{ url_for('try_demo') }}" class="ed-nav-link px-2" style="color:var(--ed-brass-bright);">
               Live demo &rarr;
             </a>
+            <button type="button" class="ed-nav-link px-2 border-0 bg-transparent d-inline-flex align-items-center gap-1" data-pwa-install style="color:rgba(255,255,255,0.86);cursor:pointer;">
+              <i class="bi bi-download"></i><span>Install App</span>
+            </button>
           </div>
         </div>
       </div>
@@ -697,6 +701,7 @@
                 <li><a href="{{ url_for('try_demo') }}">Live Demo</a></li>
                 <li><a href="{{ url_for('referrals.public_landing') }}">Refer &amp; Earn</a></li>
                 <li><a href="{{ url_for('governance.user_guide') }}">User Guide</a></li>
+                <li><a href="#install-app" data-pwa-install><i class="bi bi-phone me-1"></i>Install App</a></li>
               </ul>
             </div>
           </div>
@@ -718,5 +723,7 @@
   <script src="{{ url_for('static', filename='vendor/gsap/ScrollTrigger.min.js') }}"></script>
   <script src="{{ url_for('static', filename='js/acquiral-motion.js', v=3) }}"></script>
   {% include '_assistant_widget.html' %}
+  {% set show_pwa_banner = True %}
+  {% include '_pwa_install.html' %}
 </body>
 </html>
