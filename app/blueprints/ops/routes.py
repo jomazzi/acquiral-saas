@@ -239,8 +239,18 @@ def _system_status():
     paddle_env = (os.environ.get("PADDLE_ENV") or "sandbox").strip().lower()
     gemini_key = (os.environ.get("GEMINI_API_KEY") or "").strip()
     turnstile_key = (os.environ.get("TURNSTILE_SECRET_KEY") or "").strip()
-    demo_org = store.one("select name, active from organizations where is_demo=true limit 1")
+    demo_orgs = store.rows(
+        "select coalesce(country,'NG') as country, coalesce(org_type,'ngo') as org_type "
+        "from organizations where is_demo=true and active=true order by country desc, org_type asc"
+    )
     head_row = store.one("select version_num from alembic_version")
+    demo_summary = (
+        f"Active ({len(demo_orgs)} editions: "
+        + ", ".join(f"{d['country']} {d['org_type'].upper()}" for d in demo_orgs)
+        + ")"
+        if demo_orgs
+        else "Inactive / not seeded"
+    )
     return {
         "head": head_row["version_num"] if head_row else "unknown",
         "paystack": (
@@ -255,10 +265,7 @@ def _system_status():
         "mail": "Configured" if mailer.mail_enabled() else "Not configured",
         "gemini": "Live API" if gemini_key else "Fallback KB only",
         "turnstile": "Active" if turnstile_key else "Off",
-        "demo": (
-            f"Active ({demo_org['name']})" if (demo_org and demo_org["active"])
-            else "Inactive / not seeded"
-        ),
+        "demo": demo_summary,
         "ops_host": os.environ.get("OPS_HOST", ""),
         "app_env": os.environ.get("APP_ENV", "development"),
         "now": utcnow(),
@@ -383,7 +390,7 @@ def dashboard():
         "select count(*) as total, "
         "count(*) filter (where email_verified) as verified, "
         "count(*) filter (where not email_verified) as unverified "
-        "from users"
+        "from users where organization_id in (select id from organizations where not is_demo)"
     )
     month = store.rows(
         "select currency, count(*) as n, sum(amount_minor) as total from subscription_payments "

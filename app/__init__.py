@@ -464,7 +464,20 @@ def create_app():
             flash(err or "Invalid or expired confirmation link.", "error")
             return redirect(url_for("try_demo"))
 
-        demo_org = Organization.query.filter_by(is_demo=True, active=True).first()
+        interest_map = {
+            "ng_ngo": ("NG", "ngo"),
+            "ng_sme": ("NG", "sme"),
+            "uk_ngo": ("GB", "ngo"),
+            "uk_sme": ("GB", "sme"),
+            "global": ("NG", "ngo"),
+        }
+        want_country, want_type = interest_map.get(cleaned.get("interest", "ng_ngo"), ("NG", "ngo"))
+        demo_org = (
+            Organization.query.filter_by(
+                is_demo=True, active=True, country=want_country, org_type=want_type
+            ).first()
+            or Organization.query.filter_by(is_demo=True, active=True).order_by(Organization.created_at.asc()).first()
+        )
         demo_user = (
             User.query.filter_by(organization_id=demo_org.id).order_by(User.username).first()
             if demo_org
